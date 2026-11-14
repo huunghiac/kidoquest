@@ -1,0 +1,96 @@
+# Task triển khai KidoQuest
+
+Nguồn phạm vi và quyết định kỹ thuật: [PLAN_KidoQuest.md](PLAN_KidoQuest.md). Quỹ đồ án 6 tuần, nhóm 2 người. Không gán lịch hoặc người phụ trách trong bảng này.
+
+P0: cần hoàn thành để nghiệm thu bản lõi. P1: nâng cấp tùy chọn sau khi bản lõi đạt G4. ID là mã task; task chỉ được đánh dấu xong khi có đầu ra và bằng chứng phù hợp. Dấu `—` ở phụ thuộc nghĩa là có thể bắt đầu theo quyết định đã chốt.
+
+Đã rà lại theo quy trình Android Studio. Đọc mục “Quy trình làm việc trong Android Studio” trong plan và [hướng dẫn UI/assets](docs/UI_ASSETS.md). Dùng Compose Preview cho prototype; không bắt buộc Figma hoặc tự vẽ minh họa. Các task triển khai vẫn chưa hoàn thành chỉ vì đã rà soát kế hoạch.
+
+## A. Dựng nền và kiểm tra tính khả thi — P0
+
+- [x] **KQ-000 — Ghi nhận lựa chọn sản phẩm và nền tảng.** KidoQuest, Kotlin/Compose, backend Node.js/MongoDB, quỹ 6 tuần; kế hoạch theo task. Bằng chứng: lựa chọn của người dùng và plan trong workspace.
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-001 | Tạo project Android Studio Empty Activity tại `android/` | KQ-000 | Một module app Kotlin/Compose, wrapper và bộ Kotlin/Compose/AGP/JDK tương thích; Sync, Preview, build và Run trên thiết bị; không dùng template Views/XML |
+| [ ] | KQ-002 | Khởi tạo backend KidoQuest tại `backend/` | KQ-000 | Express/MongoDB test chạy được; health, env mẫu và lệnh cài/chạy bằng Terminal riêng; phần lấy từ repo cũ có ghi nguồn |
+| [ ] | KQ-003 | Thử Gemini, TTS và media storage bằng tài khoản nhóm | KQ-002 | Text và audio thật; ghi model/voice, latency, quota và cách theo dõi chi phí; không cần công bố secret |
+| [ ] | KQ-004 | Viết hợp đồng API và schema request/response | KQ-002 | `docs/api.md`, operation/lỗi/idempotency, retry chủ động và đọc lại hỏi đáp; phân biệt request lặp với lần thử lại; thống nhất giới hạn phiên |
+| [ ] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
+| [ ] | KQ-006 | Chạy luồng thử AI → TTS → điện thoại | KQ-001, KQ-003, KQ-004 | Base URL cấu hình được cho emulator/USB/LAN; Internet permission và HTTP debug đúng; text/audio thật phát được, phân biệt pilot với phiên hoàn chỉnh |
+
+## B. Thiết kế trải nghiệm — P0
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-007 | Phác luồng và khối bố cục toàn bộ hành trình | KQ-000 | Danh sách màn hình/sơ đồ và bố cục đơn giản có back, tiếp tục, hỏi đáp, thử nhánh khác/lỗi; không yêu cầu kỹ năng vẽ hoặc Figma |
+| [ ] | KQ-008 | Chốt theme Material 3 và chọn bộ ảnh có sẵn | KQ-007 | Một theme/icon style, font tiếng Việt, ba bìa/chủ đề và tối đa một ảnh bổ sung; ghi nguồn/attribution; kiểm tra tương phản; không cần tranh riêng cho từng cảnh |
+| [ ] | KQ-009 | Dựng prototype Compose Preview với nội dung thật | KQ-001, KQ-004, KQ-008 | State mẫu cho cảnh dài, lựa chọn, loading/lỗi text/TTS; không gọi AI/API trong Preview; quan sát và chỉnh trước khi tích hợp |
+
+## C. Dữ liệu, sinh truyện và audio — P0
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-010 | Xây model và index cho phiên/cảnh/operation/câu hỏi | KQ-004 | `docs/data-model.md`, schema và test DB riêng; root/child không trùng; truy vấn theo owner đúng |
+| [ ] | KQ-011 | Tạo phiên và cảnh đầu bằng operation | KQ-003, KQ-005, KQ-010 | POST tạo phiên, trạng thái job, output kiểm tra schema; lưu cảnh đầu và đọc lại được |
+| [ ] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; retry/đồng thời không lưu hai cảnh con cho cùng lựa chọn |
+| [ ] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
+| [ ] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
+| [ ] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
+
+## D. Hỏi đáp và đánh giá AI — P0
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-016 | Xây API hỏi “Vì sao?” theo đường đi hiện tại | KQ-005, KQ-012 | Server tải ancestor path; câu trả lời chỉ nhận ngữ cảnh được phép; không nhận cây tùy ý từ client |
+| [ ] | KQ-017 | Kiểm tra evidence và phản hồi thiếu thông tin | KQ-016 | ID/câu trích hợp lệ; ngoài truyện/nhánh khác không thành căn cứ; đọc lại lịch sử câu trả lời không gọi AI |
+| [ ] | KQ-018 | Tạo bộ đánh giá prompt và rubric | KQ-013, KQ-017 | Input cố định, tiêu chí nhất quán/ảnh hưởng lựa chọn/căn cứ; lưu model/prompt version; tách mock và live |
+
+## E. Tích hợp ứng dụng và hoàn thiện UI — P0
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-019 | Màn thiết lập và tạo phiên | KQ-005, KQ-009, KQ-011 | Compose/ViewModel gọi API thật, hiển thị text/audio đang tạo, chặn gửi trùng và đọc lại operation |
+| [ ] | KQ-020 | Màn cảnh truyện và lựa chọn | KQ-012, KQ-013, KQ-019 | Đúng text/nhánh, tiến độ và hai lựa chọn; xử lý ending/lỗi; recomposition không tạo cảnh mới |
+| [ ] | KQ-021 | Media3 service/controller và mini-player | KQ-014, KQ-019 | Một player owner; phát/dừng/seek/tốc độ, chuyển màn, khóa màn hình và audio focus đúng |
+| [ ] | KQ-022 | Lưu và khôi phục tiến độ nghe | KQ-020, KQ-021 | Thoát/mở lại đúng cảnh và vị trí; revision cũ không ghi đè chuyển cảnh; nghe lại không gọi AI/TTS |
+| [ ] | KQ-023 | Danh sách hành trình phân nhánh và thử lựa chọn khác | KQ-012, KQ-020 | Compose LazyColumn phân cấp chỉ hiện nhánh đã sinh, đánh dấu đường xem; không cần Canvas/graph engine; thử lại không sửa nhánh trước hoặc lẫn audio |
+| [ ] | KQ-024 | Trang chủ và thư viện phiên | KQ-005, KQ-022 | Danh sách theo tài khoản, phân trang/empty state, tiếp tục và ẩn/hiện phiên; một số phiên mẫu hợp lệ |
+| [ ] | KQ-025 | Sheet hỏi đáp theo cảnh | KQ-017, KQ-020 | Gửi câu hỏi, theo dõi operation, hiện answer/evidence hoặc thiếu dữ kiện; đổi cảnh không gắn nhầm câu trả lời |
+| [ ] | KQ-026 | Màn xác thực và tài khoản tối thiểu | KQ-005, KQ-009 | Form/lỗi hợp lệ, restore auth, refresh hết hạn và logout; nội dung riêng không hiện sau đổi tài khoản |
+| [ ] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
+| [ ] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
+
+## F. Kiểm chứng và bàn giao — P0
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-029 | Test quyền dữ liệu, đồng thời và idempotency | KQ-015, KQ-017 | Test lựa chọn lạ, tài khoản khác, request trùng/khác payload, retry đồng thời và cap; không mất/ghi đè nhánh hoặc tự chạy lại khi chỉ xem |
+| [ ] | KQ-030 | Test lỗi mạng và lifecycle toàn luồng | KQ-022, KQ-025, KQ-026, KQ-029 | Mất mạng, app process chết, backend restart và phục hồi từng bước; giữ text nếu audio lỗi |
+| [ ] | KQ-031 | Chạy đánh giá AI thật và đo chi phí/latency | KQ-018, KQ-030 | Ít nhất 10 phiên, bộ khoảng 30 câu hỏi; kết quả đúng thực tế, lỗi được ghi và sửa; không lấy mock làm số đo live |
+| [ ] | KQ-032 | Kiểm tra máy thật và trải nghiệm sử dụng | KQ-028, KQ-030 | Ảnh/video luồng chính, font lớn/màn hình khác, phát nền; phản hồi người dùng thử nếu có và giới hạn khảo sát |
+| [ ] | KQ-033 | Chuẩn bị môi trường demo và hướng dẫn Android Studio | KQ-031, KQ-032 | Ghi cách mở `android/`, Sync/Run, chạy backend riêng, emulator/USB/LAN hoặc HTTPS; nêu rõ server phải hoạt động; kiểm tra API/media/quota trước demo |
+| [ ] | KQ-034 | Hoàn thiện báo cáo, slide và sơ đồ | KQ-031, KQ-032 | Đối chiếu barem, phần kế thừa/phần mới, số đo và ảnh đúng bản chạy; nêu hạn chế thực tế |
+| [ ] | KQ-035 | Đóng gói APK/source và chạy lại trên máy còn lại | KQ-033, KQ-034 | Mở Android Studio, Sync/build/Run với SDK và env của máy còn lại; APK cài được; wrapper được giữ, không kèm local.properties/secret; tài liệu và evidence khớp mã |
+
+## G. Nâng cấp tùy chọn — P1
+
+Chỉ chọn task dưới đây khi KQ-031, KQ-032 và KQ-033 đạt (mốc G4), các lỗi P0 quan trọng đã đóng. Không cần làm đủ bốn task để nghiệm thu bản lõi.
+
+| Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
+|---|---|---|---|---|
+| [ ] | KQ-036 | STT cho ý tưởng và câu hỏi | KQ-031, KQ-032, KQ-033 | Xin quyền đúng lúc; nhận dạng, sửa text, retry và từ chối quyền; vẫn dùng bằng nhập chữ được |
+| [ ] | KQ-037 | Nghe lại phiên đã tải offline | KQ-031, KQ-032, KQ-033 | Tải đủ metadata/audio, trạng thái hoàn tất, xóa bản tải; airplane mode nghe được; không hứa AI offline |
+| [ ] | KQ-038 | Chọn thêm giọng TTS | KQ-031, KQ-032, KQ-033 | Giọng đã thử hoạt động; audio/cache phân biệt theo giọng; thay giọng không đổi text |
+| [ ] | KQ-039 | Tạo ảnh bìa AI theo phiên | KQ-031, KQ-032, KQ-033 | Lưu ảnh dùng lại, ghi nhận chi phí, ảnh lỗi có fallback; không chặn phiên đang nghe |
+
+## H. Chốt phiên bản
+
+- [ ] **KQ-040 — Nghiệm thu bản cuối.** Phụ thuộc KQ-035 và mọi task P1 đã thực sự chọn triển khai. Chạy lại luồng chính sau thay đổi; cập nhật APK/tài liệu/evidence nếu P1 thay đổi bản bàn giao. Những P1 không chọn để rõ trạng thái không triển khai, không đánh dấu hoàn thành.
+
+## Quy tắc cập nhật
+
+- Khi bắt đầu task, có thể thêm ghi chú đang làm ngay dưới bảng; khi xong ghi đường dẫn commit/file, lệnh kiểm tra hoặc bằng chứng phù hợp.
+- Ghi blocker và task bị ảnh hưởng; không đánh dấu pass chỉ vì đã viết mã hoặc dùng fixture.
+- Nếu đổi phạm vi hoặc hợp đồng API, cập nhật plan và task phụ thuộc cùng lượt.
+- Checklist trong đề xuất cũ chỉ là lịch sử tham khảo. Bảng này là nơi theo dõi triển khai chính.

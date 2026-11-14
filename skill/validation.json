@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "checked_date": "2026-11-14",
+  "skill_count": 11,
+  "upstream_count": 8,
+  "project_local_count": 3,
+  "frontmatter": [
+    {
+      "skill": "adaptive",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "android-permissions-security",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "audiobook-playback",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "edge-to-edge",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "gemini-api-dev",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "interactive-story-state",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "jetpack-compose-performance",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "kido-compose-ui",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "llm-evaluation",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "mongodb-schema-design",
+      "passed": true,
+      "message": "Skill is valid!"
+    },
+    {
+      "skill": "nodejs-backend-patterns",
+      "passed": true,
+      "message": "Skill is valid!"
+    }
+  ],
+  "local_links_checked": 81,
+  "broken_local_links": [],
+  "missing_skill_routes": [],
+  "integrity_mismatches": [],
+  "upstream_entrypoints_unchanged": true,
+  "modified_upstream_reference_files": [
+    "mongodb-schema-design/references/antipattern-excessive-lookups.md",
+    "mongodb-schema-design/references/antipattern-unnecessary-collections.md",
+    "mongodb-schema-design/references/pattern-computed.md",
+    "mongodb-schema-design/references/pattern-extended-reference.md",
+    "mongodb-schema-design/references/source-query-stats.md"
+  ],
+  "bundled_executable_files": [],
+  "scope": "Structural and package integrity checks only; no application build or runtime validation.",
+  "passed": true
+}

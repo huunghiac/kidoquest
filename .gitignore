@@ -1,0 +1,30 @@
+# Local reference materials and temporary files
+/tk/
+/tmp/
+
+# Android Studio / Gradle
+.idea/
+.gradle/
+.kotlin/
+local.properties
+*.iml
+build/
+.cxx/
+.externalNativeBuild/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Node.js / local environment
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.template
+coverage/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

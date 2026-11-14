@@ -1,0 +1,663 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-11-14",
+  "scope": "workspace-local skill directory routed by ../AGENTS.md",
+  "target_stack": {
+    "android": "Kotlin + Jetpack Compose",
+    "backend": "Node.js + Express + MongoDB"
+  },
+  "social_research": {
+    "tiktok": "Blocked by robots.txt; videos not verified.",
+    "facebook": "Domain-restricted searches did not yield verifiable relevant posts.",
+    "installation_source": "GitHub upstream repositories at pinned commits."
+  },
+  "licenses": [
+    {
+      "repo": "android/skills",
+      "commit": "5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d",
+      "source_url": "https://raw.githubusercontent.com/android/skills/5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d/LICENSE.txt",
+      "local_path": "skill/licenses/android--skills--LICENSE.txt",
+      "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    },
+    {
+      "repo": "mongodb/agent-skills",
+      "commit": "776c47f6f705b19f1c0ef54d912a59066bef29a7",
+      "source_url": "https://raw.githubusercontent.com/mongodb/agent-skills/776c47f6f705b19f1c0ef54d912a59066bef29a7/LICENSE",
+      "local_path": "skill/licenses/mongodb--agent-skills--LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "repo": "wshobson/agents",
+      "commit": "9c61ab243def98f72da12abd41cfcf5bcd91af9d",
+      "source_url": "https://raw.githubusercontent.com/wshobson/agents/9c61ab243def98f72da12abd41cfcf5bcd91af9d/LICENSE",
+      "local_path": "skill/licenses/wshobson--agents--LICENSE",
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "repo": "google-gemini/gemini-skills",
+      "commit": "87fb0173d36fea4f87de4c3fbd0678cf929c0588",
+      "source_url": "https://raw.githubusercontent.com/google-gemini/gemini-skills/87fb0173d36fea4f87de4c3fbd0678cf929c0588/LICENSE",
+      "local_path": "skill/licenses/google-gemini--gemini-skills--LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ],
+  "skills": [
+    {
+      "name": "adaptive",
+      "origin": "upstream",
+      "repository": "https://github.com/android/skills",
+      "commit": "5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d",
+      "source_directory": "jetpack-compose/adaptive",
+      "source_url": "https://github.com/android/skills/tree/5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d/jetpack-compose/adaptive",
+      "license_file": "LICENSE.txt",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "upstream_sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "source_path": "LICENSE.txt",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/flexbox/container-behavior.md",
+          "sha256": "7a33b15b827dbf21557a2ac808d3e0c2653cf33cc4c58277f2eb94ebfa41aa5f",
+          "upstream_sha256": "7a33b15b827dbf21557a2ac808d3e0c2653cf33cc4c58277f2eb94ebfa41aa5f",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/flexbox/container-behavior.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/flexbox/get-started.md",
+          "sha256": "3f9cd51f4de0096cc33d926a3b0870cf1230ea51ea10b2778a9c79abe382f143",
+          "upstream_sha256": "3f9cd51f4de0096cc33d926a3b0870cf1230ea51ea10b2778a9c79abe382f143",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/flexbox/get-started.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/flexbox/index.md",
+          "sha256": "952ca4608d36dcb0db9a36aed865f9cdb5e85583480cd85e9e364327be460ecb",
+          "upstream_sha256": "952ca4608d36dcb0db9a36aed865f9cdb5e85583480cd85e9e364327be460ecb",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/flexbox/index.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/flexbox/item-behavior.md",
+          "sha256": "94e894a59857662ed784913774a4d0c5bcec7d16468c4c910962a7d806a0e562",
+          "upstream_sha256": "94e894a59857662ed784913774a4d0c5bcec7d16468c4c910962a7d806a0e562",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/flexbox/item-behavior.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/grid/container-properties.md",
+          "sha256": "fb12005053f5f040c26c5b74a93c11825d5a27f1802ec7748859b24ee2c030c7",
+          "upstream_sha256": "fb12005053f5f040c26c5b74a93c11825d5a27f1802ec7748859b24ee2c030c7",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/grid/container-properties.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/grid/get-started.md",
+          "sha256": "332cc50dbb916ab4a2a7f5cf2ce91e73eeb5142204377192ef05ccd8e36c6731",
+          "upstream_sha256": "332cc50dbb916ab4a2a7f5cf2ce91e73eeb5142204377192ef05ccd8e36c6731",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/grid/get-started.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/grid/index.md",
+          "sha256": "f6fb9a8d962dc7053fa5a1a20234d96fd0eeb9d4252fc98c40826353816815ab",
+          "upstream_sha256": "f6fb9a8d962dc7053fa5a1a20234d96fd0eeb9d4252fc98c40826353816815ab",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/grid/index.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/grid/item-properties.md",
+          "sha256": "ef0a67039918022d01ac26983b3cc06c798050736d42ffe692c98e3c4517b45a",
+          "upstream_sha256": "ef0a67039918022d01ac26983b3cc06c798050736d42ffe692c98e3c4517b45a",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/grid/item-properties.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/layouts/adaptive/mediaquery/index.md",
+          "sha256": "1e79df59c053569d5376a618c414b793670fdf35e337d7c8aecce81bf09f90d7",
+          "upstream_sha256": "1e79df59c053569d5376a618c414b793670fdf35e337d7c8aecce81bf09f90d7",
+          "source_path": "jetpack-compose/adaptive/references/android/develop/ui/compose/layouts/adaptive/mediaquery/index.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/guide/navigation/navigation-3/recipes/material-listdetail.md",
+          "sha256": "e4781cf0fc691f92c202400a07ebc80424666681f9547e757f660388252cdb29",
+          "upstream_sha256": "e4781cf0fc691f92c202400a07ebc80424666681f9547e757f660388252cdb29",
+          "source_path": "jetpack-compose/adaptive/references/android/guide/navigation/navigation-3/recipes/material-listdetail.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/guide/navigation/navigation-3/save-state.md",
+          "sha256": "88f4e8e8831368f58fba9dc28f2cb40a0dcf0a627df5c09eb5b2a837486f9d6f",
+          "upstream_sha256": "88f4e8e8831368f58fba9dc28f2cb40a0dcf0a627df5c09eb5b2a837486f9d6f",
+          "source_path": "jetpack-compose/adaptive/references/android/guide/navigation/navigation-3/save-state.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/studio/preview/compose-screenshot-testing-with-testsuites.md",
+          "sha256": "4b4ada7a50201bcf9ab90b0d9f00cc2ceb16513d1de7f63c12d634318a2ec20d",
+          "upstream_sha256": "4b4ada7a50201bcf9ab90b0d9f00cc2ceb16513d1de7f63c12d634318a2ec20d",
+          "source_path": "jetpack-compose/adaptive/references/android/studio/preview/compose-screenshot-testing-with-testsuites.md",
+          "modified": false
+        },
+        {
+          "path": "references/custom_cursors.md",
+          "sha256": "a6673e5540ea54e73c871a1e28e47c73b5f8e7cbc5a28bde18acd8ff3d6fd2fe",
+          "upstream_sha256": "a6673e5540ea54e73c871a1e28e47c73b5f8e7cbc5a28bde18acd8ff3d6fd2fe",
+          "source_path": "jetpack-compose/adaptive/references/custom_cursors.md",
+          "modified": false
+        },
+        {
+          "path": "references/foldable-tabletop.md",
+          "sha256": "5133e364ce466df05a3c012565f237b6fa27f853dbc92d2d65982045c20f2a79",
+          "upstream_sha256": "5133e364ce466df05a3c012565f237b6fa27f853dbc92d2d65982045c20f2a79",
+          "source_path": "jetpack-compose/adaptive/references/foldable-tabletop.md",
+          "modified": false
+        },
+        {
+          "path": "references/keyboard_shortcuts.md",
+          "sha256": "72c2876b4c805f00b00c948f00f0e41d9a3d2c9207a38262f45cd2ab03327513",
+          "upstream_sha256": "72c2876b4c805f00b00c948f00f0e41d9a3d2c9207a38262f45cd2ab03327513",
+          "source_path": "jetpack-compose/adaptive/references/keyboard_shortcuts.md",
+          "modified": false
+        },
+        {
+          "path": "references/tooltips.md",
+          "sha256": "c87d96b2da4488cbbfd097a25a6b4557c48de055df96c7602bd7cb2966d2e4e9",
+          "upstream_sha256": "c87d96b2da4488cbbfd097a25a6b4557c48de055df96c7602bd7cb2966d2e4e9",
+          "source_path": "jetpack-compose/adaptive/references/tooltips.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "c1e674393d0ea57d04349f8ec85df5b7e043d4ea1cbbe5b0c5989ac3dac456a1",
+          "upstream_sha256": "c1e674393d0ea57d04349f8ec85df5b7e043d4ea1cbbe5b0c5989ac3dac456a1",
+          "source_path": "jetpack-compose/adaptive/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "edge-to-edge",
+      "origin": "upstream",
+      "repository": "https://github.com/android/skills",
+      "commit": "5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d",
+      "source_directory": "system/edge-to-edge",
+      "source_url": "https://github.com/android/skills/tree/5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d/system/edge-to-edge",
+      "license_file": "LICENSE.txt",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "upstream_sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "source_path": "LICENSE.txt",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "4ca04cb6a5330b96e51410bc815f878b4ca642fba46fe5e1ad724c94e04d6eb8",
+          "upstream_sha256": "4ca04cb6a5330b96e51410bc815f878b4ca642fba46fe5e1ad724c94e04d6eb8",
+          "source_path": "system/edge-to-edge/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "jetpack-compose-performance",
+      "origin": "upstream",
+      "repository": "https://github.com/android/skills",
+      "commit": "5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d",
+      "source_directory": "jetpack-compose/jetpack-compose-performance",
+      "source_url": "https://github.com/android/skills/tree/5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d/jetpack-compose/jetpack-compose-performance",
+      "license_file": "LICENSE.txt",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "upstream_sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "source_path": "LICENSE.txt",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/custom-modifiers.md",
+          "sha256": "b4ede8f37dc56c54f3621a5ad21f91a649450a9854bc1bacc1a24eb65fe31b38",
+          "upstream_sha256": "b4ede8f37dc56c54f3621a5ad21f91a649450a9854bc1bacc1a24eb65fe31b38",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/android/develop/ui/compose/custom-modifiers.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/performance/backwards-write.md",
+          "sha256": "e9b5b1afa36dca37f9548a8d706cc8474b3f03e61bc77037dfa6ab7b1a2169b7",
+          "upstream_sha256": "e9b5b1afa36dca37f9548a8d706cc8474b3f03e61bc77037dfa6ab7b1a2169b7",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/android/develop/ui/compose/performance/backwards-write.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/develop/ui/compose/performance/stability/strongskipping.md",
+          "sha256": "3a69e68553d6d628e8787b3e499766798e73d86779a149c800fff7bb4340cce4",
+          "upstream_sha256": "3a69e68553d6d628e8787b3e499766798e73d86779a149c800fff7bb4340cce4",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/android/develop/ui/compose/performance/stability/strongskipping.md",
+          "modified": false
+        },
+        {
+          "path": "references/animation.md",
+          "sha256": "fe21a3bc55b85b807e3655f427f00e3898a7a0da0590a9fe2825a20d43e440fe",
+          "upstream_sha256": "fe21a3bc55b85b807e3655f427f00e3898a7a0da0590a9fe2825a20d43e440fe",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/animation.md",
+          "modified": false
+        },
+        {
+          "path": "references/effects-and-threading.md",
+          "sha256": "4a612526c8e9d28d26fb51b1d942d1b34a1fa2316dfe43d2869206dda49bbfa3",
+          "upstream_sha256": "4a612526c8e9d28d26fb51b1d942d1b34a1fa2316dfe43d2869206dda49bbfa3",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/effects-and-threading.md",
+          "modified": false
+        },
+        {
+          "path": "references/graphics-performance.md",
+          "sha256": "3dc5881c2fb8eb4bcbf59b410008d995321a5fd2583e98194ee42407bdb7d266",
+          "upstream_sha256": "3dc5881c2fb8eb4bcbf59b410008d995321a5fd2583e98194ee42407bdb7d266",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/graphics-performance.md",
+          "modified": false
+        },
+        {
+          "path": "references/layouts.md",
+          "sha256": "619da0bd169a2a2c1b7e99868ab358a3be8c06f25f2bef0dd15353670ce12c06",
+          "upstream_sha256": "619da0bd169a2a2c1b7e99868ab358a3be8c06f25f2bef0dd15353670ce12c06",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/layouts.md",
+          "modified": false
+        },
+        {
+          "path": "references/lazy-layouts.md",
+          "sha256": "68a0a4f43d311e4d57238ce745d0de775b1948748ab462608d5cbfe8f07b9bfe",
+          "upstream_sha256": "68a0a4f43d311e4d57238ce745d0de775b1948748ab462608d5cbfe8f07b9bfe",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/lazy-layouts.md",
+          "modified": false
+        },
+        {
+          "path": "references/state-and-stability.md",
+          "sha256": "46aff96f166d19d1b2f5510c35679a0efac4fe9f578b4a1e186f5017a696ba37",
+          "upstream_sha256": "46aff96f166d19d1b2f5510c35679a0efac4fe9f578b4a1e186f5017a696ba37",
+          "source_path": "jetpack-compose/jetpack-compose-performance/references/state-and-stability.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "a1680a1ae079faa47fc706bf034b88d4c4c4903dfa4187e98e0af8b056e1848b",
+          "upstream_sha256": "a1680a1ae079faa47fc706bf034b88d4c4c4903dfa4187e98e0af8b056e1848b",
+          "source_path": "jetpack-compose/jetpack-compose-performance/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "android-permissions-security",
+      "origin": "upstream",
+      "repository": "https://github.com/android/skills",
+      "commit": "5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d",
+      "source_directory": "security/android-permissions-security",
+      "source_url": "https://github.com/android/skills/tree/5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d/security/android-permissions-security",
+      "license_file": "LICENSE.txt",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "upstream_sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "source_path": "LICENSE.txt",
+          "modified": false
+        },
+        {
+          "path": "references/android/guide/topics/manifest/permission-element.md",
+          "sha256": "06e8c6e6eee6c53ed26db9599e5d461ccadcd2e54c785e7eabaf676cb5a16587",
+          "upstream_sha256": "06e8c6e6eee6c53ed26db9599e5d461ccadcd2e54c785e7eabaf676cb5a16587",
+          "source_path": "security/android-permissions-security/references/android/guide/topics/manifest/permission-element.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/guide/topics/permissions/overview.md",
+          "sha256": "95e34ec29d120e352814c905f574175ceb30f1ffe062e7ea8eddb36852b9419a",
+          "upstream_sha256": "95e34ec29d120e352814c905f574175ceb30f1ffe062e7ea8eddb36852b9419a",
+          "source_path": "security/android-permissions-security/references/android/guide/topics/permissions/overview.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/privacy-and-security/risks/sender-of-pending-intents.md",
+          "sha256": "74adeb0c724b5c43a45de8953698707a8034a81238bb1c91d27684e1f262f2bb",
+          "upstream_sha256": "74adeb0c724b5c43a45de8953698707a8034a81238bb1c91d27684e1f262f2bb",
+          "source_path": "security/android-permissions-security/references/android/privacy-and-security/risks/sender-of-pending-intents.md",
+          "modified": false
+        },
+        {
+          "path": "references/android/training/permissions/requesting.md",
+          "sha256": "cec4c45adaa81e9f819fdb51f0d5b4c747493fa48682e67e20cff9bb7751fef8",
+          "upstream_sha256": "cec4c45adaa81e9f819fdb51f0d5b4c747493fa48682e67e20cff9bb7751fef8",
+          "source_path": "security/android-permissions-security/references/android/training/permissions/requesting.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "d6e9b1f12728336b15e82daee9f3f8d050dbd792d8e5d52227fd1972e92a12e3",
+          "upstream_sha256": "d6e9b1f12728336b15e82daee9f3f8d050dbd792d8e5d52227fd1972e92a12e3",
+          "source_path": "security/android-permissions-security/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "nodejs-backend-patterns",
+      "origin": "upstream",
+      "repository": "https://github.com/wshobson/agents",
+      "commit": "9c61ab243def98f72da12abd41cfcf5bcd91af9d",
+      "source_directory": "plugins/javascript-typescript/skills/nodejs-backend-patterns",
+      "source_url": "https://github.com/wshobson/agents/tree/9c61ab243def98f72da12abd41cfcf5bcd91af9d/plugins/javascript-typescript/skills/nodejs-backend-patterns",
+      "license_file": "LICENSE",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746",
+          "upstream_sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746",
+          "source_path": "LICENSE",
+          "modified": false
+        },
+        {
+          "path": "references/advanced-patterns.md",
+          "sha256": "f5f0036b4990badcd241263298b4f9ef3d358d94e3db5d08307d5b80369ed584",
+          "upstream_sha256": "f5f0036b4990badcd241263298b4f9ef3d358d94e3db5d08307d5b80369ed584",
+          "source_path": "plugins/javascript-typescript/skills/nodejs-backend-patterns/references/advanced-patterns.md",
+          "modified": false
+        },
+        {
+          "path": "references/details.md",
+          "sha256": "d3cf1ec64b36bd3cbaa130430870fe3dcf1b346f5016242719f2f29bb44452b8",
+          "upstream_sha256": "d3cf1ec64b36bd3cbaa130430870fe3dcf1b346f5016242719f2f29bb44452b8",
+          "source_path": "plugins/javascript-typescript/skills/nodejs-backend-patterns/references/details.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "d52e1150accdc27e916f0962c9ba0872fcbe8a7d849d905dcc795c0f9d05aeae",
+          "upstream_sha256": "d52e1150accdc27e916f0962c9ba0872fcbe8a7d849d905dcc795c0f9d05aeae",
+          "source_path": "plugins/javascript-typescript/skills/nodejs-backend-patterns/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "llm-evaluation",
+      "origin": "upstream",
+      "repository": "https://github.com/wshobson/agents",
+      "commit": "9c61ab243def98f72da12abd41cfcf5bcd91af9d",
+      "source_directory": "plugins/llm-application-dev/skills/llm-evaluation",
+      "source_url": "https://github.com/wshobson/agents/tree/9c61ab243def98f72da12abd41cfcf5bcd91af9d/plugins/llm-application-dev/skills/llm-evaluation",
+      "license_file": "LICENSE",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746",
+          "upstream_sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746",
+          "source_path": "LICENSE",
+          "modified": false
+        },
+        {
+          "path": "references/details.md",
+          "sha256": "22cef4c0bd3cbceda2719d6f4a8e76c3248cbb3c14ab6c3ce2f025759bb6270b",
+          "upstream_sha256": "22cef4c0bd3cbceda2719d6f4a8e76c3248cbb3c14ab6c3ce2f025759bb6270b",
+          "source_path": "plugins/llm-application-dev/skills/llm-evaluation/references/details.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "d1c980c9674e3ed5d9c067bc7972c88953f5e3dfd06a5cd09877fb16021e3d39",
+          "upstream_sha256": "d1c980c9674e3ed5d9c067bc7972c88953f5e3dfd06a5cd09877fb16021e3d39",
+          "source_path": "plugins/llm-application-dev/skills/llm-evaluation/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "mongodb-schema-design",
+      "origin": "upstream",
+      "repository": "https://github.com/mongodb/agent-skills",
+      "commit": "776c47f6f705b19f1c0ef54d912a59066bef29a7",
+      "source_directory": "skills/mongodb-schema-design",
+      "source_url": "https://github.com/mongodb/agent-skills/tree/776c47f6f705b19f1c0ef54d912a59066bef29a7/skills/mongodb-schema-design",
+      "license_file": "LICENSE",
+      "adaptations": [
+        "Fixed seven document-relative links in five MongoDB reference files."
+      ],
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "upstream_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "source_path": "LICENSE",
+          "modified": false
+        },
+        {
+          "path": "references/antipattern-excessive-lookups.md",
+          "sha256": "bcd8c1cae86c415328c84e63aee0c14b2185b009984894e8922853ea52875fd0",
+          "upstream_sha256": "5e24747f45558144030ad16c5d41feb9301c53d9e5bafe4a5f69e8bc8f4fb88e",
+          "source_path": "skills/mongodb-schema-design/references/antipattern-excessive-lookups.md",
+          "modified": true
+        },
+        {
+          "path": "references/antipattern-unnecessary-collections.md",
+          "sha256": "088b080d552d7915ed3c3ebf69c18cbb9e38180f72b8962d8fbe3b653e601dab",
+          "upstream_sha256": "556f86ac8928a83db51260a44f31e043f4ed5d970c2c10daa6bf309230a52b88",
+          "source_path": "skills/mongodb-schema-design/references/antipattern-unnecessary-collections.md",
+          "modified": true
+        },
+        {
+          "path": "references/antipattern-unnecessary-indexes.md",
+          "sha256": "b00d156404530d650076a2590a856182029e5a2ddbc4175f8c9554d8617d0338",
+          "upstream_sha256": "b00d156404530d650076a2590a856182029e5a2ddbc4175f8c9554d8617d0338",
+          "source_path": "skills/mongodb-schema-design/references/antipattern-unnecessary-indexes.md",
+          "modified": false
+        },
+        {
+          "path": "references/fundamental-document-model.md",
+          "sha256": "e7ce028f347e42c73d5d731e1b25f43fa241ec98c6e2f78222b92674b4953260",
+          "upstream_sha256": "e7ce028f347e42c73d5d731e1b25f43fa241ec98c6e2f78222b92674b4953260",
+          "source_path": "skills/mongodb-schema-design/references/fundamental-document-model.md",
+          "modified": false
+        },
+        {
+          "path": "references/fundamental-document-size.md",
+          "sha256": "692907be373a84511ca371c1009f3d2889a2ca09d9fc0ed959340fe2e56705c9",
+          "upstream_sha256": "692907be373a84511ca371c1009f3d2889a2ca09d9fc0ed959340fe2e56705c9",
+          "source_path": "skills/mongodb-schema-design/references/fundamental-document-size.md",
+          "modified": false
+        },
+        {
+          "path": "references/fundamental-embed-vs-reference.md",
+          "sha256": "b5bd7b33be8e992632654a4835fdd91d48e47689fd1890774185056bc1b9c21b",
+          "upstream_sha256": "b5bd7b33be8e992632654a4835fdd91d48e47689fd1890774185056bc1b9c21b",
+          "source_path": "skills/mongodb-schema-design/references/fundamental-embed-vs-reference.md",
+          "modified": false
+        },
+        {
+          "path": "references/fundamental-schema-validation.md",
+          "sha256": "d8bee0310e842bff19132caeff64b3420ac2379a1379e19475b9ee8accec023b",
+          "upstream_sha256": "d8bee0310e842bff19132caeff64b3420ac2379a1379e19475b9ee8accec023b",
+          "source_path": "skills/mongodb-schema-design/references/fundamental-schema-validation.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-approximation.md",
+          "sha256": "26591e42152104cc075bb3657e5e0082abcdeca642ef554e1cd3a6801767a7c6",
+          "upstream_sha256": "26591e42152104cc075bb3657e5e0082abcdeca642ef554e1cd3a6801767a7c6",
+          "source_path": "skills/mongodb-schema-design/references/pattern-approximation.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-archive.md",
+          "sha256": "251c7ffd0348c48d50942987e4dbd42c1b49bcd49dc6d145e237140daf7dcb20",
+          "upstream_sha256": "251c7ffd0348c48d50942987e4dbd42c1b49bcd49dc6d145e237140daf7dcb20",
+          "source_path": "skills/mongodb-schema-design/references/pattern-archive.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-attribute.md",
+          "sha256": "ff75d469964bbaf95e42edbf7e31ca87f78eba49838243ea7699e50a63eab7ec",
+          "upstream_sha256": "ff75d469964bbaf95e42edbf7e31ca87f78eba49838243ea7699e50a63eab7ec",
+          "source_path": "skills/mongodb-schema-design/references/pattern-attribute.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-bucket.md",
+          "sha256": "cf46b50f2b79986761f4643a7a436803e9d9e903bf7e1d2554adbefd1e6d684c",
+          "upstream_sha256": "cf46b50f2b79986761f4643a7a436803e9d9e903bf7e1d2554adbefd1e6d684c",
+          "source_path": "skills/mongodb-schema-design/references/pattern-bucket.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-computed.md",
+          "sha256": "085c388dd6bd387a284cddd6a2501bb2a00f83485619623fce3c9b18ce66a602",
+          "upstream_sha256": "2c3272f44dbad5d0a0995f81f0eb67d0bf08da836378a26bf5b5a814a9d7c964",
+          "source_path": "skills/mongodb-schema-design/references/pattern-computed.md",
+          "modified": true
+        },
+        {
+          "path": "references/pattern-document-versioning.md",
+          "sha256": "63b4f54f89d3c33923ca298112f4ecd195fe0c3c7fa6db57fe754ace739c0021",
+          "upstream_sha256": "63b4f54f89d3c33923ca298112f4ecd195fe0c3c7fa6db57fe754ace739c0021",
+          "source_path": "skills/mongodb-schema-design/references/pattern-document-versioning.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-extended-reference.md",
+          "sha256": "70f318c00eabb9f3d9109751463b755b1407387ac4cf8af82cc57cb156732d3e",
+          "upstream_sha256": "8c0b90574216e56b359e882b6174ceae1d50d8133c334684185cf2b416aab31c",
+          "source_path": "skills/mongodb-schema-design/references/pattern-extended-reference.md",
+          "modified": true
+        },
+        {
+          "path": "references/pattern-outlier.md",
+          "sha256": "d848f5cb700c1fc5f7074290fa3aca5492c1e7ffcb14d0c520dd22697339daae",
+          "upstream_sha256": "d848f5cb700c1fc5f7074290fa3aca5492c1e7ffcb14d0c520dd22697339daae",
+          "source_path": "skills/mongodb-schema-design/references/pattern-outlier.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-polymorphic.md",
+          "sha256": "c1c37bf54ea89fe73701ef77f9b345e5535bafb251637706d538726413e6949c",
+          "upstream_sha256": "c1c37bf54ea89fe73701ef77f9b345e5535bafb251637706d538726413e6949c",
+          "source_path": "skills/mongodb-schema-design/references/pattern-polymorphic.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-schema-versioning.md",
+          "sha256": "5a2ae6185c41cf8bf05a0bab9e6ed008b75921ce602d81a92b0fb889d0676d5e",
+          "upstream_sha256": "5a2ae6185c41cf8bf05a0bab9e6ed008b75921ce602d81a92b0fb889d0676d5e",
+          "source_path": "skills/mongodb-schema-design/references/pattern-schema-versioning.md",
+          "modified": false
+        },
+        {
+          "path": "references/pattern-time-series-collections.md",
+          "sha256": "b62fcb3f87f1769bbbf21c21366d6a9d54828b2955658cd5f0fead5cfcd40ca7",
+          "upstream_sha256": "b62fcb3f87f1769bbbf21c21366d6a9d54828b2955658cd5f0fead5cfcd40ca7",
+          "source_path": "skills/mongodb-schema-design/references/pattern-time-series-collections.md",
+          "modified": false
+        },
+        {
+          "path": "references/source-query-stats.md",
+          "sha256": "1e2bb0e9130f68cb4ae6614b196c2a2132debd3e0668985fe7cf3daea2f9558a",
+          "upstream_sha256": "e4cef5c876ade4474452405aab4776e4439bc3a59610a1de17b7db0b4ab397d2",
+          "source_path": "skills/mongodb-schema-design/references/source-query-stats.md",
+          "modified": true
+        },
+        {
+          "path": "references/source-slow-query-logs.md",
+          "sha256": "9532324c14d73972b46fe456ae6edac8dfbb8a8ed5b9b629ed693d870bf741f9",
+          "upstream_sha256": "9532324c14d73972b46fe456ae6edac8dfbb8a8ed5b9b629ed693d870bf741f9",
+          "source_path": "skills/mongodb-schema-design/references/source-slow-query-logs.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "2a19fcd1a85b957301898c7c26f691bdf5da65d94c6ab0c6fc3609dc8205eb08",
+          "upstream_sha256": "2a19fcd1a85b957301898c7c26f691bdf5da65d94c6ab0c6fc3609dc8205eb08",
+          "source_path": "skills/mongodb-schema-design/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "gemini-api-dev",
+      "origin": "upstream",
+      "repository": "https://github.com/google-gemini/gemini-skills",
+      "commit": "87fb0173d36fea4f87de4c3fbd0678cf929c0588",
+      "source_directory": "skills/gemini-api-dev",
+      "source_url": "https://github.com/google-gemini/gemini-skills/tree/87fb0173d36fea4f87de4c3fbd0678cf929c0588/skills/gemini-api-dev",
+      "license_file": "LICENSE",
+      "adaptations": [],
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "upstream_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "source_path": "LICENSE",
+          "modified": false
+        },
+        {
+          "path": "references/migration.md",
+          "sha256": "8e75017986582df77d32671382319ea9888fe2a38cc56ce56b518131579f645f",
+          "upstream_sha256": "8e75017986582df77d32671382319ea9888fe2a38cc56ce56b518131579f645f",
+          "source_path": "skills/gemini-api-dev/references/migration.md",
+          "modified": false
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "814c0d152fa327b2a117f540c948d0c08e1ee58f0119fb51d65caa7361a1777f",
+          "upstream_sha256": "814c0d152fa327b2a117f540c948d0c08e1ee58f0119fb51d65caa7361a1777f",
+          "source_path": "skills/gemini-api-dev/SKILL.md",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "name": "kido-compose-ui",
+      "origin": "project-local",
+      "entrypoint": "kido-compose-ui/SKILL.md",
+      "references": "Source links in SKILL.md; authored for this workspace, not an upstream download.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "3ddd009a2ad11e9e2e369f7586cfebba148d829f94d8edb48540bc2aef12074e"
+        }
+      ]
+    },
+    {
+      "name": "audiobook-playback",
+      "origin": "project-local",
+      "entrypoint": "audiobook-playback/SKILL.md",
+      "references": "Source links in SKILL.md; authored for this workspace, not an upstream download.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "b68c5b6e8471e00336f3d354037a3607e19baa9bf798521ab92f5a685324d2b4"
+        }
+      ]
+    },
+    {
+      "name": "interactive-story-state",
+      "origin": "project-local",
+      "entrypoint": "interactive-story-state/SKILL.md",
+      "references": "Source links in SKILL.md; authored for this workspace, not an upstream download.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "b86cfb66afce676f5623ae3aba2e592de537cf8ebc87c3a2ebbd040fccec5e27"
+        }
+      ]
+    }
+  ]
+}

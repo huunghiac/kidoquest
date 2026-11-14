@@ -19,6 +19,12 @@ P0: cần hoàn thành để nghiệm thu bản lõi. P1: nâng cấp tùy chọ
 | [ ] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
 | [ ] | KQ-006 | Chạy luồng thử AI → TTS → điện thoại | KQ-001, KQ-003, KQ-004 | Base URL cấu hình được cho emulator/USB/LAN; Internet permission và HTTP debug đúng; text/audio thật phát được, phân biệt pilot với phiên hoàn chỉnh |
 
+### Ghi nhận kiểm tra project Android
+
+Đã mở project trong Android Studio và xác nhận Sync thành công sau khi sửa. Build APK, unit test (1 test) và lint đã chạy thành công; lint còn 11 cảnh báo, không có lỗi. APK đã cài và mở trên Pixel_8, hiển thị Hello Android!, không có crash từ tiến trình app trong lần thử.
+
+Đã khôi phục SDK 36.1 thiếu tệp và chỉnh compileSdk lên 37 theo yêu cầu thư viện; giữ minSdk 24, targetSdk 36. Đường dẫn hiện dùng subject nên đã bỏ overridePathCheck. Bằng chứng cục bộ ở android/build/reports/verification/ và android/app/build/. Chưa kiểm tra riêng Compose Preview hoặc chạy trên điện thoại thật; giữ KQ-001 chưa đánh dấu hoàn thành toàn bộ.
+
 ## B. Thiết kế trải nghiệm — P0
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |

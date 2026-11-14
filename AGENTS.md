@@ -8,7 +8,7 @@
 - `tk/Audiobook/` là mã nguồn Java/XML của đồ án cũ, không phải bằng chứng app Compose đã được triển khai. Giữ nguồn tham khảo khi xây app mới; xác định đúng thư mục triển khai trước khi sửa mã.
 - Người dùng đã chọn **KidoQuest**. Đọc `PLAN_KidoQuest.md` để lấy phạm vi/kiến trúc và `TASKS_KidoQuest.md` để theo dõi task. `tk/DeXuatDoAn.md` giữ khảo sát ban đầu và barem; plan mới là căn cứ triển khai hiện tại.
 - Mã mới dự kiến ở `android/` và `backend/` tại root; không sửa nguồn `tk/Audiobook` để triển khai app mới. Chưa coi các thư mục dự kiến là module đã tồn tại.
-- File tiến độ ghi task/checklist và điều kiện hoàn thành, không chia lịch ngày/tuần hoặc phân công từng người, trừ khi người dùng yêu cầu lại.
+- File tiến độ ghi task/checklist và điều kiện hoàn thành, không chia lịch ngày/tuần. Người dùng đã chốt hai vai trò Android/trải nghiệm và backend/AI trong TASKS_KidoQuest.md; chưa gắn vai trò với tên cụ thể.
 
 ## Skill theo công việc
 

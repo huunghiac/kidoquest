@@ -1,10 +1,20 @@
 # Task triển khai KidoQuest
 
-Nguồn phạm vi và quyết định kỹ thuật: [PLAN_KidoQuest.md](PLAN_KidoQuest.md). Quỹ đồ án 6 tuần, nhóm 2 người. Không gán lịch hoặc người phụ trách trong bảng này.
+Nguồn phạm vi và quyết định kỹ thuật: [PLAN_KidoQuest.md](PLAN_KidoQuest.md). Quỹ đồ án 6 tuần, nhóm 2 người. Phân chia theo vai trò bên dưới; không gán lịch hoặc tên cụ thể trong bảng này.
 
 P0: cần hoàn thành để nghiệm thu bản lõi. P1: nâng cấp tùy chọn sau khi bản lõi đạt G4. ID là mã task; task chỉ được đánh dấu xong khi có đầu ra và bằng chứng phù hợp. Dấu `—` ở phụ thuộc nghĩa là có thể bắt đầu theo quyết định đã chốt.
 
 Đã rà lại theo quy trình Android Studio. Đọc mục “Quy trình làm việc trong Android Studio” trong plan và [hướng dẫn UI/assets](docs/UI_ASSETS.md). Dùng Compose Preview cho prototype; không bắt buộc Figma hoặc tự vẽ minh họa. Các task triển khai vẫn chưa hoàn thành chỉ vì đã rà soát kế hoạch.
+
+## Phân chia đã thống nhất
+
+| Vai trò | Phạm vi phụ trách chính | Task chính |
+|---|---|---|
+| Bạn 1 — Android và trải nghiệm | Kotlin/Compose, bố cục và assets, kết nối API trên app, Media3, thư viện và các trạng thái giao diện | KQ-001, KQ-007 đến KQ-009, KQ-019 đến KQ-028 |
+| Bạn 2 — Backend và AI | Node.js/Express, MongoDB, xác thực, API, Gemini/TTS, lưu truyện phân nhánh và đánh giá AI | KQ-002 đến KQ-005, KQ-010 đến KQ-018, KQ-029 |
+| Hai bạn phối hợp | Chốt hợp đồng API, chạy luồng app–server–AI/TTS, kiểm thử tích hợp, báo cáo và demo | KQ-004, KQ-006, KQ-030 đến KQ-035, KQ-040 |
+
+KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nhất dữ liệu để tích hợp. Các task P1 KQ-036 đến KQ-039 chỉ phân công khi nhóm chọn thực hiện sau mốc G4. Có thể điều chỉnh việc kiểm thử, nội dung mẫu hoặc báo cáo nếu một phần bị quá tải. Vai trò Bạn 1/Bạn 2 chưa gắn với tên cụ thể.
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
 

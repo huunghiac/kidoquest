@@ -7,7 +7,7 @@
 - Nhóm làm việc bằng **Android Studio**: mở project Gradle ở `android/`, chạy backend riêng bằng Terminal. Nhóm chưa biết thiết kế/vẽ; dùng Material 3, Compose Preview và bộ assets có sẵn theo `docs/UI_ASSETS.md`, không tự thêm yêu cầu Figma hay vẽ tranh từng cảnh.
 - `tk/Audiobook/` là mã nguồn Java/XML của đồ án cũ, không phải bằng chứng app Compose đã được triển khai. Giữ nguồn tham khảo khi xây app mới; xác định đúng thư mục triển khai trước khi sửa mã.
 - Người dùng đã chọn **KidoQuest**. Đọc `PLAN_KidoQuest.md` để lấy phạm vi/kiến trúc và `TASKS_KidoQuest.md` để theo dõi task. `tk/DeXuatDoAn.md` giữ khảo sát ban đầu và barem; plan mới là căn cứ triển khai hiện tại.
-- Mã mới dự kiến ở `android/` và `backend/` tại root; không sửa nguồn `tk/Audiobook` để triển khai app mới. Chưa coi các thư mục dự kiến là module đã tồn tại.
+- Mã KidoQuest nằm ở `android/` và `backend/` tại root. Giữ `tk/Audiobook` làm nguồn tham khảo. Xem mục tình trạng triển khai trong `TASKS_KidoQuest.md` để phân biệt app mẫu, pilot và chức năng sản phẩm.
 - File tiến độ ghi task/checklist và điều kiện hoàn thành, không chia lịch ngày/tuần. Người dùng đã chốt hai vai trò Android/trải nghiệm và backend/AI trong TASKS_KidoQuest.md; chưa gắn vai trò với tên cụ thể.
 
 ## Skill theo công việc

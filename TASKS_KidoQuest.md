@@ -16,6 +16,16 @@ P0: cần hoàn thành để nghiệm thu bản lõi. P1: nâng cấp tùy chọ
 
 KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nhất dữ liệu để tích hợp. Các task P1 KQ-036 đến KQ-039 chỉ phân công khi nhóm chọn thực hiện sau mốc G4. Có thể điều chỉnh việc kiểm thử, nội dung mẫu hoặc báo cáo nếu một phần bị quá tải. Vai trò Bạn 1/Bạn 2 chưa gắn với tên cụ thể.
 
+## Tình trạng triển khai
+
+| Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
+|---|---|---|
+| Đã xong | KQ-000, KQ-002, KQ-003 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. |
+| Đang làm | KQ-001 | Sync, build, test và mở app mẫu trên Pixel_8 đã qua. Còn mở Compose Preview và xác nhận Run trên máy thật. |
+| Có bản nháp, chờ thống nhất | KQ-004 | Đã có hợp đồng API và JSON mẫu. Hai bạn còn chốt schema, mã lỗi, polling và quy tắc retry. |
+| Chưa triển khai | KQ-005, KQ-006, KQ-007 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục xác thực và mô hình dữ liệu theo phụ thuộc trong bảng. KQ-006 cần ghép text và audio thật vào app. |
+| Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
+
 ## A. Dựng nền và kiểm tra tính khả thi — P0
 
 - [x] **KQ-000 — Ghi nhận lựa chọn sản phẩm và nền tảng.** KidoQuest, Kotlin/Compose, backend Node.js/MongoDB, quỹ 6 tuần; kế hoạch theo task. Bằng chứng: lựa chọn của người dùng và plan trong workspace.
@@ -23,11 +33,17 @@ KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nh
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
 | [ ] | KQ-001 | Tạo project Android Studio Empty Activity tại `android/` | KQ-000 | Một module app Kotlin/Compose, wrapper và bộ Kotlin/Compose/AGP/JDK tương thích; Sync, Preview, build và Run trên thiết bị; không dùng template Views/XML |
-| [ ] | KQ-002 | Khởi tạo backend KidoQuest tại `backend/` | KQ-000 | Express/MongoDB test chạy được; health, env mẫu và lệnh cài/chạy bằng Terminal riêng; phần lấy từ repo cũ có ghi nguồn |
-| [ ] | KQ-003 | Thử Gemini, TTS và media storage bằng tài khoản nhóm | KQ-002 | Text và audio thật; ghi model/voice, latency, quota và cách theo dõi chi phí; không cần công bố secret |
+| [x] | KQ-002 | Khởi tạo backend KidoQuest tại `backend/` | KQ-000 | Express/MongoDB test chạy được; health, env mẫu và lệnh cài/chạy bằng Terminal riêng; phần lấy từ repo cũ có ghi nguồn |
+| [x] | KQ-003 | Thử Gemini, TTS và media storage bằng tài khoản nhóm | KQ-002 | Text và audio thật; ghi model/voice, latency, quota và cách theo dõi chi phí; không cần công bố secret |
 | [ ] | KQ-004 | Viết hợp đồng API và schema request/response | KQ-002 | `docs/api.md`, operation/lỗi/idempotency, retry chủ động và đọc lại hỏi đáp; phân biệt request lặp với lần thử lại; thống nhất giới hạn phiên |
 | [ ] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
 | [ ] | KQ-006 | Chạy luồng thử AI → TTS → điện thoại | KQ-001, KQ-003, KQ-004 | Base URL cấu hình được cho emulator/USB/LAN; Internet permission và HTTP debug đúng; text/audio thật phát được, phân biệt pilot với phiên hoàn chỉnh |
+
+### Ghi nhận backend
+
+- **KQ-002:** [hướng dẫn chạy](backend/README.md), Express/Mongoose, file env mẫu và lockfile. Hai test đã qua. Server thật trả 200 ở `/health`; `/ready` trả 503 khi chưa cấu hình database và 200 sau khi ping MongoDB 8.0 qua Docker. Mã bootstrap viết mới.
+- **KQ-003:** Pilot AI → TTS → lưu và phục vụ MP3 qua HTTP cục bộ đã đạt. Người dùng chạy `gemini-3.8-flash-n` (16.974 ms) và `vi-VN-HoaiMyNeural` (2.186 ms, 155.376 byte). Kiểm tra URL trả 200 và trùng file gốc, yêu cầu Range trả 206. [Hướng dẫn phát thử, hạn mức và cách theo dõi chi phí](backend/README.md#kq-003--kết-quả-pilot). Lưu trữ media cloud theo từng cảnh tiếp tục ở KQ-014; phát trên Android tiếp tục ở KQ-006.
+- **KQ-004, đã có bản nháp:** [hợp đồng API](docs/api.md) và [JSON mẫu cho Compose Preview](docs/fixtures/story-session.json). Hai bạn cần thống nhất tên trường, mã lỗi, polling và quy tắc retry trước khi tích hợp.
 
 ### Ghi nhận kiểm tra project Android
 

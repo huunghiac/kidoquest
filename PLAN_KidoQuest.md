@@ -1,10 +1,10 @@
 # Kế hoạch thực hiện KidoQuest
 
-Trạng thái: đã chọn đề tài; đang lập kế hoạch, chưa triển khai app/backend mới. Quỹ thực hiện: 6 tuần, nhóm 2 người. Ngày lập: 14/11/2026.
+Quỹ thực hiện 6 tuần, nhóm 2 người. Ngày lập 14/11/2026.
 
-Đã rà soát kế hoạch cho quy trình dùng **Android Studio**. Đây là rà soát thiết kế và thứ tự công việc, chưa phải xác nhận Gradle Sync, SDK, API hoặc ứng dụng đã chạy thành công.
+Đã hoàn thành nền Express/MongoDB và pilot sinh truyện qua 9Router, tạo MP3 bằng Azure Speech, phục vụ file qua HTTP cục bộ (KQ-002, KQ-003). Project Android Compose mẫu đã Sync, build và chạy trên emulator. KQ-001 còn kiểm tra Compose Preview và máy thật. KQ-004 đã có bản nháp API và JSON mẫu, đang chờ hai bạn thống nhất.
 
-Theo dõi công việc tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md). Bảng task dùng ID, phụ thuộc và tiêu chí hoàn thành; không chia lịch theo ngày/tuần hoặc phân công từng người.
+Theo dõi trạng thái, phân công theo vai trò và bằng chứng tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai). Bản kế hoạch mô tả phạm vi cần xây cho các mốc tiếp theo.
 
 ## 1. Sản phẩm cần bàn giao
 
@@ -50,7 +50,7 @@ Ngoài phạm vi: video AI, tự huấn luyện model, nhân bản giọng, tho�
 
 ## 3. Kiến trúc và vị trí triển khai
 
-Thư mục dự kiến cho mã mới là `android/` và `backend/` ở root workspace. Đây là kế hoạch cấu trúc; chưa có các module này tại thời điểm lập file.
+Mã ứng dụng nằm trong `android/` và mã backend nằm trong `backend/` ở thư mục gốc. App Android hiện là project mẫu, còn backend đã có health/readiness và các lệnh pilot.
 
 ```text
 DoAnCuoiKi/
@@ -73,7 +73,7 @@ DoAnCuoiKi/
 | Playback | AndroidX Media3, MediaSessionService, MediaController | Một chủ sở hữu player; màn hình và mini-player cùng quan sát |
 | Backend | Node.js, Express, JavaScript ES modules | Một service, tách route/controller/service; không microservices |
 | Dữ liệu | MongoDB/Mongoose | Collection theo access pattern; audio lưu URL/metadata |
-| AI | Gemini qua adapter phía server | Model/SDK chốt sau lời gọi thử; lưu prompt/model version |
+| AI | Gemini qua 9Router OpenAI-compatible phía server cho pilot | Model chọn qua env; kiểm tra JSON ở server, lưu prompt/model version |
 | Giọng đọc | Azure Speech TTS qua adapter | Kiểm tra tài khoản/giọng; dịch vụ thay thế chỉ khi cần và được ghi nhận |
 | Media | Cloudinary nếu tài khoản/quota phù hợp | Lưu audio một lần, dùng lại; không nhét base64 vào MongoDB |
 | Tác vụ dài | Operation lưu MongoDB, worker trong cùng backend | Có khôi phục trạng thái; chưa cần Redis hoặc dịch vụ hàng đợi riêng |
@@ -95,13 +95,13 @@ Không cần Figma hoặc công cụ vẽ để bắt đầu. Prototype ở KQ-0
 
 ### Kết nối app với backend
 
-Ví dụ dưới đây dùng cổng backend phát triển `5000`; cấu hình thực tế phải thống nhất với biến `PORT`. Các địa chỉ là cấu hình dự kiến, chưa phải server đang hoạt động.
+Backend dùng cổng `3000` mặc định, có thể đổi bằng `PORT`. Các URL `/api/v1/` dưới đây dành cho phần tích hợp KQ-006. Hiện server có `/health` và `/ready`; pilot media chạy riêng trên cổng `3001`.
 
 | Cách chạy | Base URL minh họa | Điều kiện |
 |---|---|---|
-| Android Emulator | `http://10.0.2.2:5000/api/v1/` | Backend chạy trên cùng máy phát triển; `localhost` trong emulator là emulator |
-| Điện thoại qua USB | `http://127.0.0.1:5000/api/v1/` | Bật USB debugging, chọn đúng thiết bị và thiết lập `adb reverse tcp:5000 tcp:5000` trên máy chạy backend |
-| Điện thoại qua Wi-Fi | `http://<IP-LAN-máy-chạy-backend>:5000/api/v1/` | Cùng mạng, backend lắng nghe giao diện LAN và cổng được phép truy cập |
+| Android Emulator | `http://10.0.2.2:3000/api/v1/` | Backend chạy trên cùng máy phát triển; `localhost` trong emulator là emulator |
+| Điện thoại qua USB | `http://127.0.0.1:3000/api/v1/` | Bật USB debugging, chọn đúng thiết bị và thiết lập `adb reverse tcp:3000 tcp:3000` trên máy chạy backend |
+| Điện thoại qua Wi-Fi | `http://<IP-LAN-máy-chạy-backend>:3000/api/v1/` | Cùng mạng, backend lắng nghe giao diện LAN và cổng được phép truy cập |
 | Môi trường demo dùng từ xa | `https://<backend-demo>/api/v1/` | Backend/media hoạt động và thiết bị truy cập được; không dùng địa chỉ loopback của máy phát triển |
 
 Đối chiếu [địa chỉ mạng emulator](https://developer.android.com/studio/run/emulator-networking-address) và [ADB reverse](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server) khi viết hướng dẫn. Đặt base URL theo cấu hình build/môi trường, không sửa nhiều chuỗi URL rải rác. App khai báo quyền Internet; cấu hình HTTP phục vụ local chỉ nằm trong bản debug, bản dùng dịch vụ từ xa dùng HTTPS. API key Gemini/TTS và MongoDB URI nằm ở backend, không đưa vào APK.
@@ -188,7 +188,7 @@ Index tối thiểu sẽ dựa trên thư viện theo owner, quan hệ session/c
 
 ## 6. Hợp đồng API dự kiến
 
-Prefix `/api/v1`. Tài liệu và schema cụ thể được tạo tại task KQ-004. Các route sau là thiết kế ban đầu, chưa phải endpoint đã tồn tại.
+Prefix `/api/v1`. Xem [bản nháp hợp đồng API](docs/api.md) và [JSON mẫu](docs/fixtures/story-session.json) ở KQ-004. Backend đã có health/readiness; các route sản phẩm bên dưới là thiết kế.
 
 | API | Mục đích |
 |---|---|
@@ -288,4 +288,4 @@ Gói cuối gồm source `android/`/`backend/`, APK, README chạy được từ
 
 Bản đồ án trước hết cần chạy từ Android Studio và có APK dùng thử cài được. Nếu nộp release APK có ký thì cấu hình ký riêng, không đưa mật khẩu/khóa ký vào repository. KQ-035 phải thử mở `android/`, Sync/build/Run trên máy còn lại bằng SDK/JDK và cấu hình backend của máy đó; không coi việc cài APK trên một máy là đã chứng minh tái lập được toàn bộ môi trường.
 
-Trạng thái hiện tại chỉ xác nhận kế hoạch và lựa chọn sản phẩm. Các mốc chạy app, gọi AI/TTS và kiểm thử chưa được đánh dấu hoàn thành.
+Theo dõi trạng thái và bằng chứng từng task trong [TASKS_KidoQuest.md](TASKS_KidoQuest.md). Pilot sinh text qua 9Router, tạo MP3 bằng Azure Speech và phục vụ file cục bộ đã chạy. Tích hợp Android và lưu media theo từng cảnh tiếp tục theo checklist.

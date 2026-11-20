@@ -1,0 +1,42 @@
+{
+  "session": {
+    "id": "session-demo",
+    "title": "Chiếc đèn trong rừng",
+    "characterName": "Bông",
+    "themeId": "forest",
+    "goalId": "help",
+    "maxDepth": 3,
+    "rootSceneId": "scene-demo",
+    "progress": {
+      "sceneId": "scene-demo",
+      "positionMs": 0,
+      "revision": 0
+    },
+    "archived": false
+  },
+  "scenes": [
+    {
+      "id": "scene-demo",
+      "parentSceneId": null,
+      "sourceChoiceId": null,
+      "depth": 1,
+      "text": "Thỏ Bông tìm thấy một chiếc đèn lồng dưới gốc cây. Bên kia suối, Sóc gọi khẽ vì không nhìn thấy đường về. Chiếc đèn còn sáng, nhưng cây cầu hẹp và trơn sau cơn mưa. Bông dừng lại để nghĩ cách giúp bạn.",
+      "isEnding": false,
+      "choices": [
+        {
+          "id": "ask-squirrel",
+          "label": "Hỏi Sóc đang đứng ở đâu"
+        },
+        {
+          "id": "find-help",
+          "label": "Tìm bác Nhím để cùng giúp Sóc"
+        }
+      ],
+      "audio": {
+        "status": "pending",
+        "url": null,
+        "voice": "vi-VN-HoaiMyNeural"
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
+import { createAuth } from './auth.js';
 
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
@@ -10,6 +11,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 mongoose.set('bufferCommands', false);
 
+const auth = createAuth(mongoose.connection);
+
 const app = createApp(async () => {
   if (mongoose.connection.readyState !== 1) return false;
   try {
@@ -18,7 +21,7 @@ const app = createApp(async () => {
   } catch {
     return false;
   }
-});
+}, auth);
 
 const server = app.listen(port, host, () => {
   console.log(`KidoQuest listening at http://${host}:${port}`);
@@ -26,7 +29,7 @@ const server = app.listen(port, host, () => {
 
 if (mongoUri) {
   mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 })
-    .then(() => console.log('MongoDB connected.'))
+    .then(async () => { await auth.initialize(); console.log('MongoDB and auth indexes ready.'); })
     .catch(() => console.error('MongoDB connection failed. Check MONGODB_URI and restart backend.'));
 } else {
   console.log('Set MONGODB_URI to enable database readiness.');

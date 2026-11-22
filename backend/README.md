@@ -3,8 +3,9 @@
 ## Trạng thái backend
 
 - **Đã xong:** KQ-002 đã kiểm tra `/health` và `/ready` với MongoDB thật. KQ-003 đã chạy pilot sinh truyện, tạo MP3 và phục vụ file qua HTTP cục bộ. Xem kết quả và cách chạy ở bên dưới.
-- **Có bản nháp:** KQ-004 đã có hợp đồng API và JSON mẫu, chờ nhóm thống nhất để các API sản phẩm được triển khai.
-- **Chưa triển khai:** Xác thực, lưu phiên/cảnh/nhánh, hỏi đáp, lưu media theo từng cảnh và tích hợp Android. Pilot chạy bằng lệnh trong terminal.
+- **Đã duyệt một phần:** KQ-004 đã duyệt hợp đồng tạo cảnh đầu và audio, có JSON mẫu để Android dựng giao diện. Các API sản phẩm còn lại ở mức bản nháp.
+- **Đã triển khai xác thực:** Bốn API ở `/api/v1/auth` chạy qua `npm start` với MongoDB. Xem [ví dụ gọi và mã lỗi](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
+- **Chưa triển khai trên API sản phẩm:** Lưu phiên/cảnh/nhánh, hỏi đáp và lưu media theo từng cảnh. Pilot chạy bằng lệnh trong terminal.
 
 ## Cài đặt và chạy backend
 
@@ -55,3 +56,21 @@ Thư mục `build/` và file `.env` được Git bỏ qua. MP3 trên ổ đĩa l
 - [Tài liệu 9Router](https://github.com/decolua/9router)
 - [Azure Text to Speech REST API](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech)
 - [Hợp đồng API dự thảo](../docs/api.md) và [JSON cho Compose Preview](../docs/fixtures/story-session.json)
+## API thử cho Android (KQ-006)
+
+Trong thư mục `backend`, chạy `npm run pilot:api` khi 9Router đang mở và `.env` đã có cấu hình Azure Speech. Base URL từ máy là `http://127.0.0.1:3002`; emulator cùng máy dùng `http://10.0.2.2:3002`. Android debug đã bật quyền INTERNET và cho phép HTTP với hai địa chỉ loopback của pilot. Ví dụ USB: chạy `adb reverse tcp:3002 tcp:3002` và build Android với `-PkidoquestPilotUrl=http://127.0.0.1:3002`. Đã kiểm chứng trên emulator, chưa thử USB trên máy thật.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| POST `/pilot/sessions` | `Idempotency-Key` và JSON `{"characterName":"Thỏ Bông","themeId":"forest"}` | 202 khi tạo, có `sessionId`, `operationId`, `status`, `step`. |
+| GET `/pilot/operations/{operationId}` | — | `{operation}`. Khi `result.sceneId` xuất hiện, app có thể đọc cảnh ngay. |
+| GET `/pilot/sessions/{sessionId}` | — | `{session, scenes}`. Đọc lại khi tác vụ kết thúc để cập nhật audio. |
+| POST `/pilot/operations/{operationId}/retry` | Key riêng của lần thử và JSON `{"attempt":1}` (giá trị hiện tại từ operation) | 202 nếu chạy lại được. Nếu lỗi ở TTS thì dùng lại text đã lưu. |
+
+Dùng một key mới cho mỗi lần bấm, giữ nguyên key khi gửi lại do mất mạng. Với yêu cầu lặp, backend trả lại trạng thái hiện tại (202 nếu còn chạy, 200 nếu đã kết thúc). Khi `audio.status` là `ready`, nối `audio.url` với base URL; URL là đường dẫn tương đối để dùng được từ cả máy và emulator. Máy chủ MP3 hỗ trợ HTTP Range.
+
+Pilot lắng nghe trên loopback, giữ tối đa 10 phiên trong bộ nhớ, một tác vụ chạy tại một thời điểm và tối đa hai lần thử lại. Khởi động lại sẽ mất các phiên thử. Mỗi cảnh có hai lựa chọn để hiển thị; việc bấm lựa chọn chưa sinh cảnh con. Giữ API này cho phát triển cục bộ, vì nó không có xác thực và không lưu MongoDB. Xem [hợp đồng sản phẩm](../docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [dữ liệu mẫu](../docs/fixtures/story-session.json) cho mẫu JSON đầy đủ.
+
+Demo Android: mở bản debug, vào màn đăng nhập thử bằng một email đúng định dạng và mật khẩu bất kỳ, chọn **Tạo truyện**, nhập tên, chọn Rừng hoặc Vũ trụ và mục tiêu Giúp bạn bè rồi bấm **Tạo cảnh đầu tiên**. Chờ văn bản xuất hiện rồi bấm **Phát** khi MP3 sẵn sàng.
+
+Trong giao diện Compose hiện tại, các lựa chọn khác mở màn truyện mẫu.

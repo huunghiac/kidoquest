@@ -14,16 +14,17 @@ P0: cần hoàn thành để nghiệm thu bản lõi. P1: nâng cấp tùy chọ
 | Bạn 2 — Backend và AI | Node.js/Express, MongoDB, xác thực, API, Gemini/TTS, lưu truyện phân nhánh và đánh giá AI | KQ-002 đến KQ-005, KQ-010 đến KQ-018, KQ-029 |
 | Hai bạn phối hợp | Chốt hợp đồng API, chạy luồng app–server–AI/TTS, kiểm thử tích hợp, báo cáo và demo | KQ-004, KQ-006, KQ-030 đến KQ-035, KQ-040 |
 
-KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nhất dữ liệu để tích hợp. Các task P1 KQ-036 đến KQ-039 chỉ phân công khi nhóm chọn thực hiện sau mốc G4. Có thể điều chỉnh việc kiểm thử, nội dung mẫu hoặc báo cáo nếu một phần bị quá tải. Vai trò Bạn 1/Bạn 2 chưa gắn với tên cụ thể.
+KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng hợp đồng để triển khai và phản hồi vướng mắc tích hợp. Các task P1 KQ-036 đến KQ-039 chỉ phân công khi nhóm chọn thực hiện sau mốc G4. Có thể điều chỉnh việc kiểm thử, nội dung mẫu hoặc báo cáo nếu một phần bị quá tải. Vai trò Bạn 1/Bạn 2 chưa gắn với tên cụ thể.
 
 ## Tình trạng triển khai
 
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
-| Đã xong | KQ-000, KQ-002, KQ-003 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. |
+| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-010 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. Mô hình truyện và xác thực đã kiểm tra với MongoDB thật. |
 | Đang làm | KQ-001 | Sync, build, test và mở app mẫu trên Pixel_8 đã qua. Còn mở Compose Preview và xác nhận Run trên máy thật. |
-| Có bản nháp, chờ thống nhất | KQ-004 | Đã có hợp đồng API và JSON mẫu. Hai bạn còn chốt schema, mã lỗi, polling và quy tắc retry. |
-| Chưa triển khai | KQ-005, KQ-006, KQ-007 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục xác thực và mô hình dữ liệu theo phụ thuộc trong bảng. KQ-006 cần ghép text và audio thật vào app. |
+| Đã duyệt một phần | KQ-004 | Đã duyệt request tạo phiên, mặc định, cách đọc tác vụ, hiển thị cảnh và MP3, xử lý lỗi và retry cho cảnh đầu. Hợp đồng xác thực đã triển khai. Các API khác ở mức bản nháp. |
+| Đang làm | KQ-006 | Đã ghép và chạy pilot trên Pixel_8 emulator: tạo cảnh qua 9Router, hiện chữ và hai lựa chọn, phát MP3 Azure Speech bằng Media3. Đã kiểm tra thêm đường kết nối adb reverse trên emulator. Còn xác minh trên thiết bị thật và cấu hình LAN. |
+| Chưa triển khai | KQ-007 đến KQ-009, KQ-011 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục tích hợp model vào API tạo cảnh. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
@@ -36,14 +37,18 @@ KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nh
 | [x] | KQ-002 | Khởi tạo backend KidoQuest tại `backend/` | KQ-000 | Express/MongoDB test chạy được; health, env mẫu và lệnh cài/chạy bằng Terminal riêng; phần lấy từ repo cũ có ghi nguồn |
 | [x] | KQ-003 | Thử Gemini, TTS và media storage bằng tài khoản nhóm | KQ-002 | Text và audio thật; ghi model/voice, latency, quota và cách theo dõi chi phí; không cần công bố secret |
 | [ ] | KQ-004 | Viết hợp đồng API và schema request/response | KQ-002 | `docs/api.md`, operation/lỗi/idempotency, retry chủ động và đọc lại hỏi đáp; phân biệt request lặp với lần thử lại; thống nhất giới hạn phiên |
-| [ ] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
+| [x] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
 | [ ] | KQ-006 | Chạy luồng thử AI → TTS → điện thoại | KQ-001, KQ-003, KQ-004 | Base URL cấu hình được cho emulator/USB/LAN; Internet permission và HTTP debug đúng; text/audio thật phát được, phân biệt pilot với phiên hoàn chỉnh |
 
 ### Ghi nhận backend
 
 - **KQ-002:** [hướng dẫn chạy](backend/README.md), Express/Mongoose, file env mẫu và lockfile. Hai test đã qua. Server thật trả 200 ở `/health`; `/ready` trả 503 khi chưa cấu hình database và 200 sau khi ping MongoDB 8.0 qua Docker. Mã bootstrap viết mới.
 - **KQ-003:** Pilot AI → TTS → lưu và phục vụ MP3 qua HTTP cục bộ đã đạt. Người dùng chạy `gemini-3.8-flash-n` (16.974 ms) và `vi-VN-HoaiMyNeural` (2.186 ms, 155.376 byte). Kiểm tra URL trả 200 và trùng file gốc, yêu cầu Range trả 206. [Hướng dẫn phát thử, hạn mức và cách theo dõi chi phí](backend/README.md#kq-003--kết-quả-pilot). Lưu trữ media cloud theo từng cảnh tiếp tục ở KQ-014; phát trên Android tiếp tục ở KQ-006.
-- **KQ-004, đã có bản nháp:** [hợp đồng API](docs/api.md) và [JSON mẫu cho Compose Preview](docs/fixtures/story-session.json). Hai bạn cần thống nhất tên trường, mã lỗi, polling và quy tắc retry trước khi tích hợp.
+- **KQ-004, đã duyệt luồng tạo cảnh đầu:** [hợp đồng API](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu cho Compose Preview](docs/fixtures/story-session.json). Form gửi tên và chủ đề, mặc định giúp đỡ và 3 cảnh. App hiện chữ trong lúc TTS tạo MP3. KQ-006 có thể chuẩn bị theo luồng này; KQ-004 vẫn mở cho các API còn lại.
+
+- **KQ-006:** APK debug và unit test đã qua. Trên Pixel_8, đã mở app từ màn chào mừng, đi qua form đăng nhập thử, tạo cảnh Rừng và phát MP3 do Azure Speech tạo trực tiếp. Log Android xác nhận Media3 bắt đầu phát. Ảnh cục bộ tại `android/build/reports/pilot-demo/`. Thiết bị thật và LAN chưa kiểm chứng.
+
+- **KQ-005:** Signup, signin, refresh và logout đã chạy với MongoDB 8.0. Kiểm thử đăng ký đồng thời trùng email, sai mật khẩu, hết hạn, refresh đồng thời và thu hồi phiên đều qua. Android còn nối form theo KQ-026. Xem [API xác thực](docs/api.md#xác-thực-đã-triển-khai-kq-005).
 
 ### Ghi nhận kiểm tra project Android
 
@@ -63,12 +68,14 @@ KQ-004: bạn backend chủ trì tài liệu API, bạn Android cùng thống nh
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
-| [ ] | KQ-010 | Xây model và index cho phiên/cảnh/operation/câu hỏi | KQ-004 | `docs/data-model.md`, schema và test DB riêng; root/child không trùng; truy vấn theo owner đúng |
+| [x] | KQ-010 | Xây model và index cho phiên/cảnh/operation/câu hỏi | KQ-004 | `docs/data-model.md`, schema và test DB riêng; root/child không trùng; truy vấn theo owner đúng |
 | [ ] | KQ-011 | Tạo phiên và cảnh đầu bằng operation | KQ-003, KQ-005, KQ-010 | POST tạo phiên, trạng thái job, output kiểm tra schema; lưu cảnh đầu và đọc lại được |
 | [ ] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; retry/đồng thời không lưu hai cảnh con cho cùng lựa chọn |
 | [ ] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
 | [ ] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
 | [ ] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
+
+KQ-010: [Mô hình dữ liệu](docs/data-model.md) và kiểm thử MongoDB 8.0 đã qua. Kiểm tra unique index cảnh gốc, hai request tạo trùng một nhánh, idempotency key và truy vấn theo owner. API sử dụng model ở các task tiếp theo.
 
 ## D. Hỏi đáp và đánh giá AI — P0
 

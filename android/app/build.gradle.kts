@@ -18,7 +18,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            val pilotUrl = providers.gradleProperty("kidoquestPilotUrl").orElse("http://10.0.2.2:3002").get()
+            require(pilotUrl.matches(Regex("""http://(10\.0\.2\.2|127\.0\.0\.1):[0-9]{1,5}""")))
+            buildConfigField("String", "PILOT_URL", "\"$pilotUrl\"")
+        }
         release {
+            buildConfigField("String", "PILOT_URL", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -31,11 +37,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
 
 dependencies {
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.ktx)

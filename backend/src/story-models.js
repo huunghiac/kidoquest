@@ -1,0 +1,79 @@
+import mongoose from 'mongoose';
+
+const { Schema } = mongoose;
+const id = { type: Schema.Types.ObjectId, required: true };
+const optionalId = { type: Schema.Types.ObjectId, default: null };
+const string = { type: String, required: true, trim: true };
+const choice = new Schema({ id: string, label: string }, { _id: false });
+const reference = { ownerId: id, sessionId: id };
+
+export function createStoryModels(connection) {
+  const session = new Schema({
+    ownerId: id, characterName: { ...string, maxlength: 40 },
+    themeId: { ...string, enum: ['forest', 'fantasy', 'galaxy'] },
+    goalId: { ...string, default: 'help' },
+    maxDepth: { type: Number, enum: [3, 5], default: 3 },
+    title: string, rootSceneId: optionalId, archived: { type: Boolean, default: false },
+    progress: {
+      sceneId: optionalId,
+      positionMs: { type: Number, min: 0, default: 0 },
+      revision: { type: Number, min: 0, default: 0 },
+    },
+  }, { timestamps: true });
+  session.index({ ownerId: 1, archived: 1, updatedAt: -1, _id: -1 });
+
+  const scene = new Schema({
+    ...reference, parentSceneId: optionalId, sourceChoiceId: { type: String, default: null },
+    depth: { type: Number, min: 1, max: 5, required: true, validate: Number.isInteger },
+    text: { ...string, maxlength: 1500 },
+    isEnding: { type: Boolean, required: true },
+    choices: {
+      type: [choice],
+      validate(value) {
+        return this.isEnding ? value.length === 0
+          : value.length === 2 && value[0].id !== value[1].id && value[0].label !== value[1].label;
+      },
+    },
+    audio: {
+      status: { type: String, enum: ['pending', 'ready', 'failed'], default: 'pending' },
+      url: { type: String, default: null },
+      voice: { type: String, default: null },
+    },
+    promptVersion: String, model: String,
+  }, { timestamps: true });
+  scene.pre('validate', function () {
+    if (this.depth === 1 ? this.parentSceneId || this.sourceChoiceId : !this.parentSceneId || !this.sourceChoiceId) {
+      this.invalidate('parentSceneId', 'Root must have no parent or choice; descendants require both.');
+    }
+    if ((this.audio.status === 'ready') !== Boolean(this.audio.url)) {
+      this.invalidate('audio.url', 'A media URL is required exactly when audio is ready.');
+    }
+  });
+  scene.index({ sessionId: 1, parentSceneId: 1, sourceChoiceId: 1 }, { unique: true });
+  scene.index({ ownerId: 1, sessionId: 1, depth: 1 });
+
+  const operation = new Schema({
+    ...reference, scopeKey: string, idempotencyKey: string, fingerprint: string,
+    kind: { ...string, enum: ['create_session', 'choose_branch', 'create_audio', 'answer_question'] },
+    status: { ...string, enum: ['queued', 'running', 'succeeded', 'failed', 'interrupted'], default: 'queued' },
+    step: { ...string, enum: ['text', 'tts', 'upload', 'answer'] },
+    attempt: { type: Number, min: 1, max: 3, default: 1, validate: Number.isInteger },
+    leaseUntil: Date, leaseToken: String,
+    result: { sceneId: optionalId, questionId: optionalId },
+    error: { code: String, message: String, retryable: Boolean },
+  }, { timestamps: true });
+  operation.index({ ownerId: 1, scopeKey: 1, idempotencyKey: 1 }, { unique: true });
+  operation.index({ status: 1, leaseUntil: 1 });
+
+  const evidence = new Schema({ sceneId: id, quote: string }, { _id: false });
+  const question = new Schema({
+    ...reference, sceneId: id, question: string, answer: { type: String, default: null },
+    status: { ...string, enum: ['answered', 'insufficient_context'] },
+    evidence: { type: [evidence], default: [] },
+  }, { timestamps: true });
+  question.index({ ownerId: 1, sessionId: 1, sceneId: 1, createdAt: -1, _id: -1 });
+
+  return Object.fromEntries(Object.entries({ StorySession: session, StoryScene: scene,
+    GenerationOperation: operation, SceneQuestion: question })
+    .map(([name, schema]) => [name, connection.models[name] ?? connection.model(name, schema)]));
+}

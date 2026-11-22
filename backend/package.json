@@ -10,6 +10,7 @@
     "test": "node --test",
     "pilot:story": "node --env-file-if-exists=.env scripts/pilot-story.js",
     "pilot:tts": "node --env-file-if-exists=.env scripts/pilot-tts.js",
+    "pilot:api": "node --env-file-if-exists=.env scripts/pilot-api.js",
     "pilot:media": "node scripts/pilot-media.js"
   },
   "dependencies": {

@@ -64,7 +64,7 @@ private data class SetupOption(val title: Int, val image: Int)
 @Composable
 fun CreateStoryScreen(
     onBack: () -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (String, Int, Int) -> Unit,
     onLibrary: () -> Unit,
     onAchievements: () -> Unit,
     onProfile: () -> Unit,
@@ -91,8 +91,8 @@ fun CreateStoryScreen(
         bottomBar = {
             Column(modifier = Modifier.background(Color.White)) {
                 Button(
-                    onClick = onCreate,
-                    enabled = childNickname.isNotBlank() && selectedTopic != 0 && selectedGoal != 0,
+                    onClick = { onCreate(childNickname.trim(), selectedTopic, selectedGoal) },
+                    enabled = childNickname.isNotBlank() && childNickname.trim().length <= 40 && selectedTopic != 0 && selectedGoal != 0,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -359,7 +359,7 @@ private fun CreateStoryScreenPreview() {
     KidoQuestTheme {
         CreateStoryScreen(
             onBack = {},
-            onCreate = {},
+            onCreate = { _, _, _ -> },
             onLibrary = {},
             onAchievements = {},
             onProfile = {}

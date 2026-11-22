@@ -20,11 +20,11 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
-| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-010 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. Mô hình truyện và xác thực đã kiểm tra với MongoDB thật. |
+| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-010, KQ-011 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. Mô hình truyện, xác thực và lưu cảnh đầu đã kiểm tra với MongoDB thật. |
 | Đang làm | KQ-001 | Sync, build, test và mở app mẫu trên Pixel_8 đã qua. Còn mở Compose Preview và xác nhận Run trên máy thật. |
 | Đã duyệt một phần | KQ-004 | Đã duyệt request tạo phiên, mặc định, cách đọc tác vụ, hiển thị cảnh và MP3, xử lý lỗi và retry cho cảnh đầu. Hợp đồng xác thực đã triển khai. Các API khác ở mức bản nháp. |
 | Đang làm | KQ-006 | Đã ghép và chạy pilot trên Pixel_8 emulator: tạo cảnh qua 9Router, hiện chữ và hai lựa chọn, phát MP3 Azure Speech bằng Media3. Đã kiểm tra thêm đường kết nối adb reverse trên emulator. Còn xác minh trên thiết bị thật và cấu hình LAN. |
-| Chưa triển khai | KQ-007 đến KQ-009, KQ-011 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục tích hợp model vào API tạo cảnh. |
+| Chưa triển khai | KQ-007 đến KQ-009, KQ-012 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục sinh nhánh và audio theo cảnh. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
@@ -52,6 +52,8 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 ### Ghi nhận kiểm tra project Android
 
+Bản Android sau khi hợp nhất Compose đã build APK và chạy unit test thành công. Đã sửa hai lỗi thiếu `includeSubdomains` trong cấu hình HTTP debug. Lint chạy lại với 0 lỗi, 77 cảnh báo và 2 gợi ý. Báo cáo cục bộ ở `android/app/build/reports/lint-results-debug.html`.
+
 Đã mở project trong Android Studio và xác nhận Sync thành công sau khi sửa. Build APK, unit test (1 test) và lint đã chạy thành công; lint còn 11 cảnh báo, không có lỗi. APK đã cài và mở trên Pixel_8, hiển thị Hello Android!, không có crash từ tiến trình app trong lần thử.
 
 Đã khôi phục SDK 36.1 thiếu tệp và chỉnh compileSdk lên 37 theo yêu cầu thư viện; giữ minSdk 24, targetSdk 36. Đường dẫn hiện dùng subject nên đã bỏ overridePathCheck. Bằng chứng cục bộ ở android/build/reports/verification/ và android/app/build/. Chưa kiểm tra riêng Compose Preview hoặc chạy trên điện thoại thật; giữ KQ-001 chưa đánh dấu hoàn thành toàn bộ.
@@ -69,13 +71,15 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
 | [x] | KQ-010 | Xây model và index cho phiên/cảnh/operation/câu hỏi | KQ-004 | `docs/data-model.md`, schema và test DB riêng; root/child không trùng; truy vấn theo owner đúng |
-| [ ] | KQ-011 | Tạo phiên và cảnh đầu bằng operation | KQ-003, KQ-005, KQ-010 | POST tạo phiên, trạng thái job, output kiểm tra schema; lưu cảnh đầu và đọc lại được |
+| [x] | KQ-011 | Tạo phiên và cảnh đầu bằng operation | KQ-003, KQ-005, KQ-010 | POST tạo phiên, trạng thái job, output kiểm tra schema; lưu cảnh đầu và đọc lại được |
 | [ ] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; retry/đồng thời không lưu hai cảnh con cho cùng lựa chọn |
 | [ ] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
 | [ ] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
 | [ ] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
 
 KQ-010: [Mô hình dữ liệu](docs/data-model.md) và kiểm thử MongoDB 8.0 đã qua. Kiểm tra unique index cảnh gốc, hai request tạo trùng một nhánh, idempotency key và truy vấn theo owner. API sử dụng model ở các task tiếp theo.
+
+KQ-011: [API tạo cảnh đầu](docs/api.md#trạng-thái-triển-khai-kq-011) đã chạy với MongoDB 8.0 và Gemini qua 9Router. Năm bài test backend qua; kiểm tra gửi lặp, xung đột key, đọc lại dữ liệu và quyền theo tài khoản. Audio theo cảnh thuộc KQ-014.
 
 ## D. Hỏi đáp và đánh giá AI — P0
 

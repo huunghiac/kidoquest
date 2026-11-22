@@ -58,6 +58,9 @@ export function createStoryModels(connection) {
     status: { ...string, enum: ['queued', 'running', 'succeeded', 'failed', 'interrupted'], default: 'queued' },
     step: { ...string, enum: ['text', 'tts', 'upload', 'answer'] },
     attempt: { type: Number, min: 1, max: 3, default: 1, validate: Number.isInteger },
+    openingInput: { type: new Schema({
+      characterName: String, themeId: String, goalId: String, maxDepth: Number,
+    }, { _id: false }), default: undefined },
     leaseUntil: Date, leaseToken: String,
     result: { sceneId: optionalId, questionId: optionalId },
     error: { code: String, message: String, retryable: Boolean },

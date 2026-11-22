@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { createAuth } from './auth.js';
+import { createOpeningApi } from './opening-api.js';
 
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
@@ -12,6 +13,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 mongoose.set('bufferCommands', false);
 
 const auth = createAuth(mongoose.connection);
+const opening = createOpeningApi(mongoose.connection, auth.requireAuth);
 
 const app = createApp(async () => {
   if (mongoose.connection.readyState !== 1) return false;
@@ -21,7 +23,7 @@ const app = createApp(async () => {
   } catch {
     return false;
   }
-}, auth);
+}, auth, opening);
 
 const server = app.listen(port, host, () => {
   console.log(`KidoQuest listening at http://${host}:${port}`);
@@ -29,7 +31,11 @@ const server = app.listen(port, host, () => {
 
 if (mongoUri) {
   mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 })
-    .then(async () => { await auth.initialize(); console.log('MongoDB and auth indexes ready.'); })
+    .then(async () => {
+      await Promise.all([auth.initialize(), opening.initialize()]);
+      opening.start();
+      console.log('MongoDB, auth and opening indexes ready.');
+    })
     .catch(() => console.error('MongoDB connection failed. Check MONGODB_URI and restart backend.'));
 } else {
   console.log('Set MONGODB_URI to enable database readiness.');
@@ -38,6 +44,7 @@ if (mongoUri) {
 function shutdown() {
   server.close(async () => {
     try {
+      await opening.stop();
       await mongoose.disconnect();
     } catch {
       console.error('MongoDB shutdown failed.');

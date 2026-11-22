@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 
-export function createApp(isDatabaseReady, auth) {
+export function createApp(isDatabaseReady, auth, opening) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -22,6 +22,7 @@ export function createApp(isDatabaseReady, auth) {
   });
 
   if (auth) app.use('/api/v1/auth', auth.router);
+  if (opening) app.use('/api/v1', opening.router);
 
   app.use((req, res) => {
     res.status(404).json({

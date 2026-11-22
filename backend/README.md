@@ -5,7 +5,8 @@
 - **Đã xong:** KQ-002 đã kiểm tra `/health` và `/ready` với MongoDB thật. KQ-003 đã chạy pilot sinh truyện, tạo MP3 và phục vụ file qua HTTP cục bộ. Xem kết quả và cách chạy ở bên dưới.
 - **Đã duyệt một phần:** KQ-004 đã duyệt hợp đồng tạo cảnh đầu và audio, có JSON mẫu để Android dựng giao diện. Các API sản phẩm còn lại ở mức bản nháp.
 - **Đã triển khai xác thực:** Bốn API ở `/api/v1/auth` chạy qua `npm start` với MongoDB. Xem [ví dụ gọi và mã lỗi](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
-- **Chưa triển khai trên API sản phẩm:** Lưu phiên/cảnh/nhánh, hỏi đáp và lưu media theo từng cảnh. Pilot chạy bằng lệnh trong terminal.
+- **Đã triển khai KQ-011:** API có xác thực tạo phiên và lưu cảnh đầu vào MongoDB. Chạy bằng `npm start` với MongoDB và 9Router. Xem [hợp đồng](../docs/api.md#trạng-thái-triển-khai-kq-011).
+- **Chưa triển khai trên API sản phẩm:** Sinh nhánh, hỏi đáp và lưu media theo từng cảnh. Pilot chạy bằng lệnh trong terminal.
 
 ## Cài đặt và chạy backend
 

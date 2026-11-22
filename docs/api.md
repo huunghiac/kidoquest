@@ -2,7 +2,7 @@
 
 **Đã duyệt luồng tạo cảnh đầu, hiển thị văn bản và phát MP3.** Mục bên dưới ghi hợp đồng để Android và backend triển khai. Xác thực đã triển khai. Thư viện, chọn nhánh, hỏi đáp và các API còn lại tiếp tục theo bản nháp.
 
-Backend hiện có `GET /health` và `GET /ready`. Luồng AI/TTS đã thử bằng lệnh cục bộ. Các đường dẫn sản phẩm `/api/v1` bên dưới chưa được triển khai. File [story-session.json](fixtures/story-session.json) có dữ liệu minh họa dùng cho Compose Preview hoặc mock.
+Backend hiện có `GET /health`, `GET /ready`, bốn endpoint xác thực và ba endpoint tạo/đọc cảnh đầu của KQ-011. Audio đã chạy trong pilot cục bộ; API sản phẩm sẽ nối audio ở KQ-014. File [story-session.json](fixtures/story-session.json) có dữ liệu minh họa dùng cho Compose Preview hoặc mock.
 
 ## Quy ước
 
@@ -12,6 +12,15 @@ Backend hiện có `GET /health` và `GET /ready`. Luồng AI/TTS đã thử b�
 - Giới hạn dự kiến là đường đi 3 hoặc 5 cảnh, tối đa 15 cảnh được sinh cho một phiên và chỉ một tác vụ sinh cảnh chạy trong phiên. Cảnh đầu có `depth: 1`. Cảnh chưa kết thúc có hai lựa chọn, cảnh kết thúc có `choices: []`.
 
 ## Luồng tạo cảnh đầu đã duyệt
+
+### Trạng thái triển khai KQ-011
+
+Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}` và `GET /api/v1/sessions/{id}` với bearer token. Tên nhân vật tối đa 40 ký tự. Bản này hỗ trợ mục tiêu `help`, độ sâu `3` hoặc `5`, mặc định `3`.
+
+- KQ-011 xử lý bước `text`. Khi tác vụ `succeeded`, `result.sceneId` trỏ đến cảnh đã lưu. Ở mốc này `audio.status` vẫn là `pending` và `audio.url` là `null`. Bước TTS và phát MP3 của API sản phẩm được nối ở KQ-014.
+- Khi gửi lại cùng key và cùng dữ liệu, server trả cùng ID phiên/tác vụ. HTTP 202 nếu còn chờ hoặc đang chạy, HTTP 200 nếu tác vụ đã kết thúc. Cùng key với dữ liệu khác trả 409.
+- Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Nút retry của API sản phẩm thuộc KQ-015.
+- Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signup/signin để gọi các ví dụ ở dưới. API pilot Android tiếp tục dùng đường dẫn riêng.
 
 ### Tạo phiên
 

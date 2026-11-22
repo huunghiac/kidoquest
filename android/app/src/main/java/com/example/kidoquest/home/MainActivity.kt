@@ -9,6 +9,7 @@ import com.example.kidoquest.auth.AuthActions
 import com.example.kidoquest.library.LibraryActivity
 import com.example.kidoquest.profile.ProfileActivity
 import com.example.kidoquest.story.CreateStoryActivity
+import com.example.kidoquest.story.StoryPlaybackActivity
 import com.example.kidoquest.theme.KidoQuestTheme
 
 class MainActivity : ComponentActivity() {
@@ -30,7 +31,21 @@ class MainActivity : ComponentActivity() {
                     onCreateStory = {
                         startActivity(Intent(this, CreateStoryActivity::class.java))
                     },
-                    onLibrary = { startActivity(Intent(this, LibraryActivity::class.java)) }
+                    onContinueJourney = {
+                        startActivity(Intent(this, StoryPlaybackActivity::class.java).apply {
+                            putExtra(AuthActions.EXTRA_DISPLAY_NAME, displayName)
+                            putExtra(AuthActions.EXTRA_EMAIL, email)
+                        })
+                    },
+                    onLibrary = {
+                        startActivity(Intent(this, LibraryActivity::class.java).apply {
+                            putExtra(AuthActions.EXTRA_DISPLAY_NAME, displayName)
+                            putExtra(AuthActions.EXTRA_EMAIL, email)
+                        })
+                    },
+                    onAchievements = {
+                        startActivity(Intent(this, AchievementsActivity::class.java))
+                    }
                 )
             }
         }

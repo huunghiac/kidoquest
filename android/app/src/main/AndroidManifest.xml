@@ -33,9 +33,19 @@
             android:label="@string/register"
             android:theme="@style/Theme.KidoQuest" />
         <activity
+            android:name=".auth.ForgotPasswordActivity"
+            android:exported="false"
+            android:label="@string/auth_forgot_title"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
             android:name=".home.MainActivity"
             android:exported="false"
             android:label="@string/app_name"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".home.AchievementsActivity"
+            android:exported="false"
+            android:label="@string/achievements"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".profile.ProfileActivity"
@@ -46,6 +56,11 @@
             android:name=".story.CreateStoryActivity"
             android:exported="false"
             android:label="@string/create_story"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".story.StoryPlaybackActivity"
+            android:exported="false"
+            android:label="@string/journey_title"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".library.LibraryActivity"

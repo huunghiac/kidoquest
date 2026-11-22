@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/kido_cream"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="104dp"
+        android:layout_height="104dp"
+        android:background="@drawable/avatar_background"
+        android:gravity="center"
+        android:text="✦"
+        android:textColor="@color/kido_ink"
+        android:textSize="44sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:text="KidoQuest"
+        android:textColor="@color/kido_blue_dark"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:text="Mỗi lựa chọn mở ra một cuộc phiêu lưu mới."
+        android:textColor="@color/kido_ink_soft"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/welcome_login"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="36dp"
+        android:background="@drawable/bg_primary"
+        android:gravity="center"
+        android:text="Đăng nhập"
+        android:textColor="@color/kido_ink"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/welcome_register"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_card"
+        android:gravity="center"
+        android:text="Tạo tài khoản mới"
+        android:textColor="@color/kido_blue_dark"
+        android:textStyle="bold" />
+</LinearLayout>

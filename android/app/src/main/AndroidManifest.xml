@@ -12,7 +12,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.KidoQuest">
         <activity
-            android:name=".MainActivity"
+            android:name=".auth.WelcomeActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.KidoQuest">
@@ -22,6 +22,36 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".auth.LoginActivity"
+            android:exported="false"
+            android:label="@string/login"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".auth.RegisterActivity"
+            android:exported="false"
+            android:label="@string/register"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".home.MainActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".profile.ProfileActivity"
+            android:exported="false"
+            android:label="@string/profile"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".story.CreateStoryActivity"
+            android:exported="false"
+            android:label="@string/create_story"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".library.LibraryActivity"
+            android:exported="false"
+            android:label="@string/library"
+            android:theme="@style/Theme.KidoQuest" />
     </application>
 
 </manifest>

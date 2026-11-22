@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="kido_ink">#172A3A</color>
+    <color name="kido_ink_soft">#5D6B76</color>
+    <color name="kido_cream">#FBF7EC</color>
+    <color name="kido_cream_dark">#F1E9D4</color>
+    <color name="kido_blue">#2F6686</color>
+    <color name="kido_blue_dark">#234F69</color>
+    <color name="kido_blue_light">#DCEAF0</color>
+    <color name="kido_orange">#F3A45B</color>
+    <color name="kido_orange_light">#FFE1BD</color>
+    <color name="kido_green">#7DA68A</color>
 </resources>

@@ -7,30 +7,25 @@ import com.example.kidoquest.home.MainActivity
 object AuthActions {
     const val EXTRA_DISPLAY_NAME = "com.example.kidoquest.DISPLAY_NAME"
     const val EXTRA_EMAIL = "com.example.kidoquest.EMAIL"
+    const val EXTRA_SESSION_EXPIRED = "com.example.kidoquest.SESSION_EXPIRED"
 
-    fun login(activity: Activity, email: String) {
-        openHome(activity, displayName = "", email = email)
-    }
-
-    fun register(activity: Activity, displayName: String, email: String) {
-        openHome(activity, displayName = displayName, email = email)
-    }
-
-    fun logout(activity: Activity) {
+    fun openHome(activity: Activity, session: AuthSession) {
         activity.startActivity(
-            Intent(activity, WelcomeActivity::class.java).apply {
+            Intent(activity, MainActivity::class.java).apply {
+                putExtra(EXTRA_DISPLAY_NAME, session.displayName)
+                putExtra(EXTRA_EMAIL, session.email)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
+            },
         )
     }
 
-    private fun openHome(activity: Activity, displayName: String, email: String) {
+    fun openLogin(activity: Activity, sessionExpired: Boolean = false) {
+        AuthSessionStore(activity).clear()
         activity.startActivity(
-            Intent(activity, MainActivity::class.java).apply {
-                putExtra(EXTRA_DISPLAY_NAME, displayName)
-                putExtra(EXTRA_EMAIL, email)
+            Intent(activity, LoginActivity::class.java).apply {
+                putExtra(EXTRA_SESSION_EXPIRED, sessionExpired)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
+            },
         )
     }
 }

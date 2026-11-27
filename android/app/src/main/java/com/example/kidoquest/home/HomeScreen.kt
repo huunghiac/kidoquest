@@ -2,8 +2,6 @@ package com.example.kidoquest.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,11 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,14 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
@@ -62,6 +52,11 @@ import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoInkSoft
 import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.theme.KidoSkyBottom
+import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.ui.KidoBottomNavBar
+import com.example.kidoquest.ui.KidoNavTab
+import com.example.kidoquest.ui.StoryCoverCard
 
 @Composable
 fun HomeScreen(
@@ -79,64 +74,13 @@ fun HomeScreen(
         containerColor = KidoCream,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            val navColors = NavigationBarItemDefaults.colors(
-                selectedIconColor = KidoGreen,
-                selectedTextColor = KidoGreen,
-                indicatorColor = KidoGreenLight,
-                unselectedIconColor = Color(0xFF8A929A),
-                unselectedTextColor = Color(0xFF8A929A)
+            KidoBottomNavBar(
+                selected = KidoNavTab.HOME,
+                onHome = {},
+                onLibrary = onLibrary,
+                onAchievements = onAchievements,
+                onProfile = onProfile
             )
-            NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = {},
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_home),
-                            contentDescription = stringResource(R.string.nav_home_label),
-                            modifier = Modifier.size(24.dp),
-                            tint = Color.Unspecified
-                        )
-                    },
-                    label = { Text(stringResource(R.string.nav_home_label)) },
-                    colors = navColors
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onLibrary,
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_library),
-                            contentDescription = stringResource(R.string.library),
-                            modifier = Modifier.size(24.dp),
-                            tint = Color.Unspecified
-                        )
-                    },
-                    label = { Text(stringResource(R.string.library)) },
-                    colors = navColors
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onAchievements,
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_achievement),
-                            contentDescription = stringResource(R.string.achievements),
-                            modifier = Modifier.size(24.dp),
-                            tint = Color.Unspecified
-                        )
-                    },
-                    label = { Text(stringResource(R.string.achievements)) },
-                    colors = navColors
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onProfile,
-                    icon = { Text(stringResource(R.string.settings_icon)) },
-                    label = { Text(stringResource(R.string.home_nav_profile)) },
-                    colors = navColors
-                )
-            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -192,7 +136,7 @@ private fun HomeHeroHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF62C6EC), Color(0xFFB8EAF8), KidoCream)
+                    listOf(KidoSkyTop, KidoSkyBottom, KidoCream)
                 )
             )
             .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp)
@@ -258,11 +202,11 @@ private fun ContinueCard(onContinue: () -> Unit) {
                 onClick = onContinue,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(24.dp),
                 contentPadding = PaddingValues(vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF50A873),
+                    containerColor = KidoGreen,
                     contentColor = Color.White
                 )
             ) {
@@ -367,12 +311,13 @@ private fun DiscoverStoriesSection(onStartStory: () -> Unit) {
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(
                 listOf(
-                    HomeStory(R.string.home_squirrel_story, R.drawable.cover_squirrel_adventure),
-                    HomeStory(R.string.home_candy_story, R.drawable.cover_candy_kingdom)
+                    HomeStory(R.string.home_squirrel_story, "forest", "Sóc Nâu"),
+                    HomeStory(R.string.home_candy_story, "fantasy", "Mây Nhỏ"),
+                    HomeStory(R.string.journey_title, "galaxy", "Rùa Con", R.drawable.cover_turtle_journey)
                 )
             ) { story ->
                 StoryPreviewCard(story = story, onStart = onStartStory)
@@ -381,68 +326,50 @@ private fun DiscoverStoriesSection(onStartStory: () -> Unit) {
     }
 }
 
-private data class HomeStory(val title: Int, val cover: Int)
+private data class HomeStory(
+    val title: Int,
+    val themeId: String,
+    val characterName: String,
+    val overrideCover: Int? = null
+)
 
 @Composable
 private fun StoryPreviewCard(story: HomeStory, onStart: () -> Unit) {
+    val title = stringResource(story.title)
     Card(
-        modifier = Modifier.width(150.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        modifier = Modifier.width(156.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(138.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFFE6D8))
-            ) {
-                Image(
-                    painter = painterResource(story.cover),
-                    contentDescription = stringResource(
-                        R.string.home_cover_description,
-                        stringResource(story.title)
-                    ),
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Text(
-                    stringResource(story.title),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.85f), Color.Transparent)
-                            )
-                        )
-                        .padding(horizontal = 5.dp, vertical = 6.dp),
-                    color = Color(0xFF75412F),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            StoryCoverCard(
+                title = title,
+                subtitle = stringResource(R.string.home_sample_subtitle, story.characterName),
+                themeId = story.themeId,
+                badgeText = stringResource(R.string.home_sample_badge),
+                modifier = Modifier.fillMaxWidth(),
+                overrideCoverRes = story.overrideCover
+            )
             Button(
                 onClick = onStart,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(18.dp),
                 contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF50A873),
+                    containerColor = KidoGreen,
                     contentColor = Color.White
                 )
             ) {
                 Text(
                     stringResource(R.string.home_story_start),
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         }
@@ -489,6 +416,21 @@ private fun HomeScreenPreview() {
     KidoQuestTheme {
         HomeScreen(
             displayName = "",
+            onProfile = {},
+            onCreateStory = {},
+            onContinueJourney = {},
+            onLibrary = {},
+            onAchievements = {}
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Trang chủ cỡ chữ lớn", showBackground = true, fontScale = 1.5f)
+private fun HomeScreenLargeFontPreview() {
+    KidoQuestTheme {
+        HomeScreen(
+            displayName = "Nguyễn Ngọc An An",
             onProfile = {},
             onCreateStory = {},
             onContinueJourney = {},

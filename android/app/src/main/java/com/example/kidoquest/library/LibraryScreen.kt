@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,9 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -63,11 +63,15 @@ import androidx.compose.ui.unit.sp
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
 import com.example.kidoquest.theme.KidoBlueLight
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoGreenLight
 import com.example.kidoquest.theme.KidoInk
+import com.example.kidoquest.theme.KidoLibraryBackground
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.theme.KidoSkyBottom
+import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.ui.KidoBottomNavBar
+import com.example.kidoquest.ui.KidoNavTab
+import com.example.kidoquest.ui.storyThemeVisual
 
 private data class LibraryStory(
     val id: Int,
@@ -90,21 +94,21 @@ fun LibraryScreen(
             LibraryStory(
                 1,
                 R.string.journey_title,
-                R.drawable.cover_turtle_journey,
+                storyThemeVisual(null).coverRes,
                 60,
                 false
             ),
             LibraryStory(
                 2,
                 R.string.home_squirrel_story,
-                R.drawable.cover_squirrel_adventure,
+                storyThemeVisual("forest").coverRes,
                 100,
                 true
             ),
             LibraryStory(
                 3,
                 R.string.home_candy_story,
-                R.drawable.cover_candy_kingdom,
+                storyThemeVisual("fantasy").coverRes,
                 20,
                 false
             )
@@ -120,10 +124,11 @@ fun LibraryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF0F8FA),
+        containerColor = KidoLibraryBackground,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            LibraryNavigationBar(
+            KidoBottomNavBar(
+                selected = KidoNavTab.LIBRARY,
                 onHome = onHome,
                 onLibrary = {},
                 onAchievements = onAchievements,
@@ -191,7 +196,7 @@ private fun LibraryHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF72D2EC), KidoBlueLight)
+                    listOf(KidoSkyTop, KidoSkyBottom)
                 )
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -226,10 +231,10 @@ private fun LibraryHeader(
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             leadingIcon = {
-                Text(
-                    "⌕",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 26.sp
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             shape = RoundedCornerShape(15.dp),
@@ -358,10 +363,14 @@ private fun LibraryStoryCard(
                     IconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .semantics { contentDescription = optionsDescription }
                     ) {
-                        Text("⋯", color = KidoInk, style = MaterialTheme.typography.titleLarge)
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = null,
+                            tint = KidoInk
+                        )
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
@@ -381,10 +390,10 @@ private fun LibraryStoryCard(
                 onClick = onOpen,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF50A873),
+                    containerColor = KidoGreen,
                     contentColor = Color.White
                 ),
                 contentPadding = PaddingValues(vertical = 0.dp)
@@ -402,73 +411,6 @@ private fun LibraryStoryCard(
     }
 }
 
-@Composable
-private fun LibraryNavigationBar(
-    onHome: () -> Unit,
-    onLibrary: () -> Unit,
-    onAchievements: () -> Unit,
-    onProfile: () -> Unit
-) {
-    val colors = NavigationBarItemDefaults.colors(
-        selectedIconColor = KidoGreen,
-        selectedTextColor = KidoGreen,
-        indicatorColor = KidoGreenLight,
-        unselectedIconColor = Color(0xFF8A929A),
-        unselectedTextColor = Color(0xFF8A929A)
-    )
-    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-        NavigationBarItem(
-            selected = false,
-            onClick = onHome,
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_home),
-                    contentDescription = stringResource(R.string.nav_home_label),
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.Unspecified
-                )
-            },
-            label = { Text(stringResource(R.string.nav_home_label)) },
-            colors = colors
-        )
-        NavigationBarItem(
-            selected = true,
-            onClick = onLibrary,
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_library),
-                    contentDescription = stringResource(R.string.library),
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.Unspecified
-                )
-            },
-            label = { Text(stringResource(R.string.library)) },
-            colors = colors
-        )
-        NavigationBarItem(
-            selected = false,
-            onClick = onAchievements,
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_achievement),
-                    contentDescription = stringResource(R.string.achievements),
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.Unspecified
-                )
-            },
-            label = { Text(stringResource(R.string.achievements)) },
-            colors = colors
-        )
-        NavigationBarItem(
-            selected = false,
-            onClick = onProfile,
-            icon = { Text(stringResource(R.string.settings_icon)) },
-            label = { Text(stringResource(R.string.home_nav_profile)) },
-            colors = colors
-        )
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun LibraryScreenPreview() {
@@ -478,6 +420,28 @@ private fun LibraryScreenPreview() {
             onOpenStory = {},
             onAchievements = {},
             onProfile = {}
+        )
+    }
+}
+
+@Preview(name = "Thư viện rỗng", showBackground = true)
+@Composable
+private fun LibraryEmptyPreview() {
+    KidoQuestTheme {
+        LibraryEmptyState(
+            modifier = Modifier.fillMaxSize(),
+            isSearchEmpty = false
+        )
+    }
+}
+
+@Preview(name = "Tìm kiếm không có kết quả (1.5x)", showBackground = true, fontScale = 1.5f)
+@Composable
+private fun LibrarySearchEmptyPreview() {
+    KidoQuestTheme {
+        LibraryEmptyState(
+            modifier = Modifier.fillMaxSize(),
+            isSearchEmpty = true
         )
     }
 }

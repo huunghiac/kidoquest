@@ -64,68 +64,22 @@ import androidx.compose.ui.unit.sp
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlueDark
 import com.example.kidoquest.theme.KidoCream
+import com.example.kidoquest.theme.KidoError
+import com.example.kidoquest.theme.KidoErrorLight
+import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoQuestTheme
 
 @Composable
-fun WelcomeScreen(
-    onLogin: () -> Unit,
-    onRegister: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AuthBackdrop(modifier) {
-        BrandHeader()
-        Spacer(Modifier.height(32.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = KidoCream.copy(alpha = 0.97f),
-            shadowElevation = 12.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(R.string.welcome_tagline),
-                    color = KidoBlueDark,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(Modifier.height(22.dp))
-                PrimaryActionButton(
-                    text = stringResource(R.string.login),
-                    onClick = onLogin
-                )
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = onRegister,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFFE7BD),
-                        contentColor = KidoBlueDark
-                    )
-                ) {
-                    Text(
-                        stringResource(R.string.welcome_create_account),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun LoginScreen(
     onOpenRegister: () -> Unit,
-    onLogin: (String) -> Unit,
+    onLogin: (String, String) -> Unit,
     onForgotPassword: () -> Unit,
     onSocialLogin: (String) -> Unit,
+    isLoading: Boolean = false,
+    serverError: String? = null,
+    onClearServerError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -136,16 +90,16 @@ fun LoginScreen(
 
     AuthBackdrop(modifier) {
         BrandHeader()
-        AuthCard(
-            activeLogin = true,
-            onLoginTab = {},
-            onRegisterTab = onOpenRegister
-        ) {
+        AuthCard(title = stringResource(R.string.login)) {
+            if (!serverError.isNullOrBlank()) {
+                AuthErrorBanner(serverError)
+            }
             AuthTextField(
                 value = email,
                 onValueChange = {
                     email = it
                     emailError = 0
+                    onClearServerError()
                 },
                 placeholder = stringResource(R.string.auth_username_or_email),
                 leadingIcon = stringResource(R.string.auth_user_icon),
@@ -159,6 +113,7 @@ fun LoginScreen(
                 onValueChange = {
                     password = it
                     passwordError = 0
+                    onClearServerError()
                 },
                 placeholder = stringResource(R.string.password_hint),
                 leadingIcon = stringResource(R.string.auth_key_icon),
@@ -185,17 +140,28 @@ fun LoginScreen(
             )
             TextButton(
                 onClick = onForgotPassword,
+                enabled = !isLoading,
                 modifier = Modifier.align(Alignment.End)
             ) {
                 Text(stringResource(R.string.auth_forgot_password))
             }
-            PrimaryActionButton(text = stringResource(R.string.auth_start_adventure)) {
+            PrimaryActionButton(
+                text = stringResource(
+                    if (isLoading) R.string.auth_signing_in else R.string.auth_start_adventure
+                ),
+                enabled = !isLoading
+            ) {
+                val trimmedEmail = email.trim()
                 when {
-                    !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() ->
+                    !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
                         emailError = R.string.error_invalid_email
+                    trimmedEmail.length > 254 ->
+                        emailError = R.string.error_email_too_long
                     password.isBlank() ->
                         passwordError = R.string.error_required_password
-                    else -> onLogin(email.trim())
+                    password.toByteArray(Charsets.UTF_8).size > 256 ->
+                        passwordError = R.string.error_password_too_long
+                    else -> onLogin(trimmedEmail, password)
                 }
             }
         }
@@ -203,7 +169,7 @@ fun LoginScreen(
         AccountSwitch(
             prompt = stringResource(R.string.auth_no_account),
             action = stringResource(R.string.register),
-            onClick = onOpenRegister
+            onClick = { if (!isLoading) onOpenRegister() }
         )
     }
 }
@@ -211,8 +177,11 @@ fun LoginScreen(
 @Composable
 fun RegisterScreen(
     onOpenLogin: () -> Unit,
-    onRegister: (String, String) -> Unit,
+    onRegister: (String, String, String) -> Unit,
     onSocialLogin: (String) -> Unit,
+    isLoading: Boolean = false,
+    serverError: String? = null,
+    onClearServerError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -227,16 +196,16 @@ fun RegisterScreen(
 
     AuthBackdrop(modifier) {
         BrandHeader()
-        AuthCard(
-            activeLogin = false,
-            onLoginTab = onOpenLogin,
-            onRegisterTab = {}
-        ) {
+        AuthCard(title = stringResource(R.string.register)) {
+            if (!serverError.isNullOrBlank()) {
+                AuthErrorBanner(serverError)
+            }
             AuthTextField(
                 value = name,
                 onValueChange = {
                     name = it
                     nameError = 0
+                    onClearServerError()
                 },
                 placeholder = stringResource(R.string.display_name_hint),
                 leadingIcon = stringResource(R.string.auth_user_icon),
@@ -249,6 +218,7 @@ fun RegisterScreen(
                 onValueChange = {
                     email = it
                     emailError = 0
+                    onClearServerError()
                 },
                 placeholder = stringResource(R.string.email_hint),
                 leadingIcon = stringResource(R.string.auth_email_icon),
@@ -262,6 +232,7 @@ fun RegisterScreen(
                 onValueChange = {
                     password = it
                     passwordError = 0
+                    onClearServerError()
                 },
                 placeholder = stringResource(R.string.password_length_hint),
                 leadingIcon = stringResource(R.string.auth_key_icon),
@@ -302,15 +273,25 @@ fun RegisterScreen(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             )
-            PrimaryActionButton(text = stringResource(R.string.register)) {
+            PrimaryActionButton(
+                text = stringResource(
+                    if (isLoading) R.string.auth_registering else R.string.register
+                ),
+                enabled = !isLoading
+            ) {
+                val trimmedEmail = email.trim()
                 when {
                     name.isBlank() -> nameError = R.string.error_required_name
-                    !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() ->
+                    !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
                         emailError = R.string.error_invalid_email
+                    trimmedEmail.length > 254 ->
+                        emailError = R.string.error_email_too_long
                     password.length < 8 -> passwordError = R.string.error_short_password
+                    password.toByteArray(Charsets.UTF_8).size > 256 ->
+                        passwordError = R.string.error_password_too_long
                     password != confirmPassword ->
                         confirmPasswordError = R.string.error_password_mismatch
-                    else -> onRegister(name.trim(), email.trim())
+                    else -> onRegister(name.trim(), trimmedEmail, password)
                 }
             }
         }
@@ -318,7 +299,7 @@ fun RegisterScreen(
         AccountSwitch(
             prompt = stringResource(R.string.auth_has_account),
             action = stringResource(R.string.login),
-            onClick = onOpenLogin
+            onClick = { if (!isLoading) onOpenLogin() }
         )
     }
 }
@@ -562,7 +543,7 @@ private fun RecoveryIllustration() {
 }
 
 @Composable
-private fun AuthBackdrop(
+internal fun AuthBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -701,9 +682,7 @@ private fun BrandHeader() {
 
 @Composable
 private fun AuthCard(
-    activeLogin: Boolean,
-    onLoginTab: () -> Unit,
-    onRegisterTab: () -> Unit,
+    title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
@@ -713,56 +692,20 @@ private fun AuthCard(
         shape = RoundedCornerShape(28.dp),
         color = KidoCream.copy(alpha = 0.98f)
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AuthTab(
-                    text = stringResource(R.string.login),
-                    selected = activeLogin,
-                    onClick = onLoginTab,
-                    modifier = Modifier.weight(1f)
-                )
-                AuthTab(
-                    text = stringResource(R.string.register),
-                    selected = !activeLogin,
-                    onClick = onRegisterTab,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthTab(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.height(44.dp),
-        onClick = onClick,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = if (selected) Color(0xFFFFE8BF) else Color(0xFFF2D9A9)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
-                text = text,
-                color = if (selected) KidoBlueDark else Color(0xFF8B775A),
-                fontWeight = FontWeight.ExtraBold
+                text = title,
+                color = KidoBlueDark,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
             )
+            content()
         }
     }
 }
@@ -923,16 +866,38 @@ private fun AccountSwitch(
 }
 
 @Composable
-private fun PrimaryActionButton(text: String, onClick: () -> Unit) {
+private fun AuthErrorBanner(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = KidoErrorLight
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            color = KidoError,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun PrimaryActionButton(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
             .shadow(5.dp, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF58BC37),
+            containerColor = KidoGreen,
             contentColor = Color.White
         )
     ) {
@@ -961,9 +926,23 @@ private fun LoginScreenPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
-            onLogin = {},
+            onLogin = { _, _ -> },
             onForgotPassword = {},
             onSocialLogin = {}
+        )
+    }
+}
+
+@Preview(name = "Đăng nhập lỗi server", showBackground = true, heightDp = 800)
+@Composable
+private fun LoginErrorPreview() {
+    KidoQuestTheme {
+        LoginScreen(
+            onOpenRegister = {},
+            onLogin = { _, _ -> },
+            onForgotPassword = {},
+            onSocialLogin = {},
+            serverError = "Email hoặc mật khẩu không đúng."
         )
     }
 }
@@ -982,7 +961,7 @@ private fun RegisterScreenPreview() {
     KidoQuestTheme {
         RegisterScreen(
             onOpenLogin = {},
-            onRegister = { _, _ -> },
+            onRegister = { _, _, _ -> },
             onSocialLogin = {}
         )
     }

@@ -1,0 +1,167 @@
+package com.example.kidoquest
+
+import android.content.SharedPreferences
+import com.example.kidoquest.auth.ApiResponse
+import com.example.kidoquest.auth.AuthPayload
+import com.example.kidoquest.auth.AuthRepository
+import com.example.kidoquest.auth.AuthResult
+import com.example.kidoquest.auth.AuthSession
+import com.example.kidoquest.auth.AuthSessionStore
+import com.example.kidoquest.auth.AuthTransport
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class AuthRepositoryTest {
+    @Test
+    fun signupSigninAndLogoutManageSessionState() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        val loggedOut = mutableListOf<String>()
+        val transport = object : AuthTransport {
+            override suspend fun request(
+                url: String,
+                method: String,
+                bodyJson: String?,
+                headers: Map<String, String>,
+            ): ApiResponse {
+                return when {
+                    url.endsWith("/signup") -> ApiResponse(
+                        code = 201,
+                        json = null,
+                        authPayload = AuthPayload(
+                            userId = "u1",
+                            email = "be@example.com",
+                            accessToken = "acc-1",
+                            refreshToken = "ref-1",
+                        ),
+                    )
+                    url.endsWith("/logout") -> {
+                        loggedOut += headers["Authorization"].orEmpty()
+                        ApiResponse(code = 204, json = null)
+                    }
+                    else -> ApiResponse(code = 404, json = null, errorCode = "NOT_FOUND", errorMessage = "Not found")
+                }
+            }
+        }
+
+        val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val result = repo.signup("Bé Na", "Be@Example.com", "matkhau123")
+        assertTrue(result is AuthResult.Success)
+        val saved = store.read()!!
+        assertEquals("u1", saved.userId)
+        assertEquals("be@example.com", saved.email)
+        assertEquals("Bé Na", saved.displayName)
+
+        repo.logout()
+        assertEquals(listOf("Bearer acc-1"), loggedOut)
+        assertNull(store.read())
+    }
+
+    @Test
+    fun concurrent401CoalescesSingleRefreshAndRetriesAuthorizedRequest() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("u1", "be@example.com", "Bé Na", "old-acc", "old-ref"))
+        val refreshCalls = AtomicInteger(0)
+        val transport = object : AuthTransport {
+            override suspend fun request(
+                url: String,
+                method: String,
+                bodyJson: String?,
+                headers: Map<String, String>,
+            ): ApiResponse {
+                if (url.endsWith("/refresh")) {
+                    refreshCalls.incrementAndGet()
+                    delay(20)
+                    return ApiResponse(
+                        code = 200,
+                        json = null,
+                        authPayload = AuthPayload(
+                            accessToken = "new-acc",
+                            refreshToken = "new-ref",
+                        ),
+                    )
+                }
+                val token = headers["Authorization"]
+                return if (token == "Bearer old-acc") {
+                    ApiResponse(code = 401, json = null, errorCode = "UNAUTHORIZED", errorMessage = "Expired")
+                } else {
+                    ApiResponse(code = 200, json = null)
+                }
+            }
+        }
+
+        val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val responses = listOf(
+            async { repo.authorizedRequest("/api/v1/sessions/s1") },
+            async { repo.authorizedRequest("/api/v1/sessions/s2") },
+        ).awaitAll()
+
+        assertTrue(responses.all { it.code == 200 })
+        assertEquals(1, refreshCalls.get())
+        assertEquals("new-acc", store.read()?.accessToken)
+        assertEquals("new-ref", store.read()?.refreshToken)
+    }
+
+    @Test
+    fun expiredRefreshClearsStoredSession() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("u1", "be@example.com", "Bé Na", "old-acc", "bad-ref"))
+        val transport = object : AuthTransport {
+            override suspend fun request(
+                url: String,
+                method: String,
+                bodyJson: String?,
+                headers: Map<String, String>,
+            ): ApiResponse = ApiResponse(code = 401, json = null, errorCode = "UNAUTHORIZED", errorMessage = "Expired")
+        }
+
+        val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val res = repo.refreshSession()
+        assertTrue(res is AuthResult.Error && res.unauthorized)
+        assertNull(store.read())
+    }
+}
+
+private class InMemorySharedPreferences : SharedPreferences {
+    private val data = linkedMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = data.toMutableMap()
+    override fun getString(key: String?, defValue: String?): String? = (data[key] as? String) ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+    override fun getInt(key: String?, defValue: Int): Int = (data[key] as? Int) ?: defValue
+    override fun getLong(key: String?, defValue: Long): Long = (data[key] as? Long) ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float = (data[key] as? Float) ?: defValue
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = (data[key] as? Boolean) ?: defValue
+    override fun contains(key: String?): Boolean = data.containsKey(key)
+    override fun edit(): SharedPreferences.Editor = Editor(data)
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+
+    private class Editor(private val target: MutableMap<String, Any?>) : SharedPreferences.Editor {
+        private val pending = linkedMapOf<String, Any?>()
+        private var clearFirst = false
+
+        override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
+        override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { if (key != null) pending[key] = values }
+        override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
+        override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
+        override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
+        override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
+        override fun remove(key: String?) = apply { if (key != null) pending[key] = null }
+        override fun clear() = apply { clearFirst = true }
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+        override fun apply() {
+            if (clearFirst) target.clear()
+            pending.forEach { (k, v) -> if (v == null) target.remove(k) else target[k] = v }
+        }
+    }
+}

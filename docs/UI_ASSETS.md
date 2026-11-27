@@ -1,80 +1,70 @@
-# Giao diện KidoQuest khi nhóm chưa biết thiết kế hoặc vẽ
+# Giao diện và tài nguyên KidoQuest (KQ-008)
 
-Tài liệu thực hiện KQ-007, KQ-008, KQ-009 và KQ-028 trong [bảng task](../TASKS_KidoQuest.md). Đây là hướng dẫn chuẩn bị; chưa có bộ ảnh hoặc UI đã được nghiệm thu.
+Tài liệu thực hiện **KQ-008** và làm căn cứ cho **KQ-009**, **KQ-028** trong [bảng task](../TASKS_KidoQuest.md). Xem thêm luồng điều hướng và khối bố cục từng màn hình tại [ui-flow.md](ui-flow.md).
 
 ## 1. Cách tiếp cận
 
-Nhóm có thể làm KidoQuest mà không tự vẽ tranh. Cần giải quyết riêng hai phần:
+Nhóm tách riêng hai phần để triển khai nhanh mà không cần kỹ năng vẽ tay hay Figma:
 
-- **Bố cục và thao tác:** dựng bằng code Kotlin/Compose, thành phần Material 3 và một theme thống nhất.
-- **Ảnh minh họa:** chọn một bộ có sẵn phù hợp hoặc chuẩn bị ảnh riêng; dùng ảnh như bìa/chủ đề, không yêu cầu một tranh riêng cho mỗi cảnh AI tạo.
+- **Bố cục và thao tác:** dựng bằng code Kotlin/Compose, thành phần Material 3 (`KidoQuestTheme`) và bộ component dùng chung (`StoryCoverCard`, `KidoBottomNavBar`).
+- **Ảnh minh họa:** dùng một bộ ảnh vector phẳng đồng nhất làm bìa chủ đề và minh họa đại diện phiên; không sinh tranh riêng cho từng cảnh AI tạo ở bản P0.
 
-Figma là tùy chọn. Với nhóm này, ưu tiên dựng bản xem thử ngay trong Android Studio bằng composable và `@Preview`. Dữ liệu Preview là dữ liệu mẫu; không gọi backend, Gemini hay TTS để render Preview.
+Mọi `@Preview` dùng dữ liệu mẫu tiếng Việt thật (ví dụ từ [story-session.json](fixtures/story-session.json)), tuyệt đối không gọi backend, Gemini hay TTS.
 
-## 2. Thành phần và màn hình
+## 2. Theme Material 3 đã chốt và kiểm tra tương phản (KQ-008)
 
-| Cần làm | Cách thực hiện P0 |
-|---|---|
-| Điều hướng chính | Thành phần Material 3 với nhãn ngắn, icon cùng bộ; chỉ hiển thị mục thực sự có chức năng |
-| Bìa truyện | Một ảnh chủ đề, tên truyện và thông tin ngắn; không dựng card quá nhiều chi tiết |
-| Lựa chọn hành động | Hai nút/khối lựa chọn rõ, chứa được câu dài; có trạng thái đang gửi/đã chọn |
-| Nhập thông tin | Text field, chip chọn chủ đề/mục tiêu, nút tạo; dùng trạng thái lỗi thống nhất |
-| Audio | Điều khiển play/pause, seek và tốc độ rõ; mini-player cùng trạng thái với màn đọc |
-| Hỏi đáp | Bottom sheet có nội dung, gửi câu hỏi, câu trả lời và phần căn cứ dễ phân biệt |
-| Hành trình nhánh | `LazyColumn` với các dòng cảnh thụt cấp, tên lựa chọn và đánh dấu nhánh đang xem; chưa cần Canvas hoặc đồ thị kéo/zoom |
-| Loading/lỗi | Text ngắn giải thích bước hiện tại và hành động tiếp theo; không chỉ có spinner quay vô hạn |
+Phong cách thống nhất: **sách truyện phiêu lưu ấm áp** — nền kem (`KidoCream`), chữ xanh mực đậm (`KidoInk`), màu chính xanh đêm (`KidoBlue`), nhấn cam ấm (`KidoOrange`) và màu hành động xanh rừng (`KidoGreen`).
 
-Không cần học công cụ vẽ để làm wireframe: có thể bắt đầu bằng danh sách các khối màn hình, sơ đồ Mermaid và composable đơn giản. Chỉ bổ sung ảnh sau khi luồng và nội dung đã đúng.
+### Bảng màu và kết quả kiểm tra tương phản WCAG 2.1
 
-## 3. Một bộ thiết kế đủ dùng
+> [!IMPORTANT]
+> Trong rà soát KQ-008, cặp màu nút cũ (`#7DA68A` và `#50A873` với chữ trắng) chỉ đạt `2.73:1` và `2.92:1` (không đạt WCAG AA `4.5:1`). Đã chốt chuyển màu hành động chính chữ trắng sang `KidoGreen` (`#2E6F4E`, đạt `6.00:1`).
 
-Định hướng hiện tại là cuốn truyện phiêu lưu: nền kem, xanh đêm và điểm nhấn cam. Đây là brief ban đầu để triển khai theme, không phải bảng màu đã được kiểm tra tương phản.
+| Token | Hex | Vai trò sử dụng | Cặp kiểm tra tương phản | Tỷ lệ đo được |
+|---|---|---|---|---:|
+| `KidoCream` | `#FBF7EC` | Nền chính ứng dụng (`background`, `surface`) | `KidoInk` trên `KidoCream` | `13.73:1` |
+| `KidoCreamDark` | `#F1E9D4` | Nền phụ, đường chia, thẻ khóa | `KidoInk` trên `KidoCreamDark` | `11.79:1` |
+| `KidoInk` | `#172A3A` | Chữ chính (`onBackground`, `onSurface`) | `KidoInk` trên `#FFFFFF` | `14.57:1` |
+| `KidoInkSoft` | `#5D6B76` | Chữ phụ, mô tả ngắn (`onSurfaceVariant`) | `KidoInkSoft` trên `KidoCream` | `5.12:1` |
+| `KidoBlue` | `#2F6686` | `primary`, tiêu đề nhấn, nút chính xác thực | `#FFFFFF` trên `KidoBlue` | `6.24:1` |
+| `KidoBlueDark` | `#234F69` | Nhãn trên nền xanh nhạt, chữ nhấn | `KidoBlueDark` trên `KidoBlueLight` | `7.13:1` |
+| `KidoBlueLight` | `#DCEAF0` | `primaryContainer`, khung trích dẫn/hành trình | `KidoInk` trên `KidoBlueLight` | `11.61:1` |
+| `KidoOrange` | `#F3A45B` | `secondary`, CTA tạo truyện mới | `KidoInk` trên `KidoOrange` | `7.19:1` |
+| `KidoOrangeLight` | `#FFE1BD` | `secondaryContainer`, nút phụ | `KidoInk` trên `KidoOrangeLight` | `11.73:1` |
+| `KidoGreen` | `#2E6F4E` | `tertiary`, nút Tiếp tục/Phát/Tạo hành trình | `#FFFFFF` trên `KidoGreen` | `6.00:1` |
+| `KidoGreenLight` | `#E4EEE5` | `tertiaryContainer`, chip chọn, indicator nav | `KidoGreen` trên `KidoGreenLight` | `5.05:1` |
+| `KidoError` | `#B33A32` | `error`, thông báo lỗi xác thực/tác vụ | `#FFFFFF` trên `KidoError` | `5.89:1` |
 
-KQ-008 cần chốt:
+### Typography tiếng Việt, Shape và Spacing
+- **Font:** Dùng font hệ thống `FontFamily.SansSerif` / `FontFamily.Default` có sẵn trên Android (hỗ trợ đầy đủ dấu tiếng Việt), cấu hình đầy đủ các role trong `Type.kt` (`headlineMedium`, `headlineSmall`, `titleLarge`, `titleMedium`, `titleSmall`, `bodyLarge`, `bodyMedium`, `bodySmall`, `labelLarge`, `labelMedium`, `labelSmall`) bằng `sp` và `lineHeight` >= `1.35x` cỡ chữ cho đoạn truyện để không cắt dấu khi tăng `fontScale`.
+- **Shape:** `KidoShapes` thống nhất theo 4 mức bo góc (`extraSmall = 8.dp`, `small = 12.dp`, `medium = 18.dp`, `large = 24.dp`, `extraLarge = 28.dp`).
+- **Spacing & Touch target:** Bội số `4dp` / `8dp` / `12dp` / `16dp` / `20dp`; mọi nút chính, nút lựa chọn và điều khiển audio tối thiểu `48dp` chiều cao/vùng chạm.
 
-- Một palette có các vai trò nền, chữ, primary, secondary và trạng thái lỗi; kiểm tra tương phản khi ghép màu thật.
-- Font hệ thống hỗ trợ tiếng Việt trước; chưa cần tải hoặc phối nhiều font.
-- Một hệ spacing dùng lặp lại, chẳng hạn 8/12/16/24dp; chữ theo typography role và sp, không đặt kích thước ngẫu nhiên từng màn.
-- Một bộ icon, quy tắc góc bo và trạng thái nút/chip/card.
-- Màn đọc ưu tiên chữ và hai lựa chọn; khi tăng font, nội dung vẫn cuộn và thao tác không bị che.
+### Icon style thống nhất
+- Dùng **1 bộ icon vector duy nhất**: Material Icons (`material-icons-core`) kết hợp các Vector Drawable XML chuẩn 24dp trong `res/drawable/` (`ic_nav_library.xml`, `ic_pause.xml`, `ic_replay_10.xml`, `ic_question_bubble.xml`) dùng chung `tint` theo `ColorScheme`.
+- Thay thế dần các icon raster mờ (`ic_home.png`, `ic_library.png`, `ic_achievement.png`) và các ký tự emoji chức năng (`"👤"`, `"▶"`, `"Ⅱ"`, `"⋯"`, `"⌕"`) bằng icon vector có `contentDescription` rõ ràng cho TalkBack.
 
-Material 3 cung cấp thành phần và theme theo color, typography, shape để tái sử dụng. Xem [Material 3 trong Compose](https://developer.android.com/develop/ui/compose/designsystems/material3).
+## 3. Bộ ảnh P0 đã chọn và ghi nhận nguồn (Attribution)
 
-Không cần hoàn thiện mọi phong cách hoặc nhiều theme để bắt đầu. Chốt một phương án trước, áp dụng nhất quán rồi kiểm tra bằng ảnh màn hình.
+Theo phạm vi KQ-008 (*ba bìa/chủ đề và tối đa một ảnh bổ sung*):
 
-## 4. Bộ hình tối thiểu
+| Vai trò | `themeId` / ngữ cảnh | File resource (`drawable-nodpi/`) | Phong cách & Nguồn gốc thực tế |
+|---|---|---|---|
+| Bìa chủ đề 1 | `forest` (Rừng xanh) | `cover_squirrel_adventure.png` | Vector phẳng hình học (nền trời, đường mòn, sóc). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
+| Bìa chủ đề 2 | `fantasy` (Kỳ thú) | `cover_candy_kingdom.png` | Vector phẳng hình học (lâu đài kẹo, sao, mây). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
+| Bìa chủ đề 3 | `galaxy` (Dải ngân hà) | `topic_space.png` | Vector phẳng hình học (tên lửa, hành tinh, sao). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
+| Ảnh bổ sung (tối đa 1) | Phiên mẫu trang chủ / minh họa mặc định | `cover_turtle_journey.png` | Vector phẳng hình học (rùa con bên bờ nước). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
 
-| Tài nguyên | Số lượng dự kiến | Cách dùng |
-|---|---:|---|
-| Ảnh bìa/chủ đề | 3 | Dùng cho thiết lập, bìa phiên và màn đọc như hình đại diện chủ đề |
-| Hình trang chủ/trạng thái rỗng | 0–1 | Tùy bố cục; có thể dùng lại ảnh cùng bộ nếu phù hợp |
-| Icon thao tác | Một bộ dùng chung | Play, pause, back, thư viện, hỏi đáp, tiếp tục |
+> [!NOTE]
+> Trong `drawable-nodpi/` còn có 2 ảnh `goal_help_friends.png` và `goal_courage_lion.png` cùng phong cách vector phẳng (commit `0f32721`) dùng cho thẻ chọn mục tiêu ở màn Thiết lập (và avatar mẫu ở Hồ sơ). Tất cả 6 tệp PNG này hiện thuộc nguồn nội bộ của nhóm trong repo; nếu trước khi nộp đồ án có thay thế bằng bộ ảnh từ nguồn ngoài (ví dụ [Storyset](https://storyset.com/faqs)), cần cập nhật ngay link nguồn và dòng attribution vào bảng trên.
 
-Ảnh phải phù hợp ý nghĩa hiển thị. Một hình khu rừng có thể làm bìa cho truyện rừng, nhưng không nên trình bày như ảnh AI vừa vẽ đúng hành động của nhân vật tại cảnh đó.
+### Cách hiển thị bìa truyện thống nhất (`StoryCoverCard`)
+- Ảnh chủ đề được trình bày dưới dạng bìa sách bo góc có dải gáy nhẹ bên trái, lớp scrim gradient ở đáy để in **tên truyện**, **nhân vật** và **badge mục tiêu/tiến độ** với độ tương phản cao.
+- Ảnh ở màn đọc là hình đại diện chủ đề + tiến độ cảnh đang xem (không ghi nhãn sai sự thật như thể ảnh được AI vẽ riêng cho từng cảnh). Sinh ảnh bìa AI riêng cho từng phiên giữ ở **KQ-039 (P1)**.
 
-Nguồn có thể tham khảo là [Storyset](https://storyset.com/faqs): trang này cho phép chọn màu/lớp hiển thị và tải SVG hoặc PNG; bản miễn phí yêu cầu attribution. Chọn một style rồi giữ nguyên cho toàn app, lưu đường dẫn và thông báo sử dụng của tài nguyên thực tế được chọn.
+## 4. Quy trình kiểm chứng giao diện trong Android Studio
 
-Để tích hợp đơn giản, dùng PNG/WebP đã tối ưu vào Android resources. Nếu chọn SVG, kiểm tra khả năng import thành Vector Drawable; không mặc định mọi SVG trên web dùng trực tiếp được bằng `painterResource`. Không cần hiệu ứng hoạt hình từ website để hoàn thành P0.
-
-Nếu chuẩn bị ảnh bằng AI, tạo bộ ảnh cố định cùng phong cách rồi kiểm tra trước khi đóng gói; không biến việc sinh ảnh theo thời gian thực thành điều kiện để truyện chạy. Tính năng ảnh bìa AI trong app vẫn là KQ-039/P1.
-
-## 5. Quy trình xem và sửa trong Android Studio
-
-1. Dựng màn hình với state mẫu: nội dung bình thường, tên dài, đang tạo text, đã có text/đang tạo audio, lỗi text, lỗi TTS và phiên rỗng.
-2. Viết `@Preview` cho các state cần kiểm tra; Preview không tạo API call trả phí.
-3. Xem trên kích thước nhỏ/lớn và font tăng, sửa chữ tràn, nút bị che, bố cục quá dày hoặc khó phân biệt.
-4. Chạy app trên emulator/điện thoại để thử chạm, bàn phím, cuộn, điều hướng và phát âm thanh. Preview đẹp chưa chứng minh các thao tác này chạy đúng.
-5. Chụp ảnh màn hình của bản đang chạy, quan sát cả chuỗi màn hình và sửa điểm không thống nhất.
-
-Tham khảo [Compose Preview](https://developer.android.com/develop/ui/compose/tooling/previews) cho cách xem trạng thái và kích thước trong Android Studio.
-
-## 6. Tiêu chí hoàn thành
-
-- Các màn hình dùng chung theme và phong cách minh họa.
-- Chữ tiếng Việt, nội dung dài và font lớn không làm mất thao tác.
-- Điều khiển có nhãn/semantics phù hợp và vùng chạm đủ lớn.
-- Luồng loading/lỗi/thử lại thể hiện đúng bước thực tế, không che lỗi bằng hiệu ứng.
-- Bộ ảnh thực tế được dùng có nguồn và attribution cần thiết; chưa chọn ảnh thì không ghi đã hoàn thành.
-- Đã quan sát ảnh màn hình và thử luồng trên thiết bị, không chỉ dựa vào build/Preview.
-
-Phần khó cần ưu tiên của KidoQuest là trạng thái nhánh, AI/TTS và playback. Chọn cách chuẩn bị UI/ảnh như trên giúp nhóm tập trung vào các phần đó mà vẫn có giao diện chỉn chu.
+1. Mở trực tiếp `android/` trong Android Studio, kiểm tra `@Preview` của các màn hình: Trang chủ, Thiết lập, Cảnh truyện (đủ 7 trạng thái), Sheet Hỏi "Vì sao?", Hành trình phân nhánh, Thư viện, Xác thực và Hồ sơ.
+2. Quan sát riêng biến thể **fontScale lớn (`1.5f`)** và **màn hình nhỏ (`320x640dp`)** để đảm bảo chữ tiếng Việt dài không bị cắt và nút không bị che.
+3. Chạy trên emulator và thiết bị thật để thử cuộn, nhập bàn phím (`imePadding`), TalkBack và phát audio.
+4. Chụp ảnh màn hình bản đang chạy và lưu làm bằng chứng cho KQ-009 / KQ-028 / KQ-032.

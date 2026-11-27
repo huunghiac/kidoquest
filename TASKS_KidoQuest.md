@@ -20,11 +20,10 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
-| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-010, KQ-011 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật và chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ. Mô hình truyện, xác thực và lưu cảnh đầu đã kiểm tra với MongoDB thật. |
-| Đang làm | KQ-001 | Sync, build, test và mở app mẫu trên Pixel_8 đã qua. Còn mở Compose Preview và xác nhận Run trên máy thật. |
+| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật, chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ, hoàn thiện mô hình truyện/xác thực/lưu cảnh đầu; chốt luồng UI, khối bố cục, theme Material 3 (đạt tương phản WCAG AA), icon vector và bộ ảnh P0; hoàn thiện prototype Compose Preview và bằng chứng giao diện KQ-009. |
+| Đang làm | KQ-001, KQ-006, KQ-019, KQ-026 | **KQ-001:** Sync, build, test và mở app mẫu trên Pixel_8 đã qua; còn kiểm tra Preview tổng thể và máy thật. **KQ-006:** Đã chạy pilot trên Pixel_8 emulator; còn máy thật và LAN. **KQ-019, KQ-026:** Đã nối Android với `/api/v1/auth` (signup/signin/refresh/logout, restore phiên, đổi tài khoản sạch) và `/api/v1/sessions` (tạo cảnh đầu có Bearer token + độ dài `3`/`5`); `AuthRepositoryTest` & build APK qua, còn chạy thử live với backend trên thiết bị/emulator. |
 | Đã duyệt một phần | KQ-004 | Đã duyệt request tạo phiên, mặc định, cách đọc tác vụ, hiển thị cảnh và MP3, xử lý lỗi và retry cho cảnh đầu. Hợp đồng xác thực đã triển khai. Các API khác ở mức bản nháp. |
-| Đang làm | KQ-006 | Đã ghép và chạy pilot trên Pixel_8 emulator: tạo cảnh qua 9Router, hiện chữ và hai lựa chọn, phát MP3 Azure Speech bằng Media3. Đã kiểm tra thêm đường kết nối adb reverse trên emulator. Còn xác minh trên thiết bị thật và cấu hình LAN. |
-| Chưa triển khai | KQ-007 đến KQ-009, KQ-012 đến KQ-035, KQ-040 | Bạn Android có thể bắt đầu KQ-007 và dùng JSON mẫu khi dựng Preview. Backend tiếp tục sinh nhánh và audio theo cảnh. |
+| Chưa triển khai | KQ-012 đến KQ-018, KQ-020 đến KQ-025, KQ-027 đến KQ-035, KQ-040 | Backend tiếp tục sinh nhánh và audio theo cảnh (`KQ-012`–`KQ-015`). |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
@@ -62,9 +61,15 @@ Bản Android sau khi hợp nhất Compose đã build APK và chạy unit test t
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
-| [ ] | KQ-007 | Phác luồng và khối bố cục toàn bộ hành trình | KQ-000 | Danh sách màn hình/sơ đồ và bố cục đơn giản có back, tiếp tục, hỏi đáp, thử nhánh khác/lỗi; không yêu cầu kỹ năng vẽ hoặc Figma |
-| [ ] | KQ-008 | Chốt theme Material 3 và chọn bộ ảnh có sẵn | KQ-007 | Một theme/icon style, font tiếng Việt, ba bìa/chủ đề và tối đa một ảnh bổ sung; ghi nguồn/attribution; kiểm tra tương phản; không cần tranh riêng cho từng cảnh |
-| [ ] | KQ-009 | Dựng prototype Compose Preview với nội dung thật | KQ-001, KQ-004, KQ-008 | State mẫu cho cảnh dài, lựa chọn, loading/lỗi text/TTS; không gọi AI/API trong Preview; quan sát và chỉnh trước khi tích hợp |
+| [x] | KQ-007 | Phác luồng và khối bố cục toàn bộ hành trình | KQ-000 | Danh sách màn hình/sơ đồ và bố cục đơn giản có back, tiếp tục, hỏi đáp, thử nhánh khác/lỗi; không yêu cầu kỹ năng vẽ hoặc Figma |
+| [x] | KQ-008 | Chốt theme Material 3 và chọn bộ ảnh có sẵn | KQ-007 | Một theme/icon style, font tiếng Việt, ba bìa/chủ đề và tối đa một ảnh bổ sung; ghi nguồn/attribution; kiểm tra tương phản; không cần tranh riêng cho từng cảnh |
+| [x] | KQ-009 | Dựng prototype Compose Preview với nội dung thật | KQ-001, KQ-004, KQ-008 | State mẫu cho cảnh dài, lựa chọn, loading/lỗi text/TTS; không gọi AI/API trong Preview; quan sát và chỉnh trước khi tích hợp; lưu ảnh chụp làm bằng chứng theo `docs/UI_ASSETS.md` |
+
+### Ghi nhận thiết kế trải nghiệm
+
+- **KQ-007:** Đã lập [tài liệu luồng và khối bố cục](docs/ui-flow.md) cho 8 màn hình/sheet P0 (`S1`–`S8`), sơ đồ Mermaid toàn bộ hành trình (gồm back an toàn, tiếp tục phiên, hỏi "Vì sao?", thử nhánh khác, đường lỗi/retry và chạm trần 15 cảnh) cùng wireframe theo khối và trạng thái cho từng màn hình.
+- **KQ-008:** Đã chốt theme Material 3 trong `android/app/src/main/java/com/example/kidoquest/theme/` (`Color.kt`, `Type.kt`, `Theme.kt`) và ghi chuẩn tại [hướng dẫn UI/assets](docs/UI_ASSETS.md). Sửa cặp màu nút hành động từ `#7DA68A`/`#50A873` (`2.73:1`–`2.92:1`) sang `KidoGreen` (`#2E6F4E`, `6.00:1` với chữ trắng), chuẩn hóa `KidoShapes`, typography tiếng Việt, bộ icon vector (`ic_nav_library.xml`, `ic_pause.xml`, `ic_replay_10.xml`, `ic_question_bubble.xml` cùng `material-icons-core`) và `StoryCoverCard`/`KidoBottomNavBar` trong `StoryComponents.kt`. Chốt 3 bìa chủ đề (`forest`, `fantasy`, `galaxy`) + 1 ảnh bổ sung (`cover_turtle_journey.png`) kèm ghi nhận nguồn nội bộ repo (`0f32721`). `ThemeContrastTest` và `ExampleUnitTest` (3/3 test) đã qua.
+- **KQ-009 (hoàn thành):** Prototype Compose không gọi mạng trong `StoryFlowPrototypeScreens.kt` gồm cảnh dài nhiều đoạn, lựa chọn, trạng thái gửi/loading/lỗi/retry text và audio, kết thúc nhánh, chạm trần 15 cảnh, sheet Hỏi "Vì sao?" đủ 4 trạng thái, cây hành trình, font `1.5x` và màn `320x640dp`; có preview tìm kiếm rỗng trên `LibraryScreen.kt` và bộ UI test `StoryPrototypeUiTest.kt`. Đã mở Android Studio, quan sát 11 Compose Preview trước lần chỉnh này; hiện có thêm Preview hành trình chạm trần mặc định và biến thể chữ lớn `1.5x`. Màn `JourneyTreeScreen` được làm đồng bộ với trang chủ/màn truyện: bìa chủ đề từ asset sẵn có, nền kem, điểm nhấn xanh KidoGreen, phân cấp lựa chọn theo thẻ và nút về trang chủ cùng màu. `connectedDebugAndroidTest` trên Pixel_6a API 36 trước lần chỉnh UI này đạt **5/5 test, 0 lỗi** (4 UI test và 1 instrumentation test). Báo cáo: `android/app/build/reports/androidTests/connected/debug/index.html`. Unit test trước đó đạt 3/3. Ảnh Preview: `android/build/reports/KQ009-journey-preview.png` (hành trình thường), `android/build/reports/KQ009-journey-cap.png` (chạm giới hạn), `android/build/reports/KQ009-journey-cap-large-font.png` (chạm giới hạn, chữ lớn).
 
 ## C. Dữ liệu, sinh truyện và audio — P0
 
@@ -103,6 +108,11 @@ KQ-011: [API tạo cảnh đầu](docs/api.md#trạng-thái-triển-khai-kq-011)
 | [ ] | KQ-026 | Màn xác thực và tài khoản tối thiểu | KQ-005, KQ-009 | Form/lỗi hợp lệ, restore auth, refresh hết hạn và logout; nội dung riêng không hiện sau đổi tài khoản |
 | [ ] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
 | [ ] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
+
+### Ghi nhận tích hợp Android–Backend (đang làm)
+
+- **KQ-026 (đang làm):** Đã thêm `BuildConfig.API_URL` (`http://10.0.2.2:3000` mặc định debug), `AuthSessionStore` (`SharedPreferences`) và `AuthRepository` (`signup`, `signin`, `refreshSession` dùng `Mutex` chống gọi lặp đồng thời, `authorizedRequest` tự refresh 1 lần khi 401, `logout` thu hồi token server và xóa local). Đã nối `LoginActivity`, `RegisterActivity`, `ProfileActivity`, `MainActivity`, `LibraryActivity` và validate form khớp backend (`email <= 254`, `password <= 256` byte UTF-8). `AuthRepositoryTest` (3/3 test) và `assembleDebug` qua; còn chạy thử live với MongoDB/Express trên emulator hoặc máy thật.
+- **KQ-019 (đang làm):** Đã nối `CreateStoryScreen` / `CreateStoryActivity` / `PilotStoryViewModel` gọi `POST /api/v1/sessions` (kèm `Authorization: Bearer` + `Idempotency-Key`, hỗ trợ 3 chủ đề `forest`/`fantasy`/`galaxy` và độ dài `3`/`5` cảnh), poll `GET /api/v1/operations/:id` và đọc `GET /api/v1/sessions/:id` cho cảnh đầu `KQ-011`. Phân biệt trạng thái `audio.status == "pending"` khi operation `succeeded` (hiển thị thông báo đợi `KQ-014`). Còn kiểm tra retry/read-back đầy đủ khi backend mở tiếp `KQ-014`/`KQ-015`.
 
 ## F. Kiểm chứng và bàn giao — P0
 

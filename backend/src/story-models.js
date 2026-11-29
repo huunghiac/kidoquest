@@ -38,6 +38,10 @@ export function createStoryModels(connection) {
       status: { type: String, enum: ['pending', 'ready', 'failed'], default: 'pending' },
       url: { type: String, default: null },
       voice: { type: String, default: null },
+      contentHash: String,
+      bytes: Number,
+      attempt: Number,
+      operationId: optionalId,
     },
     promptVersion: String, model: String,
   }, { timestamps: true });
@@ -55,6 +59,15 @@ export function createStoryModels(connection) {
   const operation = new Schema({
     ...reference, scopeKey: string, idempotencyKey: string, fingerprint: string,
     kind: { ...string, enum: ['create_session', 'choose_branch', 'create_audio', 'answer_question'] },
+    parentSceneId: {
+      type: Schema.Types.ObjectId, required() { return this.kind === 'choose_branch'; },
+    },
+    sourceChoiceId: {
+      type: String, required() { return this.kind === 'choose_branch'; },
+    },
+    audioVoice: { type: String, required() { return this.kind === 'create_audio'; } },
+    audioAttempt: { type: Number, min: 1, max: 3, validate: Number.isInteger },
+    audioOperationId: Schema.Types.ObjectId,
     status: { ...string, enum: ['queued', 'running', 'succeeded', 'failed', 'interrupted'], default: 'queued' },
     step: { ...string, enum: ['text', 'tts', 'upload', 'answer'] },
     attempt: { type: Number, min: 1, max: 3, default: 1, validate: Number.isInteger },
@@ -66,6 +79,19 @@ export function createStoryModels(connection) {
     error: { code: String, message: String, retryable: Boolean },
   }, { timestamps: true });
   operation.index({ ownerId: 1, scopeKey: 1, idempotencyKey: 1 }, { unique: true });
+  // One operation per branch, including failed jobs. Retry must reuse it.
+  operation.index({ sessionId: 1, parentSceneId: 1, sourceChoiceId: 1 }, {
+    unique: true, partialFilterExpression: { kind: 'choose_branch' },
+  });
+  operation.index({ sessionId: 1 }, {
+    unique: true, partialFilterExpression: {
+      kind: { $in: ['create_session', 'choose_branch'] }, status: { $in: ['queued', 'running'] },
+    },
+  });
+  // Monotonic audio attempt per scene. Concurrent callers compete for the same slot.
+  operation.index({ 'result.sceneId': 1, audioAttempt: -1 }, {
+    unique: true, partialFilterExpression: { kind: 'create_audio' },
+  });
   operation.index({ status: 1, leaseUntil: 1 });
 
   const evidence = new Schema({ sceneId: id, quote: string }, { _id: false });

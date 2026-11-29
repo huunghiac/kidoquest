@@ -6,9 +6,11 @@ Mongoose quản lý bốn collection qua `createStoryModels(connection)` trong `
 |---|---|
 | StorySession | Tên, chủ đề, mục tiêu, độ sâu, cảnh đầu và tiến độ nghe. Thư viện lọc theo owner và archived, sắp theo updatedAt và ID. |
 | StoryScene | Nội dung, cảnh cha, lựa chọn nguồn, hai nút chọn và metadata MP3. Đọc theo owner và phiên. Unique index trên sessionId, parentSceneId, sourceChoiceId giữ một cảnh gốc và một cảnh con cho mỗi lựa chọn. |
-| GenerationOperation | Phạm vi, request fingerprint, trạng thái, số lần thử, lease và kết quả. Unique index owner/scope/key ngăn tạo trùng tác vụ. Job tạo cảnh đầu giữ thiết lập đã chuẩn hóa trong `openingInput` để worker có thể chạy sau khi nhận yêu cầu. |
+| GenerationOperation | Phạm vi, request fingerprint, trạng thái, số lần thử, lease và kết quả. Job tạo cảnh đầu giữ thiết lập đã chuẩn hóa trong `openingInput`. Job `choose_branch` giữ `parentSceneId` và `sourceChoiceId`, không lưu lại lịch sử. |
 | SceneQuestion | Câu hỏi, câu trả lời và trích dẫn theo cảnh. Lịch sử lọc bằng owner, phiên và cảnh. |
 
-Khi nối API, lấy ownerId từ phiên xác thực. Server còn phải kiểm tra cảnh cha thuộc cùng phiên, lựa chọn tồn tại trong cảnh cha, độ sâu và giới hạn tổng số cảnh. Worker phải claim tác vụ bằng cập nhật nguyên tử trước khi gọi AI. Unique index chỉ bảo vệ dữ liệu đã lưu. Tiến độ phải cập nhật với điều kiện revision hiện tại.
+API chọn nhánh lấy ownerId từ xác thực, kiểm tra cảnh cha cùng phiên, lựa chọn, độ sâu và số cảnh. Worker truy ngược tới root, chỉ gửi đường đi đã chọn. Index unique owner/scope/key giữ idempotency theo request. Hai partial unique index trên operation bảo vệ thêm: một job `choose_branch` cho mỗi cặp cảnh cha/lựa chọn, và tối đa một job sinh cảnh `queued`/`running` trong một phiên. Worker claim job bằng cập nhật nguyên tử trước khi gọi AI; unique index trên cảnh là lớp chặn lưu trùng, không thay thế việc claim. API tiến độ chưa triển khai; khi thêm phải cập nhật với điều kiện revision hiện tại.
+
+KQ-014: `StoryScene.audio` lưu trạng thái, URL, giọng, hash SHA-256 của text, kích thước file và ID/số lần chạy audio gần nhất. MP3 nằm ngoài MongoDB, định danh file theo cảnh, hash text và giọng. Tác vụ `create_audio` lấy text từ `result.sceneId` theo owner/phiên, giữ giọng đã chọn và có partial unique index (`result.sceneId`, `audioAttempt`) để không tạo trùng lần chạy, kể cả khác key. Tác vụ sinh cảnh lưu `audioOperationId` cho lần audio đầu để API theo dõi cả hai bước mà không giữ khóa sinh text trong lúc chờ TTS.
 
 Chạy `npm test` trong `backend`. Để chạy test MongoDB thật, đặt `MONGODB_TEST_URI` trước khi chạy. Test tạo database tên ngẫu nhiên với tiền tố `kidoquest_test_` và dọn database đó sau khi chạy. Tài khoản MongoDB thử cần quyền tạo index và xóa database thử.

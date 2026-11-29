@@ -3,10 +3,12 @@
 ## Trạng thái backend
 
 - **Đã xong:** KQ-002 đã kiểm tra `/health` và `/ready` với MongoDB thật. KQ-003 đã chạy pilot sinh truyện, tạo MP3 và phục vụ file qua HTTP cục bộ. Xem kết quả và cách chạy ở bên dưới.
-- **Đã duyệt một phần:** KQ-004 đã duyệt hợp đồng tạo cảnh đầu và audio, có JSON mẫu để Android dựng giao diện. Các API sản phẩm còn lại ở mức bản nháp.
+- **Đã duyệt một phần:** KQ-004 đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. Các API khác ở mức bản nháp.
 - **Đã triển khai xác thực:** Bốn API ở `/api/v1/auth` chạy qua `npm start` với MongoDB. Xem [ví dụ gọi và mã lỗi](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
 - **Đã triển khai KQ-011:** API có xác thực tạo phiên và lưu cảnh đầu vào MongoDB. Chạy bằng `npm start` với MongoDB và 9Router. Xem [hợp đồng](../docs/api.md#trạng-thái-triển-khai-kq-011).
-- **Chưa triển khai trên API sản phẩm:** Sinh nhánh, hỏi đáp và lưu media theo từng cảnh. Pilot chạy bằng lệnh trong terminal.
+- **Đã triển khai KQ-012:** [API chọn nhánh](../docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) sinh cảnh con theo lựa chọn và trả ngay cảnh đã lưu khi chọn lại. Android chưa nối luồng chọn nhánh.
+- **Đã triển khai KQ-014:** Cảnh đầu và cảnh con mới tự tạo MP3 từ text đã lưu. API phát có xác thực và hỗ trợ seek. Xem [audio theo cảnh](../docs/api.md#audio-theo-cảnh-kq-014).
+- **Chưa triển khai trên API sản phẩm:** Retry tổng quát, hỏi đáp, tiến độ và thư viện. Android chưa nối xác thực cho request phát MP3 sản phẩm.
 
 ## Cài đặt và chạy backend
 
@@ -30,6 +32,62 @@ docker run --rm --name kidoquest-mongo -p 127.0.0.1:27017:27017 -v kidoquest-mon
 ```
 
 Thêm `MONGODB_URI=mongodb://127.0.0.1:27017/kidoquest` vào `.env`, rồi chạy hoặc khởi động lại backend.
+
+## Kiểm thử chọn nhánh (KQ-012)
+
+Từ thư mục `backend/`, đặt `MONGODB_TEST_URI` trỏ tới MongoDB thử riêng (đổi cổng nếu dùng cổng khác). Test tạo và dọn database ngẫu nhiên, không dùng `MONGODB_URI` trong `.env`.
+
+```powershell
+$env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
+node --test
+```
+
+Để gọi Gemini thật đúng một lần cho cảnh con (cảnh gốc dùng fixture), mở 9Router và chạy trong PowerShell riêng. Ví dụ sau dùng model đã kiểm chứng trên router hiện tại; nếu router khác, chọn ID Gemini từ danh sách model của router đó. Không ghi đè `.env`:
+
+```powershell
+$env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
+$env:KIDOQUEST_TEST_BRANCH_LIVE = '1'
+$env:AI_MODEL = 'ag/gemini-3.8-flash-low'
+node --env-file=.env --test --test-name-pattern='live 9Router' test/branch-api.db.test.js
+```
+
+9Router có thể trả model khác với alias cấu hình. Kiểm tra `Model:` trong đầu ra trước khi ghi kết quả là Gemini. Test kiểm tra lưu cảnh và đọc lại; đối chiếu `choice` với `scene` để chấm ngữ nghĩa, không xem pass schema là pass nội dung.
+
+## Kiểm thử toàn luồng API (KQ-013)
+
+Cần MongoDB thử riêng, 9Router và Azure Speech đã cấu hình trong `.env`, cùng `ffmpeg` trong `PATH` để giải mã MP3. Test dùng API sản phẩm qua HTTP, không cần Android. Chạy từ thư mục `backend/`:
+
+```powershell
+$env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
+$env:AI_MODEL = 'ag/gemini-3.8-flash-low'
+$env:KIDOQUEST_TEST_JOURNEY_LIVE = '3'
+node --env-file=.env --test --test-name-pattern=journey test/scene-audio.db.test.js
+if ($LASTEXITCODE -eq 0) {
+    $env:KIDOQUEST_TEST_JOURNEY_LIVE = '5'
+    node --env-file=.env --test --test-name-pattern=journey test/scene-audio.db.test.js
+}
+Remove-Item Env:KIDOQUEST_TEST_JOURNEY_LIVE
+```
+
+Mỗi lần chạy thành công gọi Gemini và Azure đúng một lần cho mỗi cảnh, gồm cả cảnh đầu. Alias model khớp 9Router hiện tại; kiểm tra tên model thực tế và đối chiếu lựa chọn với nội dung cảnh trong log. Test kiểm tra đăng nhập, cảnh theo `result.sceneId`, tệp MP3 giải mã được, quyền sở hữu, HTTP Range, kết thúc đúng độ sâu và mở lại không tạo job mới. Trần 15 cảnh dùng test fixture, không tiêu quota. Test tự dọn database và file thử, không hỗ trợ kiểm thử phát trên thiết bị.
+
+## Audio sản phẩm (KQ-014)
+
+Điền `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` và tùy chọn `AZURE_SPEECH_VOICE` (mặc định `vi-VN-HoaiMyNeural`) trong `.env`, sau đó chạy `npm start`. Thiếu cấu hình Azure không chặn lưu text; operation audio báo lỗi. Backend ghi MP3 vào `STORY_MEDIA_DIR` (mặc định `build/story-audio` tính từ thư mục chạy). Dùng thư mục ghi được trên ổ NTFS hoặc filesystem hỗ trợ hard link; giữ thư mục khi restart/triển khai lại. MongoDB/Atlas không chứa byte MP3. Khi chạy nhiều instance, cần lưu trữ dùng chung; local hiện chỉ dùng cho một backend. Chưa cấu hình Cloudinary.
+
+Để nghe thử qua API, lấy `audio.url` từ cảnh `ready` và tải bằng token của chủ phiên:
+
+```powershell
+curl.exe --fail -H "Authorization: Bearer $($login.accessToken)" "http://127.0.0.1:3000$($scene.audio.url)" -o scene.mp3
+```
+
+`$login` là kết quả signup/signin; `$scene` là cảnh từ `GET /api/v1/sessions/{sessionId}`. Chạy test fixture với MongoDB như ở mục trên. Để kiểm tra một lần gọi Azure thật (text dùng fixture, không cần 9Router):
+
+```powershell
+$env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
+$env:KIDOQUEST_TEST_AUDIO_LIVE = '1'
+node --env-file=.env --test --test-name-pattern='live Azure Speech' test/scene-audio.db.test.js
+```
 
 ## Chạy thử AI và giọng đọc
 

@@ -21,7 +21,7 @@ test('opening API claims a repeated request once and persists a private first sc
       calls++;
       await delay(50);
       return { scene: { text: 'Thỏ gặp Sóc.', choices: ['Đi tiếp', 'Hỏi bạn'] }, model: 'fixture' };
-    });
+    }, undefined, { autoAudio: false });
     try {
       await connection.asPromise();
       await Promise.all([auth.initialize(), opening.initialize()]);

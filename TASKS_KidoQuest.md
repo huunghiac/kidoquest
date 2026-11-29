@@ -20,10 +20,10 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
-| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011 | Đã chốt phạm vi, kiểm tra Express/MongoDB thật, chạy pilot 9Router → Azure Speech → MP3 qua HTTP cục bộ, hoàn thiện mô hình truyện/xác thực/lưu cảnh đầu; chốt luồng UI, khối bố cục, theme Material 3 (đạt tương phản WCAG AA), icon vector và bộ ảnh P0; hoàn thiện prototype Compose Preview và bằng chứng giao diện KQ-009. |
+| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011, KQ-012, KQ-013, KQ-014 | Express/MongoDB, xác thực, pilot AI/TTS và luồng API tạo cảnh, chọn nhánh, tải lại MP3 đã kiểm chứng; luồng UI, theme, assets và prototype Compose đã hoàn thành. |
 | Đang làm | KQ-001, KQ-006, KQ-019, KQ-026 | **KQ-001:** Sync, build, test và mở app mẫu trên Pixel_8 đã qua; còn kiểm tra Preview tổng thể và máy thật. **KQ-006:** Đã chạy pilot trên Pixel_8 emulator; còn máy thật và LAN. **KQ-019, KQ-026:** Đã nối Android với `/api/v1/auth` (signup/signin/refresh/logout, restore phiên, đổi tài khoản sạch) và `/api/v1/sessions` (tạo cảnh đầu có Bearer token + độ dài `3`/`5`); `AuthRepositoryTest` & build APK qua, còn chạy thử live với backend trên thiết bị/emulator. |
-| Đã duyệt một phần | KQ-004 | Đã duyệt request tạo phiên, mặc định, cách đọc tác vụ, hiển thị cảnh và MP3, xử lý lỗi và retry cho cảnh đầu. Hợp đồng xác thực đã triển khai. Các API khác ở mức bản nháp. |
-| Chưa triển khai | KQ-012 đến KQ-018, KQ-020 đến KQ-025, KQ-027 đến KQ-035, KQ-040 | Backend tiếp tục sinh nhánh và audio theo cảnh (`KQ-012`–`KQ-015`). |
+| Đã duyệt một phần | KQ-004 | Đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. API xác thực, tạo cảnh đầu, chọn nhánh và MP3 theo cảnh đã triển khai; hợp đồng khác chưa chốt. |
+| Chưa triển khai | KQ-015 đến KQ-018, KQ-020 đến KQ-025, KQ-027 đến KQ-035, KQ-040 | Android có thể nối API chọn nhánh và phát theo cảnh; backend còn retry tổng quát, tiến độ/thư viện và hỏi đáp. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
@@ -77,14 +77,20 @@ Bản Android sau khi hợp nhất Compose đã build APK và chạy unit test t
 |---|---|---|---|---|
 | [x] | KQ-010 | Xây model và index cho phiên/cảnh/operation/câu hỏi | KQ-004 | `docs/data-model.md`, schema và test DB riêng; root/child không trùng; truy vấn theo owner đúng |
 | [x] | KQ-011 | Tạo phiên và cảnh đầu bằng operation | KQ-003, KQ-005, KQ-010 | POST tạo phiên, trạng thái job, output kiểm tra schema; lưu cảnh đầu và đọc lại được |
-| [ ] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; retry/đồng thời không lưu hai cảnh con cho cùng lựa chọn |
-| [ ] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
-| [ ] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
+| [x] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; gửi lặp/đồng thời không lưu hai cảnh con cho cùng lựa chọn; retry chủ động thuộc KQ-015 |
+| [x] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
+| [x] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
 | [ ] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
 
 KQ-010: [Mô hình dữ liệu](docs/data-model.md) và kiểm thử MongoDB 8.0 đã qua. Kiểm tra unique index cảnh gốc, hai request tạo trùng một nhánh, idempotency key và truy vấn theo owner. API sử dụng model ở các task tiếp theo.
 
 KQ-011: [API tạo cảnh đầu](docs/api.md#trạng-thái-triển-khai-kq-011) đã chạy với MongoDB 8.0 và Gemini qua 9Router. Năm bài test backend qua; kiểm tra gửi lặp, xung đột key, đọc lại dữ liệu và quyền theo tài khoản. Audio theo cảnh thuộc KQ-014.
+
+KQ-012: [Hợp đồng chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) đã chốt. Suite backend với MongoDB 8.0.38: 8 test đạt, 1 test live bỏ qua theo mặc định. Đã kiểm tra gửi đồng thời cùng/khác key chỉ gọi generator một lần cho cùng lựa chọn, chọn lại đọc cảnh cũ, lựa chọn khác giữ nguyên nhánh cũ, không dùng ngữ cảnh nhánh anh em, quyền theo tài khoản và không chạy lại tác vụ lỗi. Test live riêng với cảnh gốc fixture và model `gemini-3.8-flash-n` qua 9Router đạt: 17,444 giây từ POST đến đọc cảnh con. Cảnh con thể hiện đúng lựa chọn nhờ Bác Gấu dời cành cây. Còn Android nối API (KQ-020/KQ-023); audio và retry chủ động thuộc KQ-014/KQ-015. [Cách chạy test](backend/README.md#kiểm-thử-chọn-nhánh-kq-012).
+
+KQ-013: [Kiểm thử toàn luồng API](backend/README.md#kiểm-thử-toàn-luồng-api-kq-013) đạt trên MongoDB 8.0.38. 9Router trả model `gemini-3.8-flash-n`; Azure dùng `vi-VN-HoaiMyNeural`. Phiên 3 cảnh mất 78,3 giây, phiên 5 cảnh mất 104,9 giây, tính từ POST tạo phiên tới khi kiểm tra mở lại xong. Cả 8 MP3 giải mã được bằng `ffmpeg`, HTTP Range trả đúng byte. Cảnh cuối không có lựa chọn và POST chọn tiếp trả `409 SCENE_ENDED`. Đã đối chiếu nội dung 6 cảnh con với lựa chọn trước đó; các hành động được thực hiện trong cảnh kế và tình huống được giải quyết ở cảnh cuối. Mở lại giữ ID/text/byte MP3, không tạo job hay gọi thêm Gemini/Azure. Fixture chạm trần 15 cảnh vẫn mở và tải được audio cũ; suite mặc định 12 đạt, 4 test live bỏ qua. Không kiểm thử Media3 trong gói này.
+
+KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm tra trên MongoDB 8.0.38. Fixture kiểm tra text có trước TTS, đọc MP3/Range đúng cảnh và đúng chủ sở hữu, mở lại sau restart, retry audio không sinh text và dùng lại file đã lưu. Test Azure Speech thật với text fixture trả 24.336 byte MP3 qua API sản phẩm. MP3 lưu tại backend; còn tích hợp Bearer token khi phát trên Android.
 
 ## D. Hỏi đáp và đánh giá AI — P0
 
@@ -112,7 +118,7 @@ KQ-011: [API tạo cảnh đầu](docs/api.md#trạng-thái-triển-khai-kq-011)
 ### Ghi nhận tích hợp Android–Backend (đang làm)
 
 - **KQ-026 (đang làm):** Đã thêm `BuildConfig.API_URL` (`http://10.0.2.2:3000` mặc định debug), `AuthSessionStore` (`SharedPreferences`) và `AuthRepository` (`signup`, `signin`, `refreshSession` dùng `Mutex` chống gọi lặp đồng thời, `authorizedRequest` tự refresh 1 lần khi 401, `logout` thu hồi token server và xóa local). Đã nối `LoginActivity`, `RegisterActivity`, `ProfileActivity`, `MainActivity`, `LibraryActivity` và validate form khớp backend (`email <= 254`, `password <= 256` byte UTF-8). `AuthRepositoryTest` (3/3 test) và `assembleDebug` qua; còn chạy thử live với MongoDB/Express trên emulator hoặc máy thật.
-- **KQ-019 (đang làm):** Đã nối `CreateStoryScreen` / `CreateStoryActivity` / `PilotStoryViewModel` gọi `POST /api/v1/sessions` (kèm `Authorization: Bearer` + `Idempotency-Key`, hỗ trợ 3 chủ đề `forest`/`fantasy`/`galaxy` và độ dài `3`/`5` cảnh), poll `GET /api/v1/operations/:id` và đọc `GET /api/v1/sessions/:id` cho cảnh đầu `KQ-011`. Phân biệt trạng thái `audio.status == "pending"` khi operation `succeeded` (hiển thị thông báo đợi `KQ-014`). Còn kiểm tra retry/read-back đầy đủ khi backend mở tiếp `KQ-014`/`KQ-015`.
+- **KQ-019 (đang làm):** Đã nối `CreateStoryScreen` / `CreateStoryActivity` / `PilotStoryViewModel` gọi `POST /api/v1/sessions` (kèm `Authorization: Bearer` + `Idempotency-Key`, hỗ trợ 3 chủ đề `forest`/`fantasy`/`galaxy` và độ dài `3`/`5` cảnh), poll `GET /api/v1/operations/:id` và đọc `GET /api/v1/sessions/:id` cho cảnh đầu `KQ-011`. UI hiện có thông báo audio chưa sẵn sàng. KQ-014 đã mở backend; còn nối Bearer token vào Media3 và thử đọc/phát lại trên emulator. Retry tổng quát chờ KQ-015.
 
 ## F. Kiểm chứng và bàn giao — P0
 

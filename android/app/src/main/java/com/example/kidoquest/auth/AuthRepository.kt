@@ -3,6 +3,7 @@ package com.example.kidoquest.auth
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.kidoquest.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -253,6 +254,8 @@ class AuthRepository(
                     unauthorized = response.code == 401,
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: IOException) {
             AuthResult.Error("Không kết nối được máy chủ xác thực.")
         } catch (_: Exception) {

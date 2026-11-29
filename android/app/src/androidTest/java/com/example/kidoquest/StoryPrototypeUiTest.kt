@@ -156,6 +156,6 @@ class StoryPrototypeUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Thử: Nhánh mới").assertIsNotEnabled()
+        composeRule.onNodeWithText("Thử nhánh: Nhánh mới").assertIsNotEnabled()
     }
 }

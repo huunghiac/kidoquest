@@ -8,6 +8,7 @@ import com.example.kidoquest.auth.AuthResult
 import com.example.kidoquest.auth.AuthSession
 import com.example.kidoquest.auth.AuthSessionStore
 import com.example.kidoquest.auth.AuthTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -106,6 +107,25 @@ class AuthRepositoryTest {
         assertEquals(1, refreshCalls.get())
         assertEquals("new-acc", store.read()?.accessToken)
         assertEquals("new-ref", store.read()?.refreshToken)
+    }
+
+    @Test
+    fun cancelledRefreshDoesNotClearStoredSession() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        val session = AuthSession("u1", "be@example.com", "Bé Na", "old-acc", "old-ref")
+        store.save(session)
+        val transport = object : AuthTransport {
+            override suspend fun request(
+                url: String,
+                method: String,
+                bodyJson: String?,
+                headers: Map<String, String>,
+            ): ApiResponse = throw CancellationException("Playback changed scenes")
+        }
+        val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val error = runCatching { repo.refreshSession() }.exceptionOrNull()
+        assertTrue(error is CancellationException)
+        assertEquals(session, store.read())
     }
 
     @Test

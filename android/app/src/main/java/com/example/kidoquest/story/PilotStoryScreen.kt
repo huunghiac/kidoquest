@@ -3,7 +3,6 @@ package com.example.kidoquest.story
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,7 +25,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,10 +54,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoBlueLight
 import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
@@ -68,9 +67,21 @@ import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.ui.StorySceneBanner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import java.io.InterruptedIOException
 
 @Composable
-fun PilotStoryScreen(state: PilotStoryState, onBack: () -> Unit, onRetry: () -> Unit) {
+fun PilotStoryScreen(
+    state: PilotStoryState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onChoose: (String) -> Unit = {},
+    onOpenParent: () -> Unit = {},
+    audioToken: () -> String? = { null },
+    refreshAudioToken: suspend (String) -> String? = { null },
+) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.sceneId) { scroll.scrollTo(0) }
     Column(
         Modifier.fillMaxSize()
             .background(KidoCream)
@@ -83,11 +94,17 @@ fun PilotStoryScreen(state: PilotStoryState, onBack: () -> Unit, onRetry: () -> 
             PilotStoryIllustration(
                 title = state.title ?: "Chuyến phiêu lưu của ${state.name}",
                 themeId = state.themeId,
+                depth = state.depth,
                 maxDepth = state.maxDepth,
             )
+            if (state.parentSceneId != null) {
+                TextButton(onClick = onOpenParent, enabled = !state.choicePending) {
+                    Text("Về cảnh trước")
+                }
+            }
             Column(
                 Modifier.weight(1f).fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -127,42 +144,27 @@ fun PilotStoryScreen(state: PilotStoryState, onBack: () -> Unit, onRetry: () -> 
                         )
                     }
                 }
-                if (state.choices.isNotEmpty()) {
-                    Text(
-                        "Hai lựa chọn cho cảnh này",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = KidoInk,
-                    )
+                if (state.isEnding) {
+                    Text("Hành trình đã kết thúc", style = MaterialTheme.typography.titleMedium, color = KidoGreen)
+                } else if (state.choices.isNotEmpty()) {
+                    Text("Hai lựa chọn cho cảnh này", style = MaterialTheme.typography.titleMedium, color = KidoInk)
                     state.choices.forEachIndexed { index, choice ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        if (state.usesAccount) {
+                            Button(
+                                onClick = { onChoose(choice.id) },
+                                enabled = !state.choicePending && !state.sessionExpired,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = KidoBlueLight,
-                                ) {
-                                    Text(
-                                        text = "${index + 1}",
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        color = KidoBlue,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                Text(
-                                    choice,
-                                    color = KidoInk,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
+                                Text("${index + 1}. ${choice.label}")
                             }
+                        } else {
+                            Text("${index + 1}. ${choice.label}", color = KidoInk)
                         }
                     }
+                }
+                if (state.choicePending) {
+                    Text("Đang mở cảnh…", color = KidoBlue)
                 }
                 state.error?.let { message ->
                     Text(message, color = MaterialTheme.colorScheme.error)
@@ -172,15 +174,19 @@ fun PilotStoryScreen(state: PilotStoryState, onBack: () -> Unit, onRetry: () -> 
                         onClick = onRetry,
                         shape = RoundedCornerShape(18.dp),
                     ) {
-                        Text(if (state.text == null) "Thử lại" else "Thử lại giọng đọc")
+                        Text("Thử lại")
                     }
                 }
             }
         }
-        when {
-            state.audioUrl != null -> PilotAudio(state.audioUrl)
-            state.audioPending -> AudioPendingCard()
-            state.textSavedAudioDeferred -> TextSavedAudioDeferredCard()
+        if (!state.choicePending) {
+            when {
+                state.audioUrl != null -> PilotAudio(
+                    state.audioUrl, state.usesAccount, audioToken, refreshAudioToken,
+                )
+                state.audioPending -> AudioPendingCard()
+                state.textSavedAudioDeferred -> TextSavedAudioDeferredCard()
+            }
         }
     }
 }
@@ -236,11 +242,11 @@ private fun PilotStoryTopBar(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PilotStoryIllustration(title: String, themeId: String?, maxDepth: Int) {
+private fun PilotStoryIllustration(title: String, themeId: String?, depth: Int, maxDepth: Int) {
     StorySceneBanner(
         title = title,
         themeId = themeId,
-        progressLabel = "Cảnh 1 / $maxDepth",
+        progressLabel = "Cảnh $depth / $maxDepth",
         goalLabel = stringResource(R.string.story_goal_help_short),
         overrideCoverRes = if (themeId == null) R.drawable.cover_turtle_journey else null,
     )
@@ -265,8 +271,14 @@ private fun AudioPendingCard() {
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun PilotAudio(url: String) {
+private fun PilotAudio(
+    url: String,
+    usesAccount: Boolean,
+    audioToken: () -> String?,
+    refreshAudioToken: suspend (String) -> String?,
+) {
     if (LocalInspectionMode.current) {
         PilotAudioCard(
             playing = false,
@@ -296,7 +308,22 @@ private fun PilotAudio(url: String) {
     DisposableEffect(url, context, lifecycle) {
         val audio = ExoPlayer.Builder(context.applicationContext).build()
         audio.setAudioAttributes(AudioAttributes.DEFAULT, true)
-        audio.setMediaItem(MediaItem.fromUri(url))
+        val item = MediaItem.fromUri(url)
+        if (usesAccount) {
+            val source = DataSource.Factory {
+                StoryAudioDataSource(url, audioToken) { failedToken ->
+                    // Media3 calls DataSource.open on its loader thread.
+                    try {
+                        runBlocking { refreshAudioToken(failedToken) }
+                    } catch (error: InterruptedException) {
+                        throw InterruptedIOException("Audio request was cancelled").apply { initCause(error) }
+                    }
+                }
+            }
+            audio.setMediaSource(ProgressiveMediaSource.Factory(source).createMediaSource(item))
+        } else {
+            audio.setMediaItem(item)
+        }
         audio.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
@@ -460,8 +487,8 @@ private fun PilotStoryScreenPreview() {
                 name = "Bé Na",
                 text = "Ngày xửa ngày xưa, trong một khu rừng xanh tươi có một chú thỏ nhỏ xinh xắn tên là Na...",
                 choices = listOf(
-                    "Đi theo lối mòn bên trái",
-                    "Khám phá hang động bí ẩn bên phải",
+                    StoryChoice("left", "Đi theo lối mòn bên trái"),
+                    StoryChoice("right", "Khám phá hang động bí ẩn bên phải"),
                 ),
                 audioUrl = "https://example.com/audio.mp3",
             ),
@@ -491,7 +518,7 @@ private fun PilotStoryRetryPreview() {
             state = PilotStoryState(
                 name = "Bé Na",
                 text = "Na tìm thấy một chiếc chìa khóa nhỏ dưới gốc cây.",
-                choices = listOf("Mở chiếc hộp gỗ", "Hỏi bác cú mèo"),
+                choices = listOf(StoryChoice("box", "Mở chiếc hộp gỗ"), StoryChoice("owl", "Hỏi bác cú mèo")),
                 error = "Chưa tạo được giọng đọc. Hãy thử lại.",
                 canRetry = true,
             ),

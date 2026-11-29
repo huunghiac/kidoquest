@@ -8,8 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.kidoquest.BuildConfig
 import com.example.kidoquest.R
 import com.example.kidoquest.auth.AuthActions
@@ -26,7 +26,7 @@ class CreateStoryActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             KidoQuestTheme {
-                val state by story.state.collectAsState()
+                val state by story.state.collectAsStateWithLifecycle()
                 val current = state
                 LaunchedEffect(current?.sessionExpired) {
                     if (current?.sessionExpired == true) {
@@ -34,7 +34,15 @@ class CreateStoryActivity : ComponentActivity() {
                     }
                 }
                 if (current != null) {
-                    PilotStoryScreen(current, onBack = { finish() }, onRetry = story::retry)
+                    PilotStoryScreen(
+                        state = current,
+                        onBack = { finish() },
+                        onRetry = story::retry,
+                        onChoose = story::choose,
+                        onOpenParent = story::openParent,
+                        audioToken = story::audioToken,
+                        refreshAudioToken = story::refreshAudioToken,
+                    )
                 } else {
                     CreateStoryScreen(
                         onBack = { finish() },

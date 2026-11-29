@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.kidoquest.BuildConfig
 import com.example.kidoquest.auth.ApiResponse
 import com.example.kidoquest.auth.AuthRepository
+import com.example.kidoquest.auth.AuthResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,13 +21,21 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
+data class StoryChoice(val id: String, val label: String)
+
 data class PilotStoryState(
     val name: String,
     val themeId: String? = null,
     val title: String? = null,
     val maxDepth: Int = 3,
+    val sceneId: String? = null,
+    val parentSceneId: String? = null,
+    val depth: Int = 1,
+    val isEnding: Boolean = false,
+    val usesAccount: Boolean = false,
+    val choicePending: Boolean = false,
     val text: String? = null,
-    val choices: List<String> = emptyList(),
+    val choices: List<StoryChoice> = emptyList(),
     val audioUrl: String? = null,
     val audioPending: Boolean = false,
     val textSavedAudioDeferred: Boolean = false,
@@ -40,14 +50,16 @@ class PilotStoryViewModel(application: Application) : AndroidViewModel(applicati
     val state = mutableState.asStateFlow()
     private var operationId: String? = null
     private var sessionId: String? = null
-    private var attempt = 1
-    private var useAccountApi = false
+    private var accountId: String? = null
+    private val useAccountApi get() = accountId != null
+    private var work: Job? = null
+    private var retryOpensScene = false
     private var next: suspend () -> Unit = {}
 
     fun create(name: String, theme: String, maxDepth: Int = 3) {
         if (mutableState.value != null) return
-        useAccountApi = authRepository.currentSession() != null && authRepository.isConfigured()
-        mutableState.value = PilotStoryState(name = name, themeId = theme, maxDepth = maxDepth)
+        accountId = authRepository.currentSession()?.userId?.takeIf { authRepository.isConfigured() }
+        mutableState.value = PilotStoryState(name = name, themeId = theme, maxDepth = maxDepth, usesAccount = useAccountApi)
         val key = UUID.randomUUID().toString()
         val input = JSONObject()
             .put("characterName", name)
@@ -72,104 +84,211 @@ class PilotStoryViewModel(application: Application) : AndroidViewModel(applicati
         runNext()
     }
 
-    fun retry() {
+    fun choose(choiceId: String) {
         val current = mutableState.value ?: return
-        if (!current.canRetry) return
-        mutableState.value = current.copy(error = null, canRetry = false, audioPending = current.text != null)
+        val parent = current.sceneId ?: return
+        val session = sessionId ?: return
+        if (!useAccountApi || current.choicePending || current.isEnding || current.choices.none { it.id == choiceId }) return
+        val key = UUID.randomUUID().toString()
+        openChoice {
+            val response = request("/api/v1/sessions/$session/scenes/$parent/choices/$choiceId", JSONObject(), key)
+            val saved = response.optJSONObject("scene")
+            if (saved != null) {
+                showScene(saved)
+                watchSceneAudio(saved)
+            } else {
+                operationId = response.getString("operationId")
+                next = { poll() }
+                poll()
+            }
+        }
+    }
+
+    fun openParent() {
+        val parent = mutableState.value?.parentSceneId ?: return
+        if (mutableState.value?.choicePending == true) return
+        openChoice {
+            val scene = readScene(requireNotNull(sessionId), parent)
+            watchSceneAudio(scene)
+        }
+    }
+
+    private fun openChoice(action: suspend () -> Unit) {
+        work?.cancel()
+        val current = mutableState.value ?: return
+        mutableState.value = current.copy(choicePending = true, error = null, canRetry = false)
+        retryOpensScene = true
+        next = action
         runNext()
     }
 
-    private fun runNext() = viewModelScope.launch {
-        try {
-            next()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: StoryApiError) {
-            mutableState.value = mutableState.value?.copy(
-                error = error.message,
-                audioPending = false,
-                canRetry = error.retryable,
-                sessionExpired = error.unauthorized,
-            )
-        } catch (_: Exception) {
-            mutableState.value = mutableState.value?.copy(
-                error = "Mất kết nối với máy chủ.",
-                audioPending = false,
-                canRetry = true,
-            )
+    private fun playbackSession() = authRepository.currentSession()?.takeIf { it.userId == accountId }
+
+    fun audioToken(): String? = playbackSession()?.accessToken
+
+    suspend fun refreshAudioToken(failedToken: String): String? {
+        if (playbackSession() == null) return null
+        val refreshed = authRepository.refreshSession(failedToken)
+        if (refreshed is AuthResult.Error && refreshed.unauthorized) {
+            mutableState.value = mutableState.value?.copy(sessionExpired = true)
         }
+        return audioToken()?.takeIf { it != failedToken }
+    }
+
+    fun retry() {
+        val current = mutableState.value ?: return
+        if (!current.canRetry) return
+        mutableState.value = current.copy(error = null, canRetry = false, choicePending = retryOpensScene)
+        runNext()
+    }
+
+    private fun runNext() {
+        work = viewModelScope.launch {
+            try {
+                next()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: StoryApiError) {
+                showError(error.message ?: "Chưa hoàn tất yêu cầu.", error.retryable, error.unauthorized)
+            } catch (_: IOException) {
+                showError("Mất kết nối với máy chủ.", retryable = true)
+            } catch (_: org.json.JSONException) {
+                showError("Phản hồi truyện không hợp lệ.", retryable = true)
+            }
+        }
+    }
+
+    private fun showError(message: String, retryable: Boolean, unauthorized: Boolean = false) {
+        mutableState.value = mutableState.value?.copy(
+            error = message, choicePending = false, audioPending = false,
+            canRetry = retryable, sessionExpired = unauthorized,
+        )
     }
 
     private suspend fun poll() {
         val id = requireNotNull(operationId)
         val session = requireNotNull(sessionId)
-        val opPrefix = if (useAccountApi) "/api/v1/operations/" else "/pilot/operations/"
-        val sessionPrefix = if (useAccountApi) "/api/v1/sessions/" else "/pilot/sessions/"
-
+        val prefix = if (useAccountApi) "/api/v1/operations/" else "/pilot/operations/"
         repeat(60) {
-            val operation = request("$opPrefix$id").getJSONObject("operation")
-            attempt = operation.getInt("attempt")
+            val operation = request("$prefix$id").getJSONObject("operation")
             val status = operation.getString("status")
-            val terminal = status == "succeeded" || status == "failed" || status == "interrupted"
-            if (operation.optJSONObject("result") != null && (mutableState.value?.text == null || terminal)) {
-                val payload = request("$sessionPrefix$session")
-                val sessionObj = payload.optJSONObject("session")
-                val scene = payload.getJSONArray("scenes").getJSONObject(0)
-                val choices = scene.getJSONArray("choices")
-                val audio = scene.getJSONObject("audio")
-                val audioStatus = audio.optString("status", "pending")
-                val relativeUrl = audio.optString("url").takeIf {
-                    it.isNotBlank() && it != "null" && audioStatus == "ready"
+            val result = operation.optJSONObject("result")
+            val sceneId = result?.optString("sceneId")?.takeIf { it.isNotBlank() }
+            val unsuccessful = status == "failed" || status == "interrupted"
+            val terminal = status == "succeeded" || unsuccessful
+            if (sceneId != null && (useAccountApi || mutableState.value?.sceneId != sceneId || terminal)) {
+                val scene = readScene(session, sceneId)
+                if (useAccountApi) {
+                    watchSceneAudio(scene, result.optString("audioOperationId").takeIf { it.isNotBlank() })
+                    return
                 }
-                val resolvedAudioUrl = when {
-                    relativeUrl == null -> null
-                    relativeUrl.startsWith("http://") || relativeUrl.startsWith("https://") -> relativeUrl
-                    useAccountApi -> BuildConfig.API_URL + relativeUrl
-                    else -> BuildConfig.PILOT_URL + relativeUrl
-                }
-                val deferredAudio = useAccountApi && status == "succeeded" && resolvedAudioUrl == null
-                mutableState.value = mutableState.value?.copy(
-                    title = sessionObj?.optString("title")?.takeIf { it.isNotBlank() },
-                    maxDepth = sessionObj?.optInt("maxDepth", mutableState.value?.maxDepth ?: 3)
-                        ?: (mutableState.value?.maxDepth ?: 3),
-                    text = scene.getString("text"),
-                    choices = (0 until choices.length()).map { choices.getJSONObject(it).getString("label") },
-                    audioUrl = resolvedAudioUrl,
-                    audioPending = !deferredAudio && audioStatus == "pending",
-                    textSavedAudioDeferred = deferredAudio,
-                )
             }
-            if (status == "succeeded") return
-            if (status == "failed" || status == "interrupted") {
+            if (unsuccessful) {
                 val error = operation.optJSONObject("error")
-                val retryable = error?.optBoolean("retryable") == true
-                if (!useAccountApi && retryable) {
+                val retryable = !useAccountApi && error?.optBoolean("retryable") == true
+                if (retryable) {
                     val key = UUID.randomUUID().toString()
-                    val failedAttempt = attempt
+                    val failedAttempt = operation.getInt("attempt")
                     next = {
-                        request(
-                            "$opPrefix$id/retry",
-                            JSONObject().put("attempt", failedAttempt),
-                            key,
-                        )
+                        request("$prefix$id/retry", JSONObject().put("attempt", failedAttempt), key)
                         next = { poll() }
                         poll()
                     }
                 }
-                mutableState.value = mutableState.value?.copy(
-                    error = error?.optString("message")?.takeIf { it.isNotBlank() }
-                        ?: "Chưa hoàn tất tạo truyện.",
-                    canRetry = !useAccountApi && retryable,
-                )
+                showError(error?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: "Chưa hoàn tất tạo truyện.", retryable)
                 return
             }
+            if (terminal) return
             delay(if (it < 4) 1000L else 2000L)
         }
         throw StoryApiError("Truyện vẫn đang được xử lý. Bấm để kiểm tra lại.", retryable = true)
     }
 
+    private suspend fun readScene(session: String, sceneId: String): JSONObject {
+        val prefix = if (useAccountApi) "/api/v1/sessions/" else "/pilot/sessions/"
+        val payload = request("$prefix$session")
+        val scenes = payload.getJSONArray("scenes")
+        val scene = (0 until scenes.length()).asSequence().map(scenes::getJSONObject)
+            .firstOrNull { it.getString("id") == sceneId }
+            ?: throw StoryApiError("Cảnh chưa sẵn sàng. Bấm để kiểm tra lại.", retryable = true)
+        showScene(scene, payload.optJSONObject("session"))
+        return scene
+    }
+
+    private fun showScene(scene: JSONObject, session: JSONObject? = null) {
+        val current = mutableState.value ?: return
+        val sceneId = scene.getString("id")
+        val choices = scene.getJSONArray("choices")
+        val audio = scene.getJSONObject("audio")
+        val audioStatus = audio.getString("status")
+        val relativeUrl = audio.optString("url").takeIf { audioStatus == "ready" && it.isNotBlank() }
+        val audioUrl = when {
+            relativeUrl == null -> null
+            useAccountApi -> {
+                val path = "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3"
+                (BuildConfig.API_URL + path).takeIf { relativeUrl == path }
+            }
+            else -> BuildConfig.PILOT_URL + relativeUrl
+        }
+        mutableState.value = current.copy(
+            title = session?.optString("title")?.takeIf { it.isNotBlank() } ?: current.title,
+            maxDepth = session?.optInt("maxDepth", current.maxDepth) ?: current.maxDepth,
+            sceneId = sceneId,
+            parentSceneId = scene.optString("parentSceneId").takeUnless { scene.isNull("parentSceneId") },
+            depth = scene.optInt("depth", 1),
+            isEnding = scene.optBoolean("isEnding"),
+            text = scene.getString("text"),
+            choices = (0 until choices.length()).map {
+                val choice = choices.getJSONObject(it)
+                StoryChoice(choice.getString("id"), choice.getString("label"))
+            },
+            choicePending = false,
+            audioUrl = audioUrl,
+            audioPending = audioStatus == "pending",
+            textSavedAudioDeferred = audioStatus == "ready" && audioUrl == null,
+            error = null,
+            canRetry = false,
+        )
+    }
+
+    private suspend fun watchSceneAudio(scene: JSONObject, initialAudioId: String? = null) {
+        val audio = scene.getJSONObject("audio")
+        if (audio.getString("status") == "ready") return
+        val sceneId = scene.getString("id")
+        val audioId = audio.optString("operationId").takeUnless { audio.isNull("operationId") || it.isBlank() }
+            ?: initialAudioId
+        if (audioId == null) {
+            mutableState.value = mutableState.value?.copy(audioPending = false, textSavedAudioDeferred = true)
+            return // Opening saved content is read-only, including old scenes without audio jobs.
+        }
+        retryOpensScene = false
+        next = { pollAudio(sceneId, audioId) }
+        pollAudio(sceneId, audioId)
+    }
+
+    private suspend fun pollAudio(sceneId: String, audioId: String) {
+        repeat(60) {
+            val operation = request("/api/v1/operations/$audioId").getJSONObject("operation")
+            when (operation.getString("status")) {
+                "succeeded" -> {
+                    readScene(requireNotNull(sessionId), sceneId)
+                    return
+                }
+                "failed", "interrupted" -> {
+                    showError(operation.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: "Chưa tạo được giọng đọc cho cảnh này.", retryable = false)
+                    return
+                }
+            }
+            delay(2000L)
+        }
+        throw StoryApiError("Giọng đọc vẫn đang được xử lý. Bấm để kiểm tra lại.", retryable = true)
+    }
+
     private suspend fun request(path: String, body: JSONObject? = null, key: String? = null): JSONObject {
         if (useAccountApi) {
+            if (playbackSession() == null) throw StoryApiError("Phiên đăng nhập đã hết hạn.", false, unauthorized = true)
             val headers = if (key != null) mapOf("Idempotency-Key" to key) else emptyMap()
             val response: ApiResponse = authRepository.authorizedRequest(
                 path = path,

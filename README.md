@@ -2,12 +2,13 @@
 
 Ứng dụng Android nghe truyện tương tác bằng AI: chọn hành động, khám phá các nhánh và hỏi đáp dựa trên nội dung câu chuyện.
 
-## Trạng thái
+## Bắt đầu bàn giao
 
-- **Đã xong:** Nền backend Express/MongoDB đã được kiểm tra với MongoDB thật. Pilot đã sinh truyện qua 9Router, tạo MP3 bằng Azure Speech và phục vụ file qua HTTP cục bộ (KQ-002, KQ-003).
-- **Sẵn sàng bàn giao backend:** Xác thực, truyện 3/5 cảnh, MP3, thư viện/vị trí nghe, retry và hỏi đáp theo cảnh. Đã kiểm tra MongoDB thật, luồng Gemini/Azure và ba câu hỏi mẫu qua Gemini. Xem [hợp đồng API](docs/api.md) và [kiểm thử](backend/README.md#kiểm-thử-bàn-giao-backend).
-- **Đã demo sản phẩm trên Pixel_8 Emulator:** Đăng nhập thật, tạo truyện 3 cảnh, chọn nhánh, phát/tạm dừng/tua MP3 có xác thực và mở lại cảnh đã lưu. Không dùng API pilot. Xem [cách chạy demo](#demo-trong-android-studio).
-- **Còn lại trên Android:** Máy thật và Wi-Fi/LAN, phát nền/mini-player, nối thư viện/tiến độ, hỏi đáp và retry tổng quát. Chưa kiểm thử đường đi 5 cảnh trên app.
+**Bạn Android: đọc [hướng dẫn tích hợp](docs/android-handoff.md) trước.** Lấy mã từ nhánh [`kidoquest/backend-handoff`](https://github.com/huunghiac/kidoquest/tree/kidoquest/backend-handoff), chạy lại demo 3 cảnh rồi nối thư viện và tiếp tục nghe.
+
+- **Backend sẵn sàng:** Xác thực, truyện 3/5 cảnh, MP3, thư viện/tiến độ, retry và hỏi đáp theo cảnh. Luồng Gemini/Azure 3 và 5 cảnh đã chạy ở tầng API; Gemini đạt 3/3 câu hỏi mẫu. [Hợp đồng API](docs/api.md) · [Kiểm thử backend](backend/README.md#kiểm-thử-bàn-giao-backend).
+- **Android đã demo:** Đăng nhập, đi 3 cảnh, chọn nhánh, phát/tạm dừng/tua và mở lại cảnh **trong cùng phiên** trên Pixel_8. Không dùng API pilot. [Cách chạy demo](#demo-trong-android-studio).
+- **Android chưa nối:** Thư viện/khôi phục sau khi thoát app, hỏi đáp, retry tác vụ sản phẩm và phát nền/mini-player. Chưa xác nhận 5 cảnh trong app hay chạy trên máy thật/LAN. `GET /story-options` chưa triển khai; đánh giá KQ-031 còn mở.
 
 Nhóm 2 người có quỹ 6 tuần. Xem [bảng task](TASKS_KidoQuest.md) để theo dõi phân công và bằng chứng hoàn thành.
 

@@ -1,6 +1,6 @@
 # Hợp đồng API KidoQuest (KQ-004)
 
-**Đã triển khai:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock. Android mới demo luồng đăng nhập/chọn nhánh/phát MP3; chưa nối bốn phần thư viện, tiến độ, retry tổng quát và hỏi đáp.
+**Đã triển khai trên backend:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. Android mới demo đăng nhập/chọn nhánh/phát MP3; xem [hướng dẫn bàn giao Android](android-handoff.md) để biết phần chưa nối. File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock, không dùng ID mẫu để gọi API thật.
 
 ## Quy ước
 
@@ -17,12 +17,12 @@ Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}`
 
 - Tác vụ sinh cảnh bắt đầu với `step: text`. Sau khi lưu text, `result.sceneId` có ngay; nếu tạo được job audio, trạng thái theo dõi chuyển sang `tts` rồi `upload`. Xem [audio theo cảnh](#audio-theo-cảnh-kq-014).
 - Khi gửi lại cùng key và cùng dữ liệu, server trả cùng ID phiên/tác vụ. HTTP 202 nếu còn chờ hoặc đang chạy, HTTP 200 nếu tác vụ đã kết thúc. Cùng key với dữ liệu khác trả 409.
-- Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Nút retry của API sản phẩm thuộc KQ-015.
+- Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Backend đã có [API retry](#retry-tác-vụ-kq-015); Android chưa nối nút retry tác vụ sản phẩm.
 - Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signup/signin để gọi các ví dụ ở dưới. API pilot Android tiếp tục dùng đường dẫn riêng.
 
 ### Tạo phiên
 
-`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Chủ đề Tiền sử để sau bản đầu. Nếu app không gửi `goalId` và `maxDepth`, backend mặc định lần lượt là `help` (giúp đỡ) và `3` cảnh tối đa trên một đường đi. Form đầu chỉ hiển thị tên và chủ đề.
+`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Mục tiêu duy nhất là `help`; app hiện không gửi `goalId` và dùng mặc định của server. Không gọi `GET /story-options` để tải form.
 
 ```http
 POST /api/v1/sessions
@@ -54,7 +54,7 @@ App đọc `GET /api/v1/operations/{operationId}` theo backoff và giữ ID đ�
     "status": "running",
     "step": "tts",
     "attempt": 1,
-    "result": {"sceneId":"scene-demo"},
+    "result": {"sceneId":"scene-demo","audioOperationId":"audio-operation-demo"},
     "error": null
   }
 }
@@ -166,7 +166,7 @@ Thiếu dữ kiện hoặc trích dẫn không thuộc đường đi/không kh�
 
 ## Danh sách API và dữ liệu
 
-Bảng ghi endpoint đã triển khai. Danh mục `GET /story-options` còn là thiết kế; app dùng mục chủ đề/độ dài đã chốt ở trên.
+Bảng chỉ ghi endpoint đã triển khai. Danh mục `GET /story-options` chưa có; app dùng mục chủ đề, mục tiêu và độ dài đã chốt ở trên.
 
 | Method và đường dẫn (sau prefix) | Request | Thành công |
 |---|---|---|
@@ -174,7 +174,6 @@ Bảng ghi endpoint đã triển khai. Danh mục `GET /story-options` còn là 
 | POST `/auth/signin` | `email, password` | 200 cùng dạng signup |
 | POST `/auth/refresh` | `refreshToken` | 200 cặp token mới và `expiresIn` |
 | POST `/auth/logout` | `refreshToken` | 204, thu hồi phiên đăng nhập |
-| GET `/story-options` | — | 200 `themes, goals` (mảng `id,label`), `lengths` (mảng số) |
 | POST `/sessions` | `Idempotency-Key`; `characterName, themeId`; tùy chọn `goalId, maxDepth` | 202 cho tác vụ mới, kèm ID phiên và operation |
 | GET `/sessions` | `cursor?, limit?, archived?` trong query | 200 `items, nextCursor`, các item là metadata phiên |
 | GET `/sessions/:sessionId` | — | 200 `session, scenes` |

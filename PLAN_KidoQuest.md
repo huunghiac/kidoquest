@@ -4,7 +4,7 @@ Quỹ thực hiện 6 tuần, nhóm 2 người. Ngày lập 14/11/2026.
 
 Đã hoàn thành nền Express/MongoDB và pilot sinh truyện qua 9Router, tạo MP3 bằng Azure Speech, phục vụ file qua HTTP cục bộ (KQ-002, KQ-003). Project Android Compose mẫu đã Sync, build và chạy trên emulator. KQ-001 còn kiểm tra Compose Preview và máy thật. KQ-004 đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. Backend đã triển khai xác thực, lưu cảnh đầu theo tài khoản và sinh cảnh con theo lựa chọn (KQ-005, KQ-010–KQ-012). KQ-014 đã nối Azure Speech và API phát MP3 riêng theo cảnh. Android đã demo đăng nhập, chọn nhánh, phát MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8 Emulator. Backend đã có thư viện, tiến độ, retry và hỏi đáp theo cảnh; Android còn tích hợp các API này và phát nền.
 
-Theo dõi trạng thái, phân công theo vai trò và bằng chứng tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai). Bản kế hoạch mô tả phạm vi cần xây cho các mốc tiếp theo.
+[Hướng dẫn bàn giao Android](docs/android-handoff.md) ghi cách chạy nhánh hiện tại và thứ tự nối API. Theo dõi trạng thái, phân công và bằng chứng tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai). Bản kế hoạch mô tả phạm vi cần xây, không phải danh sách tính năng đã có trên Android.
 
 ## 1. Sản phẩm cần bàn giao
 
@@ -95,7 +95,7 @@ Không cần Figma hoặc công cụ vẽ để bắt đầu. Prototype ở KQ-0
 
 ### Kết nối app với backend
 
-Backend dùng cổng `3000` mặc định, có thể đổi bằng `PORT`. Các URL `/api/v1/` dưới đây dành cho phần tích hợp KQ-006. Hiện server có `/health` và `/ready`; pilot media chạy riêng trên cổng `3001`.
+Backend sản phẩm dùng cổng `3000` mặc định (`PORT`), có `/health` và `/ready`; pilot media chạy riêng trên cổng `3001`. Bảng dưới là các cách kết nối dự kiến cho KQ-006. Mới kiểm chứng Android Emulator. Bản debug hiện nhận `kidoquestApiUrl` với origin HTTP `10.0.2.2` hoặc `127.0.0.1`, không gồm `/api/v1`; chưa nhận IP LAN hoặc HTTPS và release chưa có origin sản phẩm.
 
 | Cách chạy | Base URL minh họa | Điều kiện |
 |---|---|---|
@@ -188,13 +188,13 @@ Index tối thiểu sẽ dựa trên thư viện theo owner, quan hệ session/c
 
 ## 6. Hợp đồng API dự kiến
 
-Prefix `/api/v1`. Xem [luồng tạo cảnh đầu đã duyệt](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu](docs/fixtures/story-session.json). Form bản đầu gửi tên và chủ đề, mặc định mục tiêu giúp đỡ và 3 cảnh. Backend lưu và cho đọc văn bản trước khi MP3 sẵn sàng. Backend đã có xác thực, tạo phiên, theo dõi tác vụ, đọc cảnh đã lưu, [chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) và [audio theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) (KQ-005, KQ-011, KQ-012, KQ-014). API thư viện, tiến độ, ẩn phiên, retry và hỏi đáp cũng đã triển khai; `GET /story-options` còn là thiết kế.
+Prefix `/api/v1`. Xem [luồng tạo cảnh đầu đã duyệt](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu](docs/fixtures/story-session.json). Form Android gửi tên, chủ đề và độ sâu 3/5 cảnh; mục tiêu mặc định là `help`. Backend lưu và cho đọc văn bản trước khi MP3 sẵn sàng. Backend đã có xác thực, tạo phiên, theo dõi tác vụ, đọc cảnh đã lưu, [chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) và [audio theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) (KQ-005, KQ-011, KQ-012, KQ-014). API thư viện, tiến độ, ẩn phiên, retry và hỏi đáp cũng đã triển khai; `GET /story-options` còn là thiết kế.
 
 | API | Mục đích |
 |---|---|
 | `GET /health` | Kiểm tra backend, không lộ cấu hình bí mật |
 | `POST /auth/signup`, `/auth/signin`, `/auth/refresh`, `/auth/logout` | Tài khoản và vòng đời xác thực |
-| `GET /story-options` | Chủ đề, mục tiêu và độ dài được server cho phép |
+| `GET /story-options` (thiết kế, chưa có) | Chủ đề, mục tiêu và độ dài được server cho phép |
 | `POST /sessions` | Tạo cấu hình phiên và yêu cầu sinh cảnh đầu |
 | `GET /sessions` | Thư viện của người dùng, có phân trang |
 | `GET /sessions/:sessionId` | Metadata và các cảnh/nhánh đã sinh của phiên giới hạn kích thước |

@@ -1,6 +1,6 @@
 # Phác luồng và khối bố cục KidoQuest (KQ-007)
 
-Tài liệu đầu ra cho **KQ-007** trong [TASKS_KidoQuest.md](../TASKS_KidoQuest.md#b-thiết-kế-trải-nghiệm--p0), bám sát phạm vi P0 tại [PLAN_KidoQuest.md](../PLAN_KidoQuest.md#4-trải-nghiệm-và-màn-hình) và hợp đồng API tại [api.md](api.md). Toàn bộ bố cục được thiết kế bằng khối giao diện Material 3 để dựng trực tiếp bằng Jetpack Compose và `@Preview`, không cần Figma hay công cụ vẽ ngoài.
+Tài liệu thiết kế **KQ-007**, không phải mô tả app đã hoàn thành. Xem [bàn giao Android](android-handoff.md) để biết phần đã chạy và thứ tự tích hợp. Bố cục dùng Material 3, Jetpack Compose và `@Preview`. Payload và hành vi lỗi theo [hợp đồng API](api.md).
 
 ## 1. Danh sách màn hình và sheet P0
 
@@ -8,11 +8,11 @@ Tài liệu đầu ra cho **KQ-007** trong [TASKS_KidoQuest.md](../TASKS_KidoQue
 |---|---|---|---|
 | `S1` | Xác thực (`Login`, `Register`) | Đăng ký, đăng nhập email/mật khẩu, khôi phục phiên hết hạn | Mở thẳng `Login` khi vào app; vào `S2` khi thành công |
 | `S2` | Trang chủ (`Home`) | Chào người dùng, card **Tiếp tục hành trình gần nhất**, mở nhanh phiên mẫu hoặc tạo mới | Vào `S3` (Tạo mới), `S4` (Tiếp tục), `S7` (Thư viện), `S8` (Tài khoản) |
-| `S3` | Thiết lập hành trình (`CreateStory`) | Nhập biệt danh nhân vật (tối đa 40 ký tự), chọn chủ đề (`forest`, `fantasy`, `galaxy`), mục tiêu (`help`, `courage`) và độ dài (`3` hoặc `5` cảnh), xem lại trước khi tạo | Bấm **Tạo hành trình** -> `S4`; `Đóng` / `Back` về `S2` |
+| `S3` | Thiết lập hành trình (`CreateStory`) | Nhập biệt danh nhân vật (tối đa 40 ký tự), chọn chủ đề (`forest`, `fantasy`, `galaxy`) và độ dài (`3` hoặc `5` cảnh); API hiện chỉ nhận mục tiêu `help` | Bấm **Tạo hành trình** -> `S4`; `Đóng` / `Back` về `S2` |
 | `S4` | Cảnh truyện & Nghe (`StoryScene`) | Đọc văn bản cảnh, theo dõi tiến độ (`Cảnh X/N`), phát/tạm dừng/tua lùi/tốc độ audio, chọn 1 trong 2 hành động, mở hỏi đáp hoặc hành trình | Mở `S5` (Hỏi "Vì sao?"), `S6` (Hành trình), hoặc `Back` về `S2`/`S7` (lưu tiến độ) |
 | `S5` | Sheet Hỏi "Vì sao?" (`WhyQuestionSheet`) | Bottom sheet ngay trên cảnh `S4`, xem lịch sử hỏi đáp đã lưu của cảnh, gửi câu hỏi mới, nhận câu trả lời + đoạn trích hoặc thông báo thiếu căn cứ | Đóng sheet (`Swipe` / nút Đóng / `Back`) về lại đúng cảnh `S4` |
 | `S6` | Hành trình & Kết thúc (`JourneyTree`) | Danh sách phân cấp (`LazyColumn`) các cảnh và nhánh đã sinh, đánh dấu nhánh đang xem và kết thúc, chọn nghe lại cảnh cũ hoặc **Thử lựa chọn khác** | Bấm cảnh/lựa chọn chưa mở -> `S4`; `Về trang chủ` -> `S2` |
-| `S7` | Thư viện phiên (`Library`) | Danh sách phiên thuộc tài khoản (đang nghe dở / đã kết thúc), tìm kiếm theo tiêu đề, mở lại để tiếp tục hoặc ẩn phiên (`archived`) | Bấm phiên -> `S4`; chuyển tab Bottom Nav (`S2`, `S8`) |
+| `S7` | Thư viện phiên (`Library`) | Danh sách phiên thuộc tài khoản, mở lại để tiếp tục hoặc ẩn/hiện phiên (`archived`) | Bấm phiên -> `S4`; chuyển tab Bottom Nav (`S2`, `S8`) |
 | `S8` | Tài khoản tối thiểu (`Profile`) | Hiển thị tên hiển thị, email tài khoản và nút **Đăng xuất** | `Đăng xuất` -> xóa phiên local, về `S1`; `Back` về màn trước |
 
 > [!NOTE]
@@ -36,8 +36,10 @@ flowchart TD
     S3 -->|Back / Đóng| S2
     S3 -->|Gửi tạo phiên POST /sessions| L1{"Operation tạo cảnh đầu"}
     L1 -->|Đang viết text| S4
-    L1 -->|Lỗi trước khi có text| E1["Trạng thái lỗi + Thử lại (không đổi key)"]
-    E1 -->|Bấm Thử lại| L1
+    L1 -->|Mất phản hồi POST| N1["Gửi lại đúng URL, body và key"]
+    N1 --> L1
+    L1 -->|Tác vụ lỗi trước khi có text| E1["Xem operation.error"]
+    E1 -->|retryable, POST retry với attempt và key mới| L1
     E1 -->|Back| S3
 
     S4 -->|Có text, audio pending| S4A["Hiện chữ + lựa chọn; tắt nút Phát"]
@@ -84,7 +86,7 @@ flowchart TD
 - **Khối 2 — Form theo bước:**
   1. `1. Bé là ai?`: ô nhập biệt danh (hiển thị bộ đếm/gợi ý tối đa 40 ký tự, báo lỗi inline nếu trống hoặc vượt quá).
   2. `2. Chọn chủ đề`: hàng chọn 3 chủ đề (`Rừng xanh` / `Kỳ thú` / `Dải ngân hà`) với ảnh bìa đồng bộ.
-  3. `3. Chọn mục tiêu`: hàng chọn mục tiêu (`Giúp đỡ bạn bè`, `Dũng cảm nhận lỗi`).
+  3. `3. Chọn mục tiêu`: dùng `Giúp đỡ bạn bè` (`help`). Mục tiêu khác chưa có trong API.
   4. `4. Độ dài chuyến đi`: chip chọn `3 cảnh (nhanh)` hoặc `5 cảnh (đầy đủ)`.
 - **Khối 3 — Tóm tắt & Tạo:** Dòng tóm tắt nhanh lựa chọn hiện tại + nút cố định đáy `Tạo hành trình` (disable khi thiếu tên hoặc đang gửi, tránh bấm đúp).
 
@@ -124,7 +126,7 @@ flowchart TD
 - **Khối 3 — Chân trang:** Nút `Về trang chủ` (`S2`).
 
 ### S7. Thư viện phiên (`Library`)
-- **Khối 1 — Header & Tìm kiếm:** Tiêu đề `Thư viện của bé`, ô tìm kiếm theo tiêu đề/nhân vật, bộ lọc nhanh (`Tất cả` / `Đang nghe` / `Hoàn thành` — tùy chọn gọn).
+- **Khối 1 — Header & bộ lọc:** Tiêu đề `Thư viện của bé`. API hỗ trợ phiên đang hiện và đã ẩn (`archived`). Tìm kiếm cục bộ nếu cần chỉ lọc các trang đã tải; chưa có tìm kiếm toàn thư viện hoặc bộ lọc hoàn thành theo server.
 - **Khối 2 — Danh sách phiên (`LazyColumn`):**
   - Thẻ phiên dùng thumbnail `StoryCoverCard`, tên truyện, nhân vật, thanh tiến độ phần trăm, menu `⋯` để `Ẩn phiên`, và nút `Tiếp tục` / `Mở lại`.
   - **Trạng thái rỗng (`Empty` / `SearchEmpty`):** Minh họa thân thiện + lời nhắc tạo hành trình mới hoặc xóa từ khóa tìm kiếm.

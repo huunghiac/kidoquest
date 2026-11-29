@@ -9,7 +9,7 @@
 - **Đã triển khai KQ-012:** [API chọn nhánh](../docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) sinh cảnh con theo lựa chọn và trả ngay cảnh đã lưu khi chọn lại.
 - **Đã triển khai KQ-014:** Cảnh đầu và cảnh con mới tự tạo MP3 từ text đã lưu. API phát có xác thực và hỗ trợ seek. Xem [audio theo cảnh](../docs/api.md#audio-theo-cảnh-kq-014).
 - **Demo Android:** Chọn nhánh và phát MP3 có xác thực đã chạy trên Pixel_8 Emulator qua API sản phẩm. Xem [cách chạy](../README.md#demo-trong-android-studio).
-- **Sẵn cho Android nối:** [Thư viện và vị trí nghe](../docs/api.md#thư-viện-và-vị-trí-nghe), [retry tác vụ](../docs/api.md#retry-tác-vụ-kq-015), [hỏi đáp theo cảnh](../docs/api.md#hỏi-đáp-theo-cảnh-kq-016017).
+- **Sẵn cho Android nối:** [Bàn giao Android](../docs/android-handoff.md) ghi thứ tự nối thư viện/vị trí nghe, retry và hỏi đáp. Demo Pixel_8 chưa nối các API này.
 
 ## Cài đặt và chạy backend
 
@@ -21,7 +21,7 @@ npm test
 npm start
 ```
 
-Nếu máy chưa có `.env`, sao chép `.env.example` rồi điền cấu hình. Giữ `.env` hiện tại nếu đã cấu hình 9Router. Thêm `MONGODB_URI` trỏ đến MongoDB local hoặc database thử của nhóm. Mặc định server chỉ lắng nghe trên loopback tại cổng 3000.
+Trước khi chạy `npm start`, nếu máy chưa có `.env`, sao chép `.env.example` thành `.env`. Không ghi đè cấu hình đang dùng. Điền `MONGODB_URI` trỏ đến MongoDB local hoặc database demo của nhóm, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` theo 9Router và `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` cho MP3. Dùng alias Gemini có trên router của nhóm; kiểm tra model thực tế trong kết quả test. Mặc định `HOST=127.0.0.1`, `PORT=3000`.
 
 - `GET http://127.0.0.1:3000/health` trả 200 khi Express đang chạy.
 - `GET http://127.0.0.1:3000/ready` trả 200 khi ping MongoDB thành công, 503 khi thiếu cấu hình hoặc mất kết nối.
@@ -70,7 +70,7 @@ node --test
 $env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
 $env:KIDOQUEST_TEST_BRANCH_LIVE = '1'
 $env:AI_MODEL = 'ag/gemini-3.8-flash-low'
-node --env-file=.env --test --test-name-pattern='live 9Router' test/branch-api.db.test.js
+node --env-file=.env --test --test-name-pattern='continues the selected branch once' test/branch-api.db.test.js
 ```
 
 9Router có thể trả model khác với alias cấu hình. Kiểm tra `Model:` trong đầu ra trước khi ghi kết quả là Gemini. Test kiểm tra lưu cảnh và đọc lại; đối chiếu `choice` với `scene` để chấm ngữ nghĩa, không xem pass schema là pass nội dung.

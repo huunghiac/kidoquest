@@ -5,10 +5,9 @@
 ## Trạng thái
 
 - **Đã xong:** Nền backend Express/MongoDB đã được kiểm tra với MongoDB thật. Pilot đã sinh truyện qua 9Router, tạo MP3 bằng Azure Speech và phục vụ file qua HTTP cục bộ (KQ-002, KQ-003).
-- **Đang làm:** Project Kotlin/Compose đã Sync, build và chạy app mẫu trên emulator. Còn kiểm tra Compose Preview và máy thật (KQ-001). Hợp đồng API tạo cảnh đầu và phát MP3 đã được duyệt. Các API còn lại ở mức bản nháp (KQ-004).
-- **Đã xong ở backend:** Xác thực (KQ-005), mô hình dữ liệu (KQ-010), tạo cảnh đầu (KQ-011), chọn nhánh (KQ-012) và tạo/phát MP3 theo cảnh (KQ-014). Đã kiểm tra với MongoDB thật; API MP3 đã trả audio từ Azure Speech.
+- **Sẵn sàng bàn giao backend:** Xác thực, truyện 3/5 cảnh, MP3, thư viện/vị trí nghe, retry và hỏi đáp theo cảnh. Đã kiểm tra MongoDB thật, luồng Gemini/Azure và ba câu hỏi mẫu qua Gemini. Xem [hợp đồng API](docs/api.md) và [kiểm thử](backend/README.md#kiểm-thử-bàn-giao-backend).
 - **Đã demo sản phẩm trên Pixel_8 Emulator:** Đăng nhập thật, tạo truyện 3 cảnh, chọn nhánh, phát/tạm dừng/tua MP3 có xác thực và mở lại cảnh đã lưu. Không dùng API pilot. Xem [cách chạy demo](#demo-trong-android-studio).
-- **Còn lại:** Máy thật và Wi-Fi/LAN, phát nền/mini-player, thư viện/tiến độ, hỏi đáp và retry tổng quát. Chưa kiểm thử đường đi 5 cảnh trên app.
+- **Còn lại trên Android:** Máy thật và Wi-Fi/LAN, phát nền/mini-player, nối thư viện/tiến độ, hỏi đáp và retry tổng quát. Chưa kiểm thử đường đi 5 cảnh trên app.
 
 Nhóm 2 người có quỹ 6 tuần. Xem [bảng task](TASKS_KidoQuest.md) để theo dõi phân công và bằng chứng hoàn thành.
 

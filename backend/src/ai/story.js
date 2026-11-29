@@ -31,7 +31,9 @@ export function parseBranchScene(content, isEnding) {
   return parseScene(content, isEnding ? 0 : 2);
 }
 
-async function requestScene(env, request, messages, parse) {
+export const isAiInterrupted = error => ['TimeoutError', 'AbortError', 'AIResponseInterrupted'].includes(error?.name);
+
+export async function requestStoryJson(env, request, messages, parse) {
   const { AI_PROVIDER, AI_BASE_URL, AI_MODEL, AI_API_KEY } = env;
   if (AI_PROVIDER !== 'openai-compatible' || !AI_BASE_URL || !AI_MODEL || !AI_API_KEY) {
     throw new Error('Set AI_PROVIDER=openai-compatible, AI_BASE_URL, AI_MODEL and AI_API_KEY.');
@@ -44,25 +46,35 @@ async function requestScene(env, request, messages, parse) {
   }
   url.pathname = url.pathname.replace(/\/+$/, '') + '/chat/completions';
 
-  const response = await request(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${AI_API_KEY}`, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(45_000),
-    redirect: 'error',
-    body: JSON.stringify({
-      model: AI_MODEL,
-      stream: false,
-      messages,
-    }),
-  });
-  if (!response.ok) throw new Error(`AI request failed (HTTP ${response.status}).`);
-
-  const result = await response.json();
+  const signal = AbortSignal.timeout(45_000);
+  let result;
+  try {
+    const response = await request(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${AI_API_KEY}`, 'Content-Type': 'application/json' },
+      signal,
+      redirect: 'error',
+      body: JSON.stringify({ model: AI_MODEL, stream: false, messages }),
+    });
+    if (!response.ok) throw new Error(`AI request failed (HTTP ${response.status}).`);
+    result = await response.json();
+  } catch (error) {
+    if (signal.aborted || error.name === 'AbortError' || error instanceof TypeError) {
+      // No complete provider response; a second request may be billed again.
+      throw new DOMException('AI response was interrupted.', 'AIResponseInterrupted');
+    }
+    throw error;
+  }
   return {
-    scene: parse(result.choices?.[0]?.message?.content),
-    model: result.model ?? AI_MODEL,
+    value: parse(result.choices?.[0]?.message?.content),
+    model: typeof result.model === 'string' && result.model ? result.model : AI_MODEL,
     usage: result.usage ?? null,
   };
+}
+
+async function requestScene(...args) {
+  const { value: scene, ...metadata } = await requestStoryJson(...args);
+  return { scene, ...metadata };
 }
 
 export function generatePilotOpening(env = process.env, request = fetch, input) {

@@ -2,11 +2,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
 import mongoose from 'mongoose';
 import { createStoryModels } from './story-models.js';
+import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
 import { createSceneMedia, textHash } from './scene-media.js';
 import { audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
+import { generateAnswer } from './ai/answer.js';
+import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
 import {
-  BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening, parseBranchScene, parseOpeningScene,
+  BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening, isAiInterrupted, parseBranchScene, parseOpeningScene,
 } from './ai/story.js';
 
 const themes = new Set(['forest', 'fantasy', 'galaxy']);
@@ -15,12 +18,27 @@ const openingKind = 'create_session';
 const branchKind = 'choose_branch';
 const pendingStatuses = ['queued', 'running'];
 const sceneLimit = 15;
+const maxAttempts = 3;
+const canRetry = job => ['failed', 'interrupted'].includes(job.status) && job.error?.retryable === true;
 const limitError = { code: 'SCENE_LIMIT_REACHED', message: 'Phiên đã đạt giới hạn 15 cảnh.', retryable: false };
+const interrupted = { status: 'interrupted', error: {
+  code: 'STORY_INTERRUPTED', message: 'Tác vụ sinh truyện bị gián đoạn.', retryable: false,
+} };
 
 function sceneResponse({ id, parentSceneId, sourceChoiceId, depth, text, isEnding, choices, audio }) {
   const { status, url, voice, bytes, operationId } = audio;
   return { id, parentSceneId, sourceChoiceId, depth, text, isEnding, choices,
     audio: { status, url, voice, bytes: bytes ?? null, operationId: operationId ?? null } };
+}
+
+function sessionResponse({ id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived }) {
+  return { id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived };
+}
+
+function hasFields(req, ...fields) {
+  const data = req.body;
+  return req.is('application/json') && data && !Array.isArray(data) &&
+    Object.keys(data).length === fields.length && fields.every(field => Object.hasOwn(data, field));
 }
 
 function isIdempotencyKey(key) {
@@ -29,10 +47,11 @@ function isIdempotencyKey(key) {
 
 export function createOpeningApi(connection, requireAuth,
   generate = input => generatePilotOpening(process.env, fetch, input), generateNext = generateBranch,
-  { speak = synthesize, voice = speechVoice(), media = createSceneMedia(), autoAudio = true } = {}) {
+  { speak = synthesize, voice = speechVoice(), media = createSceneMedia(), autoAudio = true, answerQuestion = generateAnswer } = {}) {
   const models = createStoryModels(connection);
-  const { StorySession, StoryScene, GenerationOperation } = models;
+  const { StorySession, StoryScene, GenerationOperation, SceneQuestion } = models;
   const sceneAudio = createSceneAudio(models, { speak, voice, media });
+  const sceneQuestions = createSceneQuestions(models, answerQuestion, maxAttempts);
   const router = express.Router();
   let timer;
   let initialized = false;
@@ -45,7 +64,7 @@ export function createOpeningApi(connection, requireAuth,
   }
 
   async function initialize() {
-    await Promise.all([StorySession, StoryScene, GenerationOperation].map(model => model.createIndexes()));
+    await Promise.all(Object.values(models).map(model => model.createIndexes()));
     initialized = true;
   }
 
@@ -62,24 +81,34 @@ export function createOpeningApi(connection, requireAuth,
 
   async function work() {
     const now = new Date();
-    const storyKinds = { $in: [openingKind, branchKind] };
     await sceneAudio.expire(now);
-    await GenerationOperation.updateMany({ kind: storyKinds, status: 'running', leaseUntil: { $lte: now } }, {
-      $set: { status: 'interrupted', error: {
-        code: 'STORY_INTERRUPTED', message: 'Tác vụ sinh truyện bị gián đoạn.', retryable: false,
-      } },
-      $unset: { leaseUntil: 1, leaseToken: 1 },
-    });
+    await sceneQuestions.expire(now);
+    await recoverStories(now);
     const leaseToken = randomUUID();
-    const job = await GenerationOperation.findOneAndUpdate({ kind: { $in: [openingKind, branchKind, audioKind] }, status: 'queued' }, {
+    const job = await GenerationOperation.findOneAndUpdate({ status: 'queued' }, {
       $set: { status: 'running', leaseToken, leaseUntil: new Date(Date.now() + leaseMs) },
     }, { sort: { _id: 1 }, new: true }).lean();
     if (!job) return;
 
     const claim = { _id: job._id, leaseToken, status: 'running' };
     if (job.kind === audioKind) await sceneAudio.work(job, claim);
+    else if (job.kind === questionKind) await sceneQuestions.work(job, claim);
     else if (job.kind === branchKind) await workBranch(job, claim);
     else await workOpening(job, claim);
+  }
+
+  async function recoverStories(now) {
+    const expired = { kind: { $in: [openingKind, branchKind] }, status: 'running', leaseUntil: { $lte: now } };
+    for (const job of await GenerationOperation.find(expired).limit(20).lean()) {
+      const { ownerId, sessionId } = job;
+      const scene = await StoryScene.findOne({ ownerId, sessionId, parentSceneId: job.parentSceneId ?? null,
+        sourceChoiceId: job.sourceChoiceId ?? null });
+      const claim = { ...expired, _id: job._id, leaseToken: job.leaseToken };
+      if (scene) {
+        // Repair only persisted work. Normal worker finds text and skips provider.
+        await finishStory(claim, { status: 'queued' });
+      } else await finishStory(claim, interrupted);
+    }
   }
 
   async function queueInitialAudio(scene) {
@@ -126,13 +155,10 @@ export function createOpeningApi(connection, requireAuth,
     } catch (error) {
       console.error('Opening generation:', job.id ?? job._id.toString(), error.name);
       const result = scene ? { sceneId: scene.id } : undefined;
-      const failure = { status: 'failed', error: {
-        code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh đầu.', retryable: false,
+      const failure = isAiInterrupted(error) ? interrupted : { status: 'failed', error: {
+        code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh đầu.', retryable: job.attempt < maxAttempts,
       } };
-      await GenerationOperation.updateOne(claim, {
-        $set: result ? { ...failure, result } : failure,
-        $unset: { leaseUntil: 1, leaseToken: 1 },
-      });
+      await finishStory({ ...claim, leaseUntil: { $gt: new Date() } }, result ? { ...failure, result } : failure);
     }
   }
 
@@ -169,7 +195,7 @@ export function createOpeningApi(connection, requireAuth,
         ]);
         if (!session || !parent || parent.depth >= session.maxDepth) throw new Error('Invalid branch parent.');
         if (await StoryScene.countDocuments(owned) >= sceneLimit) {
-          await finishBranch(claim, { status: 'failed', error: limitError });
+          await finishStory(claim, { status: 'failed', error: limitError });
           return;
         }
         const depth = parent.depth + 1;
@@ -186,17 +212,19 @@ export function createOpeningApi(connection, requireAuth,
         });
       }
       const audioOperationId = await queueInitialAudio(scene);
-      await finishBranch(claim, { status: 'succeeded', 'result.sceneId': scene.id,
+      await finishStory(claim, { status: 'succeeded', 'result.sceneId': scene.id,
         ...(audioOperationId && { audioOperationId }) });
     } catch (error) {
       console.error('Branch generation:', job._id.toString(), error.name);
-      await finishBranch(claim, { status: 'failed', error: {
-        code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh tiếp theo.', retryable: false,
-      } });
+      await finishStory({ ...claim, leaseUntil: { $gt: new Date() } }, isAiInterrupted(error) ? interrupted : {
+        status: 'failed', error: {
+          code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh tiếp theo.', retryable: job.attempt < maxAttempts,
+        },
+      });
     }
   }
 
-  function finishBranch(claim, fields) {
+  function finishStory(claim, fields) {
     return GenerationOperation.updateOne(claim, {
       $set: fields, $unset: { leaseUntil: 1, leaseToken: 1 },
     });
@@ -324,6 +352,54 @@ export function createOpeningApi(connection, requireAuth,
     return StoryScene.findOne({ _id: sceneId, sessionId, ownerId: req.auth.ownerId });
   }
 
+  const questionPath = '/sessions/:sessionId/scenes/:sceneId/questions';
+  router.post(questionPath, async (req, res) => {
+    const idempotencyKey = req.get('Idempotency-Key');
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim().normalize('NFC') : '';
+    if (!hasFields(req, 'question') || !isIdempotencyKey(idempotencyKey) ||
+        !question || question.length > 300 || /[\p{Cc}\p{Cf}]/u.test(question)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Cần câu hỏi tối đa 300 ký tự và key hợp lệ.');
+    }
+    const scene = await ownedScene(req);
+    if (!scene) return missing(req, res);
+    const selector = { ownerId: scene.ownerId, scopeKey: `question:${scene.sessionId}:${scene.id}`, idempotencyKey };
+    const fingerprint = createHash('sha256').update(question).digest('hex');
+    let job;
+    try {
+      job = await GenerationOperation.create({ ...selector, sessionId: scene.sessionId, fingerprint,
+        kind: questionKind, step: 'answer', questionInput: { sceneId: scene._id, question } });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      job = await GenerationOperation.findOne(selector);
+      if (!job) throw error;
+    }
+    if (job.fingerprint !== fingerprint) {
+      return fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
+    }
+    await sendOperation(res, job);
+    wake();
+  });
+
+  router.get(questionPath, async (req, res) => {
+    const page = pageQuery(req.query, 'createdAt');
+    if (!page) return fail(req, res, 400, 'INVALID_INPUT', 'Bộ lọc lịch sử không hợp lệ.');
+    const scene = await ownedScene(req);
+    if (!scene) return missing(req, res);
+    const rows = await SceneQuestion.find({ ownerId: scene.ownerId, sessionId: scene.sessionId, sceneId: scene._id,
+      ...page.filter }).sort(page.sort).limit(page.limit + 1);
+    res.json(pageResult(rows, page.limit, 'createdAt', questionResponse));
+  });
+
+  router.get(questionPath + '/:questionId', async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.questionId)) return missing(req, res);
+    const scene = await ownedScene(req);
+    if (!scene) return missing(req, res);
+    const saved = await SceneQuestion.findOne({ _id: req.params.questionId, ownerId: scene.ownerId,
+      sessionId: scene.sessionId, sceneId: scene._id });
+    if (!saved) return missing(req, res);
+    res.json({ question: questionResponse(saved) });
+  });
+
   router.post('/sessions/:sessionId/scenes/:sceneId/audio', async (req, res) => {
     const key = req.get('Idempotency-Key');
     const attempt = req.body?.attempt ?? 0;
@@ -376,15 +452,115 @@ export function createOpeningApi(connection, requireAuth,
     });
   });
 
+  router.post('/operations/:id/retry', async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return missing(req, res);
+    const idempotencyKey = req.get('Idempotency-Key');
+    const { attempt } = req.body ?? {};
+    if (!hasFields(req, 'attempt') || !isIdempotencyKey(idempotencyKey) || ![1, 2, 3].includes(attempt)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Cần key hợp lệ và attempt hiện tại.');
+    }
+    const owner = { _id: req.params.id, ownerId: req.auth.ownerId };
+    const job = await GenerationOperation.findOne(owner);
+    if (!job) return missing(req, res);
+    const conflict = () => fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
+    const unavailable = () => fail(req, res, 409, 'OPERATION_RETRY_UNAVAILABLE', 'Không thể thử lại tác vụ với lần chạy này.');
+
+    if (job.kind === audioKind) {
+      const scene = await StoryScene.findOne({ _id: job.result.sceneId, ownerId: job.ownerId, sessionId: job.sessionId });
+      if (!scene) return missing(req, res);
+      const audioKey = `@retry:${job.id}:${idempotencyKey}`;
+      const previous = await sceneAudio.replay(scene, audioKey);
+      if (previous) return previous.fingerprint === String(attempt) ? sendOperation(res, previous) : conflict();
+      if (attempt !== job.attempt || attempt >= maxAudioAttempts || !canRetry(job) || scene.audio.status === 'ready') {
+        return unavailable();
+      }
+      const next = await sceneAudio.enqueue(scene, attempt + 1, audioKey, job);
+      if (next.idempotencyKey !== audioKey) return unavailable();
+      if (next.fingerprint !== String(attempt)) return conflict();
+      await sendOperation(res, next);
+      wake();
+      return;
+    }
+
+    function replay(current) {
+      const record = current?.retries.find(item => item.key === idempotencyKey);
+      if (!record) return null;
+      return record.attempt === attempt ? sendOperation(res, current) : conflict();
+    }
+    const prior = replay(job);
+    if (prior) return prior;
+    if (attempt !== job.attempt || attempt >= maxAttempts || !canRetry(job)) return unavailable();
+
+    let updated;
+    try {
+      updated = await GenerationOperation.findOneAndUpdate({ ...owner, attempt, status: job.status,
+        'error.retryable': true, 'retries.key': { $ne: idempotencyKey } }, {
+        $set: { status: 'queued', step: job.step }, $unset: { error: 1, leaseUntil: 1, leaseToken: 1 },
+        $inc: { attempt: 1 }, $push: { retries: { key: idempotencyKey, attempt } },
+      }, { new: true });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      return fail(req, res, 409, 'SESSION_GENERATION_BUSY', 'Phiên đang sinh cảnh khác.', true);
+    }
+    if (!updated) return replay(await GenerationOperation.findOne(owner)) ?? unavailable();
+    await sendOperation(res, updated);
+    wake();
+  });
+
   router.get('/operations/:id', async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(req.params.id)) return missing(req, res);
     const job = await GenerationOperation.findOne({ _id: req.params.id, ownerId: req.auth.ownerId });
     if (!job) return missing(req, res);
     const { id, sessionId, kind, attempt, result, audioOperationId } = job;
     const { status, step, error } = await operationState(job);
-    res.json({ operation: { id, sessionId, kind, status, step, attempt,
-      result: result?.sceneId ? { sceneId: result.sceneId, ...(audioOperationId && { audioOperationId }) } : null,
-      error: error?.code ? error : null } });
+    const output = result?.sceneId ? { sceneId: result.sceneId, ...(audioOperationId && { audioOperationId }) }
+      : result?.questionId ? { questionId: result.questionId } : null;
+    res.json({ operation: { id, sessionId, kind, status, step, attempt, result: output, error: error?.code ? error : null } });
+  });
+
+  router.get('/sessions', async (req, res) => {
+    const page = pageQuery(req.query, 'updatedAt', ['archived']);
+    const { archived = 'false' } = req.query;
+    if (!page || !['true', 'false'].includes(archived)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Bộ lọc thư viện không hợp lệ.');
+    }
+    const rows = await StorySession.find({ ownerId: req.auth.ownerId, archived: archived === 'true',
+      rootSceneId: { $ne: null }, ...page.filter }).sort(page.sort).limit(page.limit + 1);
+    res.json(pageResult(rows, page.limit, 'updatedAt', sessionResponse));
+  });
+
+  router.patch('/sessions/:sessionId/progress', async (req, res) => {
+    const { sessionId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(sessionId)) return missing(req, res);
+    const { sceneId, positionMs, revision } = req.body ?? {};
+    if (!hasFields(req, 'sceneId', 'positionMs', 'revision') || !mongoose.isObjectIdOrHexString(sceneId) ||
+        !Number.isSafeInteger(positionMs) || positionMs < 0 || !Number.isSafeInteger(revision) ||
+        revision < 0 || revision === Number.MAX_SAFE_INTEGER) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Cần cảnh, vị trí mili giây và revision hợp lệ.');
+    }
+    const owned = { _id: sessionId, ownerId: req.auth.ownerId };
+    const scene = await StoryScene.exists({ _id: sceneId, sessionId, ownerId: owned.ownerId });
+    if (!scene) return missing(req, res);
+    const session = await StorySession.findOneAndUpdate({ ...owned, rootSceneId: { $ne: null }, 'progress.revision': revision }, {
+      $set: { 'progress.sceneId': sceneId, 'progress.positionMs': positionMs }, $inc: { 'progress.revision': 1 },
+    }, { new: true });
+    if (session) return res.json({ progress: session.progress });
+    if (!(await StorySession.exists({ ...owned, rootSceneId: { $ne: null } }))) return missing(req, res);
+    return fail(req, res, 409, 'PROGRESS_CONFLICT', 'Tiến độ đã đổi. Đọc lại phiên trước khi lưu.');
+  });
+
+  router.patch('/sessions/:id', async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return missing(req, res);
+    if (!hasFields(req, 'archived') || typeof req.body.archived !== 'boolean') {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Cần archived kiểu boolean.');
+    }
+    const selector = { _id: req.params.id, ownerId: req.auth.ownerId };
+    const { archived } = req.body;
+    const session = await StorySession.findOneAndUpdate({ ...selector, archived: { $ne: archived } }, {
+      $set: { archived },
+    }, { new: true }) ?? await StorySession.findOne(selector);
+    if (!session) return missing(req, res);
+    res.json({ session: sessionResponse(session) });
   });
 
   router.get('/sessions/:id', async (req, res) => {
@@ -392,12 +568,8 @@ export function createOpeningApi(connection, requireAuth,
     const ownerId = req.auth.ownerId;
     const session = await StorySession.findOne({ _id: req.params.id, ownerId });
     if (!session) return missing(req, res);
-    const { id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived } = session;
-    const scenes = await StoryScene.find({ sessionId: id, ownerId }).sort({ depth: 1, _id: 1 });
-    res.json({
-      session: { id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived },
-      scenes: scenes.map(sceneResponse),
-    });
+    const scenes = await StoryScene.find({ sessionId: session.id, ownerId }).sort({ depth: 1, _id: 1 });
+    res.json({ session: sessionResponse(session), scenes: scenes.map(sceneResponse) });
   });
 
   router.use((error, req, res, next) => {

@@ -11,6 +11,8 @@ import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { createSceneMedia } from '../src/scene-media.js';
+import { generateAnswer } from '../src/ai/answer.js';
+import { answerCases } from '../fixtures/story-evaluation.js';
 
 async function setup(t, generateNext, { cleanup, ...audio } = {}) {
   const connection = mongoose.createConnection(process.env.MONGODB_TEST_URI, {
@@ -104,6 +106,57 @@ function fixtureBranch({ history, isEnding }) {
     model: 'branch-fixture' };
 }
 
+test('library paginates owned stories and CAS prevents stale progress from replacing a newer scene', dbOptions, async t => {
+  let generated = 0;
+  const api = await setup(t, input => { generated++; return fixtureBranch(input); });
+  const { connection, signup, startStory, follow, request, detail } = api;
+  const { accessToken: token } = await signup('owner');
+  const { accessToken: other } = await signup('other');
+  assert.equal((await request('/sessions')).status, 401);
+  assert.deepEqual(await (await request('/sessions', { token })).json(), { items: [], nextCursor: null });
+  const first = await startStory(token);
+  const second = await startStory(token, 'second');
+  const foreign = await startStory(other);
+  const child = await follow(first.sessionId, first.root, first.root.choices[0].id, token, 'move');
+  const sessions = connection.models.StorySession;
+  await sessions.updateMany({ _id: { $in: [first.sessionId, second.sessionId] } }, {
+    $set: { updatedAt: new Date('2026-01-01T00:00:00Z') },
+  }, { timestamps: false });
+  const page = await (await request('/sessions?limit=1', { token })).json();
+  assert.deepEqual(page.items.map(item => item.id), [second.sessionId]);
+  assert.ok(page.nextCursor);
+  const next = await (await request(`/sessions?limit=1&cursor=${page.nextCursor}`, { token })).json();
+  assert.deepEqual(next.items.map(item => item.id), [first.sessionId]);
+  assert.equal(next.nextCursor, null);
+  for (const query of ['limit=0', 'limit=1&limit=2', 'cursor=bad', 'archived=1']) {
+    assert.equal((await request(`/sessions?${query}`, { token })).status, 400);
+  }
+  const path = `/sessions/${first.sessionId}`;
+  const patch = (suffix, data, auth = token) => request(path + suffix, { data, token: auth, method: 'PATCH' });
+  assert.deepEqual((await detail(first.sessionId, token)).session.progress, { sceneId: first.root.id, positionMs: 0, revision: 0 });
+  const data = { sceneId: child.id, positionMs: 1400, revision: 0 };
+  assert.equal((await patch('/progress', data, other)).status, 404);
+  assert.equal((await patch('/progress', { ...data, sceneId: second.root.id })).status, 404);
+  assert.equal((await patch('/progress', { ...data, sceneId: foreign.root.id })).status, 404);
+  assert.equal((await patch('/progress', { ...data, positionMs: -1 })).status, 400);
+  const answers = await Promise.all([patch('/progress', data), patch('/progress', data)]);
+  assert.deepEqual(answers.map(response => response.status).sort(), [200, 409]);
+  const progress = { ...data, revision: 1 };
+  assert.deepEqual(await answers.find(response => response.status === 200).json(), { progress });
+  const stale = await patch('/progress', { sceneId: first.root.id, positionMs: 100, revision: 0 });
+  assert.equal((await stale.json()).error.code, 'PROGRESS_CONFLICT');
+  assert.deepEqual((await detail(first.sessionId, token)).session.progress, progress);
+  assert.equal((await patch('', { archived: true }, other)).status, 404);
+  assert.equal((await (await patch('', { archived: true })).json()).session.archived, true);
+  assert.deepEqual((await (await request('/sessions', { token })).json()).items.map(item => item.id), [second.sessionId]);
+  const archived = await (await request('/sessions?archived=true', { token })).json();
+  assert.deepEqual(archived.items.map(item => item.id), [first.sessionId]);
+  assert.deepEqual(archived.items[0].progress, progress);
+  assert.equal((await (await patch('', { archived: false })).json()).session.archived, false);
+  assert.equal(generated, 1);
+  assert.equal(await connection.models.GenerationOperation.countDocuments(), 4);
+});
+
 test('branch API deduplicates concurrent choices and keeps sibling paths private and unchanged', dbOptions, async t => {
   const inputs = [];
   let release;
@@ -173,6 +226,177 @@ test('branch API deduplicates concurrent choices and keeps sibling paths private
   assert.equal(await connection.models.GenerationOperation.countDocuments({ kind: 'choose_branch' }), 3);
 });
 
+test('retry claims one attempt, checks ownership and leaves timeout interrupted', dbOptions, async t => {
+  let calls = 0;
+  const { connection, signup, startStory, choose, poll, request, detail } = await setup(t, async input => {
+    calls++;
+    if (input.history.at(-1).selectedChoice.includes('suối')) throw new DOMException('Fixture timeout.', 'TimeoutError');
+    if (calls < 3) throw new Error('Fixture provider failure.');
+    return fixtureBranch(input);
+  });
+  const { accessToken: token } = await signup('owner');
+  const { accessToken: other } = await signup('other');
+  const { sessionId, root } = await startStory(token);
+  const open = await choose(sessionId, root, root.choices[0].id, { token, key: 'first' });
+  const { operationId } = await open.json();
+  const retry = (key, attempt, auth = token, id = operationId) => request(`/operations/${id}/retry`, {
+    key, data: { attempt }, token: auth,
+  });
+  const failed = await poll(operationId, token);
+  assert.equal(failed.error.retryable, true);
+  assert.equal((await retry('foreign', 1, other)).status, 404);
+  assert.equal((await retry('stale', 2)).status, 409);
+  const replies = await Promise.all([retry('first-retry', 1), retry('first-retry', 1), retry('other-key', 1)]);
+  const accepted = replies.filter(response => response.ok);
+  assert.ok(accepted.length >= 1);
+  for (const response of accepted) assert.equal((await response.json()).operationId, operationId);
+  const attemptTwo = await poll(operationId, token);
+  assert.equal(attemptTwo.attempt, 2);
+  assert.equal(attemptTwo.status, 'failed');
+  const replay = await retry('first-retry', 1);
+  if (replies[2].status === 409) assert.equal(replay.status, 200);
+  const winningKey = replies[2].ok ? 'other-key' : 'first-retry';
+  const conflict = await retry(winningKey, 2);
+  assert.equal((await conflict.json()).error.code, 'IDEMPOTENCY_CONFLICT');
+  assert.equal((await retry('second-retry', 2)).status, 202);
+  const done = await poll(operationId, token);
+  assert.equal(done.attempt, 3);
+  assert.equal(done.status, 'succeeded');
+  assert.equal(done.error, null);
+  assert.equal((await retry('too-many', 3)).status, 409);
+  assert.deepEqual((await detail(sessionId, token)).scenes.map(scene => scene.id), [root.id, done.result.sceneId]);
+  const alt = await choose(sessionId, root, root.choices[1].id, { token, key: 'timeout' });
+  const { operationId: altId } = await alt.json();
+  const timeout = await poll(altId, token);
+  assert.equal(timeout.status, 'interrupted');
+  assert.equal(timeout.error.retryable, false);
+  assert.equal((await retry('unknown-result', 1, token, altId)).status, 409);
+  assert.equal(calls, 4);
+  assert.equal(await connection.models.GenerationOperation.countDocuments(), 3);
+});
+
+test('expired story leases reconcile saved text and leave unknown work interrupted without Gemini', dbOptions, async t => {
+  let generated = 0;
+  const { connection, signup, startStory, poll, detail } = await setup(t, () => { generated++; });
+  const { accessToken: token } = await signup('owner');
+  const { sessionId, root } = await startStory(token);
+  const jobs = connection.models.GenerationOperation;
+  const session = await connection.models.StorySession.findById(sessionId);
+  const expiry = { status: 'running', leaseUntil: new Date(0), leaseToken: 'expired-fixture' };
+  const opening = await jobs.findOneAndUpdate({ sessionId, kind: 'create_session' }, {
+    $set: expiry, $unset: { result: 1 },
+  });
+  const repaired = await poll(opening.id, token);
+  assert.equal(repaired.status, 'succeeded');
+  assert.equal(repaired.result.sceneId, root.id);
+  assert.equal(repaired.attempt, 1);
+  const pending = await jobs.create({ ...expiry, ownerId: session.ownerId, sessionId, kind: 'choose_branch',
+    step: 'text', parentSceneId: root.id, sourceChoiceId: root.choices[0].id, scopeKey: 'expired',
+    idempotencyKey: 'expired', fingerprint: 'fixture' });
+  const interrupted = await poll(pending.id, token);
+  assert.equal(interrupted.status, 'interrupted');
+  assert.equal(interrupted.error.retryable, false);
+  assert.deepEqual((await detail(sessionId, token)).scenes, [root]);
+  assert.equal(generated, 0);
+});
+
+test('question API stores only validated evidence from viewed path and never regenerates on read', dbOptions, async t => {
+  const inputs = [];
+  let sibling;
+  const api = await setup(t, fixtureBranch, { answerQuestion(input) {
+    inputs.push(input);
+    const root = input.context[0];
+    const [grounded, missing, nonLocal] = answerCases;
+    if (input.question === missing.question) return { value: { status: 'insufficient_context' }, model: 'fixture' };
+    const evidence = input.question === nonLocal.question
+      ? { sceneId: sibling.id, quote: sibling.text }
+      : { sceneId: root.sceneId, quote: input.question === grounded.question ? grounded.quote : 'Câu trích bịa.' };
+    return { value: { status: 'answered', answer: grounded.expected, evidence: [evidence] }, model: 'fixture' };
+  } });
+  const { connection, signup, startStory, follow, request, poll } = api;
+  const { accessToken: token } = await signup('owner');
+  const { accessToken: other } = await signup('other');
+  const { sessionId, root } = await startStory(token);
+  const child = await follow(sessionId, root, root.choices[0].id, token, 'first-branch');
+  sibling = await follow(sessionId, root, root.choices[1].id, token, 'second-branch');
+  const path = `/sessions/${sessionId}/scenes/${child.id}/questions`;
+  const ask = (key, question, auth = token, extra = {}) => request(path, { token: auth, key, data: { question, ...extra } });
+  const [grounded, ...others] = answerCases;
+  assert.equal((await ask('foreign', grounded.question, other)).status, 404);
+  assert.equal((await request(path, { token: other })).status, 404);
+  assert.equal((await ask('injected-path', grounded.question, token, { context: [] })).status, 400);
+  const dup = await Promise.all([ask('grounded', grounded.question), ask('grounded', ' ' + grounded.question + ' ')]);
+  assert.ok(dup.every(response => response.ok));
+  const [first, second] = await Promise.all(dup.map(response => response.json()));
+  assert.equal(first.operationId, second.operationId);
+  assert.equal((await ask('grounded', 'Câu khác?')).status, 409);
+  const done = await poll(first.operationId, token);
+  assert.equal(done.status, 'succeeded');
+  assert.equal(done.result.questionId, done.id);
+  const readPath = `${path}/${done.result.questionId}`;
+  const expected = { id: done.id, sceneId: child.id, question: grounded.question, status: 'answered',
+    answer: grounded.expected, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
+  assert.deepEqual(await (await request(readPath, { token })).json(), { question: expected });
+  assert.equal((await request(readPath, { token: other })).status, 404);
+  assert.equal((await request(readPath.replace(child.id, sibling.id), { token })).status, 404);
+  for (const { id, question } of [...others, { id: 'fake-quote', question: 'Sóc đang làm gì?' }]) {
+    const job = await (await ask(id, question)).json();
+    const operation = await poll(job.operationId, token);
+    assert.equal(operation.status, 'succeeded');
+    const saved = await (await request(`${path}/${operation.result.questionId}`, { token })).json();
+    assert.deepEqual(saved.question, { id: operation.result.questionId, sceneId: child.id, question,
+      status: 'insufficient_context', answer: null, evidence: [] });
+  }
+  const replay = await ask('grounded', grounded.question);
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json()).operationId, first.operationId);
+  const page = await (await request(path + '?limit=3', { token })).json();
+  assert.equal(page.items.length, 3);
+  const rest = await (await request(path + '?cursor=' + page.nextCursor, { token })).json();
+  assert.deepEqual(rest, { items: [expected], nextCursor: null });
+  assert.equal(inputs.length, 4);
+  assert.ok(inputs.every(input => input.context.map(scene => scene.sceneId).join(',') === [root.id, child.id].join(',')));
+  const record = await connection.models.SceneQuestion.findById(done.id);
+  assert.equal(record.promptVersion, 'answer-vi-v1');
+  assert.equal(record.model, 'fixture');
+});
+
+test('live 9Router answers three fixed story questions', {
+  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_ANSWER_LIVE !== '1', timeout: 165_000,
+}, async t => {
+  const calls = [];
+  const api = await setup(t, fixtureBranch, { async answerQuestion(input) {
+    const started = performance.now();
+    const output = await generateAnswer(input);
+    calls.push({ model: output.model, ms: Math.round(performance.now() - started), usage: output.usage });
+    return output;
+  } });
+  const { accessToken: token } = await api.signup('owner');
+  const { sessionId, root } = await api.startStory(token);
+  const child = await api.follow(sessionId, root, root.choices[0].id, token, 'live-first');
+  await api.follow(sessionId, root, root.choices[1].id, token, 'live-sibling');
+  const path = `/sessions/${sessionId}/scenes/${child.id}/questions`;
+  for (const { id, question, status } of answerCases) {
+    const response = await api.request(path, { token, key: id, data: { question } });
+    assert.equal(response.status, 202);
+    const { operationId } = await response.json();
+    const operation = await api.poll(operationId, token, { quiet: true });
+    assert.equal(operation.status, 'succeeded', JSON.stringify(operation.error));
+    const saved = await (await api.request(`${path}/${operation.result.questionId}`, { token })).json();
+    t.diagnostic(JSON.stringify({ caseId: id, ...calls.at(-1), promptVersion: 'answer-vi-v1', ...saved.question }));
+    assert.match(calls.at(-1).model, /gemini/i);
+    assert.equal(saved.question.status, status);
+    if (status === 'answered') {
+      assert.match(saved.question.answer, /cành cây/i);
+      assert.ok(saved.question.evidence.some(item => item.sceneId === root.id && /cành cây/i.test(item.quote)));
+    } else {
+      assert.equal(saved.question.answer, null);
+      assert.deepEqual(saved.question.evidence, []);
+    }
+  }
+  assert.equal(calls.length, answerCases.length);
+});
+
 test('branch API replays failed operations without calling AI again', dbOptions, async t => {
   let calls = 0;
   const { signup, startStory, choose, poll, detail } = await setup(t, async () => {
@@ -188,7 +412,7 @@ test('branch API replays failed operations without calling AI again', dbOptions,
   const operation = await poll(operationId, token);
   assert.equal(operation.status, 'failed');
   assert.equal(operation.error.code, 'STORY_FAILED');
-  assert.equal(operation.error.retryable, false);
+  assert.equal(operation.error.retryable, true);
   assert.equal(operation.result, null);
   for (const key of ['first', 'different-key']) {
     const again = await choose(sessionId, root, choice, { token, key });

@@ -74,6 +74,9 @@ export function createStoryModels(connection) {
     openingInput: { type: new Schema({
       characterName: String, themeId: String, goalId: String, maxDepth: Number,
     }, { _id: false }), default: undefined },
+    questionInput: { type: new Schema({ sceneId: id, question: { ...string, maxlength: 300 } }, { _id: false }),
+      required() { return this.kind === 'answer_question'; } },
+    retries: [{ _id: false, key: string, attempt: { type: Number, required: true } }],
     leaseUntil: Date, leaseToken: String,
     result: { sceneId: optionalId, questionId: optionalId },
     error: { code: String, message: String, retryable: Boolean },
@@ -96,7 +99,8 @@ export function createStoryModels(connection) {
 
   const evidence = new Schema({ sceneId: id, quote: string }, { _id: false });
   const question = new Schema({
-    ...reference, sceneId: id, question: string, answer: { type: String, default: null },
+    ...reference, sceneId: id, question: { ...string, maxlength: 300 }, answer: { type: String, default: null, maxlength: 600 },
+    model: String, promptVersion: String,
     status: { ...string, enum: ['answered', 'insufficient_context'] },
     evidence: { type: [evidence], default: [] },
   }, { timestamps: true });

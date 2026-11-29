@@ -235,8 +235,19 @@ test('storage failure keeps text and retries with an already saved complete file
   assert.equal(first.error.code, 'AUDIO_STORAGE_FAILED');
   const initial = await api.scene(sessionId, first.result.sceneId, token);
   assert.equal(initial.audio.status, 'failed');
-  const retry = await api.post(`/sessions/${sessionId}/scenes/${initial.id}/audio`, token, 'retry', { attempt: 1 });
+  const operationPath = `/operations/${first.result.audioOperationId}/retry`;
+  const other = await api.signup('other');
+  assert.equal((await api.request(operationPath, { token: other, key: 'foreign', method: 'POST', data: { attempt: 1 } })).status, 404);
+  const [retry, same] = await Promise.all([1, 1].map(attempt => api.post(operationPath, token, 'retry', { attempt })));
+  assert.equal(retry.operationId, same.operationId);
+  assert.notEqual(retry.operationId, first.result.audioOperationId);
   assert.equal((await api.poll(retry.operationId, token)).status, 'succeeded');
+  const replay = await api.request(operationPath, { token, key: 'retry', method: 'POST', data: { attempt: 1 } });
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json()).operationId, retry.operationId);
+  const conflict = await api.request(operationPath, { token, key: 'retry', method: 'POST', data: { attempt: 2 } });
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).error.code, 'IDEMPOTENCY_CONFLICT');
   const saved = await api.scene(sessionId, initial.id, token);
   assert.equal(saved.audio.status, 'ready');
   assert.equal(saved.text, initial.text);
@@ -382,6 +393,19 @@ for (const maxDepth of [3, 5]) {
     assert.equal((await blocked.json()).error.code, 'SCENE_ENDED');
     const beforeReplay = await api.connection.models.GenerationOperation.countDocuments({ sessionId });
     assert.equal(beforeReplay, maxDepth * 2);
+    const savedProgress = await api.request(`/sessions/${sessionId}/progress`, {
+      token, method: 'PATCH', data: { sceneId: leaf.id, positionMs: 1200, revision: 0 },
+    });
+    assert.equal(savedProgress.status, 200);
+    const progress = { sceneId: leaf.id, positionMs: 1200, revision: 1 };
+    assert.deepEqual(await savedProgress.json(), { progress });
+    const library = await api.request('/sessions', { token });
+    assert.equal(library.status, 200);
+    const { items } = await library.json();
+    assert.deepEqual(items.map(item => [item.id, item.progress]), [[sessionId, progress]]);
+    assert.equal((await (await api.request('/sessions', { token: stranger })).json()).items.length, 0);
+    const reopened = await api.request(`/sessions/${sessionId}`, { token });
+    assert.deepEqual((await reopened.json()).session.progress, progress);
     for (const [index, { scene, bytes }] of path.entries()) {
       if (index) {
         const previous = path[index - 1].scene;

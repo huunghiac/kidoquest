@@ -22,8 +22,8 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 |---|---|---|
 | Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011, KQ-012, KQ-013, KQ-014 | Express/MongoDB, xác thực, pilot AI/TTS và luồng API tạo cảnh, chọn nhánh, tải lại MP3 đã kiểm chứng; luồng UI, theme, assets và prototype Compose đã hoàn thành. |
 | Đang làm | KQ-001, KQ-006, KQ-019–KQ-021, KQ-026 | **KQ-001/KQ-006:** App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. **Demo sản phẩm:** Đăng nhập thật, tạo phiên 3 cảnh, chọn nhánh, phát/tạm dừng/tua MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8. KQ-021 còn service/controller, mini-player và phát nền; KQ-026 còn kiểm tra toàn bộ luồng tài khoản trên app với backend thật. |
-| Đã duyệt một phần | KQ-004 | Đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. API xác thực, tạo cảnh đầu, chọn nhánh và MP3 theo cảnh đã triển khai; hợp đồng khác chưa chốt. |
-| Chưa triển khai | KQ-015 đến KQ-018, KQ-022 đến KQ-025, KQ-027 đến KQ-035, KQ-040 | Còn retry tổng quát, tiến độ/thư viện, cây hành trình và hỏi đáp. Nút **Về cảnh trước** trong demo không thay cho cây hành trình hay lưu tiến độ. |
+| Sẵn sàng bàn giao API | KQ-004, KQ-015–KQ-018, KQ-029 | Có API thư viện/tiến độ, retry và hỏi đáp; đã kiểm chứng bằng MongoDB 8.0.38 và smoke test live. Bạn Android còn xác nhận khi tích hợp. |
+| Chưa triển khai trên Android / chưa kiểm chứng toàn sản phẩm | KQ-022–KQ-025, KQ-027–KQ-028, KQ-030–KQ-035, KQ-040 | Android chưa nối lưu/khôi phục, thư viện, hỏi đáp, retry và cây hành trình. Nút **Về cảnh trước** trong demo không thay cho cây hành trình hay lưu tiến độ. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
@@ -80,13 +80,13 @@ Bản Android sau khi hợp nhất Compose đã build APK và chạy unit test t
 | [x] | KQ-012 | Sinh cảnh con theo lựa chọn và tái sử dụng nhánh | KQ-011 | Lựa chọn hợp lệ mới tạo; bấm lại đọc kết quả cũ; gửi lặp/đồng thời không lưu hai cảnh con cho cùng lựa chọn; retry chủ động thuộc KQ-015 |
 | [x] | KQ-013 | Áp giới hạn và kết thúc phiên theo đường đi | KQ-012 | Kiểm chứng 3 cảnh trước rồi 5 cảnh; leaf không có choices; chạm cap chỉ chặn sinh mới, vẫn xem/nghe nhánh cũ |
 | [x] | KQ-014 | Tạo/lưu audio riêng cho từng cảnh | KQ-003, KQ-011 | Audio URL/metadata gắn đúng text/voice; retry TTS không sinh lại text; cảnh đã có audio không gọi lặp |
-| [ ] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
+| [x] | KQ-015 | Hoàn thiện lỗi và khôi phục operation | KQ-012, KQ-014 | Endpoint retry kiểm tra owner/trạng thái/attempt; request lặp không tự chạy lại; timeout/restart/upload lỗi giữ phần đã lưu, không retry vô hạn |
 
 KQ-010: [Mô hình dữ liệu](docs/data-model.md) và kiểm thử MongoDB 8.0 đã qua. Kiểm tra unique index cảnh gốc, hai request tạo trùng một nhánh, idempotency key và truy vấn theo owner. API sử dụng model ở các task tiếp theo.
 
 KQ-011: [API tạo cảnh đầu](docs/api.md#trạng-thái-triển-khai-kq-011) đã chạy với MongoDB 8.0 và Gemini qua 9Router. Năm bài test backend qua; kiểm tra gửi lặp, xung đột key, đọc lại dữ liệu và quyền theo tài khoản. Audio theo cảnh thuộc KQ-014.
 
-KQ-012: [Hợp đồng chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) đã chốt. Suite backend với MongoDB 8.0.38: 8 test đạt, 1 test live bỏ qua theo mặc định. Đã kiểm tra gửi đồng thời cùng/khác key chỉ gọi generator một lần cho cùng lựa chọn, chọn lại đọc cảnh cũ, lựa chọn khác giữ nguyên nhánh cũ, không dùng ngữ cảnh nhánh anh em, quyền theo tài khoản và không chạy lại tác vụ lỗi. Test live riêng với cảnh gốc fixture và model `gemini-3.8-flash-n` qua 9Router đạt: 17,444 giây từ POST đến đọc cảnh con. Cảnh con thể hiện đúng lựa chọn nhờ Bác Gấu dời cành cây. Android đã nối API trong màn cảnh (KQ-020); cây hành trình KQ-023 và retry tổng quát KQ-015 chưa triển khai. [Cách chạy test](backend/README.md#kiểm-thử-chọn-nhánh-kq-012).
+KQ-012: [Hợp đồng chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) đã chốt. Suite backend với MongoDB 8.0.38: 8 test đạt, 1 test live bỏ qua theo mặc định. Đã kiểm tra gửi đồng thời cùng/khác key chỉ gọi generator một lần cho cùng lựa chọn, chọn lại đọc cảnh cũ, lựa chọn khác giữ nguyên nhánh cũ, không dùng ngữ cảnh nhánh anh em, quyền theo tài khoản và không chạy lại tác vụ lỗi. Test live riêng với cảnh gốc fixture và model `gemini-3.8-flash-n` qua 9Router đạt: 17,444 giây từ POST đến đọc cảnh con. Cảnh con thể hiện đúng lựa chọn nhờ Bác Gấu dời cành cây. Android đã nối API trong màn cảnh (KQ-020); cây hành trình KQ-023 chưa triển khai; backend đã có retry KQ-015. [Cách chạy test](backend/README.md#kiểm-thử-chọn-nhánh-kq-012).
 
 KQ-013: [Kiểm thử toàn luồng API](backend/README.md#kiểm-thử-toàn-luồng-api-kq-013) đạt trên MongoDB 8.0.38. 9Router trả model `gemini-3.8-flash-n`; Azure dùng `vi-VN-HoaiMyNeural`. Phiên 3 cảnh mất 78,3 giây, phiên 5 cảnh mất 104,9 giây, tính từ POST tạo phiên tới khi kiểm tra mở lại xong. Cả 8 MP3 giải mã được bằng `ffmpeg`, HTTP Range trả đúng byte. Cảnh cuối không có lựa chọn và POST chọn tiếp trả `409 SCENE_ENDED`. Đã đối chiếu nội dung 6 cảnh con với lựa chọn trước đó; các hành động được thực hiện trong cảnh kế và tình huống được giải quyết ở cảnh cuối. Mở lại giữ ID/text/byte MP3, không tạo job hay gọi thêm Gemini/Azure. Fixture chạm trần 15 cảnh vẫn mở và tải được audio cũ; suite mặc định 12 đạt, 4 test live bỏ qua. Không kiểm thử Media3 trong gói này.
 
@@ -96,9 +96,12 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
-| [ ] | KQ-016 | Xây API hỏi “Vì sao?” theo đường đi hiện tại | KQ-005, KQ-012 | Server tải ancestor path; câu trả lời chỉ nhận ngữ cảnh được phép; không nhận cây tùy ý từ client |
-| [ ] | KQ-017 | Kiểm tra evidence và phản hồi thiếu thông tin | KQ-016 | ID/câu trích hợp lệ; ngoài truyện/nhánh khác không thành căn cứ; đọc lại lịch sử câu trả lời không gọi AI |
-| [ ] | KQ-018 | Tạo bộ đánh giá prompt và rubric | KQ-013, KQ-017 | Input cố định, tiêu chí nhất quán/ảnh hưởng lựa chọn/căn cứ; lưu model/prompt version; tách mock và live |
+| [x] | KQ-016 | Xây API hỏi “Vì sao?” theo đường đi hiện tại | KQ-005, KQ-012 | Server tải ancestor path; câu trả lời chỉ nhận ngữ cảnh được phép; không nhận cây tùy ý từ client |
+| [x] | KQ-017 | Kiểm tra evidence và phản hồi thiếu thông tin | KQ-016 | ID/câu trích hợp lệ; ngoài truyện/nhánh khác không thành căn cứ; đọc lại lịch sử câu trả lời không gọi AI |
+| [x] | KQ-018 | Tạo bộ đánh giá prompt và rubric | KQ-013, KQ-017 | Input cố định, tiêu chí nhất quán/ảnh hưởng lựa chọn/căn cứ; lưu model/prompt version; tách mock và live |
+
+- **KQ-015:** [API retry](docs/api.md#retry-tác-vụ-kq-015) đã qua test MongoDB: đúng owner/attempt, gửi lặp và đồng thời, giới hạn lượt, khôi phục chữ khi lease hết hạn, và dùng lại file MP3 hoàn chỉnh khi metadata audio lỗi.
+- **KQ-016–018:** [Rubric và smoke test](docs/story-evaluation.md). API hỏi đáp lưu kết quả, loại trích dẫn sai hoặc ngoài nhánh và đọc lại không gọi AI. Gemini thật đạt ba ca mẫu. KQ-031 vẫn mở cho mẫu rộng hơn.
 
 ## E. Tích hợp ứng dụng và hoàn thiện UI — P0
 
@@ -118,7 +121,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 ### Ghi nhận tích hợp Android–Backend (đang làm)
 
 - **KQ-026 (đang làm):** Đã thêm `BuildConfig.API_URL` (`http://10.0.2.2:3000` mặc định debug), `AuthSessionStore` (`SharedPreferences`) và `AuthRepository` (`signup`, `signin`, `refreshSession` dùng `Mutex` chống gọi lặp đồng thời, `authorizedRequest` tự refresh 1 lần khi 401, `logout` thu hồi token server và xóa local). Đã nối `LoginActivity`, `RegisterActivity`, `ProfileActivity`, `MainActivity`, `LibraryActivity` và validate form khớp backend (`email <= 254`, `password <= 256` byte UTF-8). Đã xác nhận đăng nhập thật và dùng token tạo phiên trên Pixel_8; còn kiểm thử live đủ signup, refresh, logout và đổi tài khoản trên app.
-- **KQ-019/KQ-020 (đã demo 3 cảnh):** Android gọi `POST /api/v1/sessions` và API chọn nhánh bằng ID thật với Bearer token, `Idempotency-Key`; theo dõi operation rồi đọc đúng `sceneId`. Khóa nút trong lúc mở cảnh, ẩn lựa chọn ở cảnh cuối. **Về cảnh trước** đọc cảnh cha và cho chọn lại; chưa kiểm thử đường đi 5 cảnh trên app. Retry tổng quát chờ KQ-015.
+- **KQ-019/KQ-020 (đã demo 3 cảnh):** Android gọi `POST /api/v1/sessions` và API chọn nhánh bằng ID thật với Bearer token, `Idempotency-Key`; theo dõi operation rồi đọc đúng `sceneId`. Khóa nút trong lúc mở cảnh, ẩn lựa chọn ở cảnh cuối. **Về cảnh trước** đọc cảnh cha và cho chọn lại; chưa kiểm thử đường đi 5 cảnh trên app. Android chưa nối API retry KQ-015.
 - **KQ-021 (phát trong màn cảnh):** Media3 phát, tạm dừng, tua MP3 qua backend đã cấu hình, gửi Bearer token cả khi đọc byte range; không theo redirect. Đổi cảnh dừng player cũ; lỗi audio không xóa chữ hoặc lựa chọn. Chưa làm service/controller, mini-player, phát nền hay lưu vị trí nghe.
 - **Bằng chứng demo Pixel_8:** Phiên **Rừng xanh – Giúp đỡ bạn bè – 3 cảnh** qua API sản phẩm `http://10.0.2.2:3000`, MongoDB 8.0.38, Gemini `gemini-3.8-flash-n` qua 9Router và Azure `vi-VN-HoaiMyNeural`. Cả 3 MP3 phát được; đã kiểm tra tạm dừng, tua, cảnh cuối không có lựa chọn. Chọn lại cảnh 3 trả đúng nội dung/MP3 đã lưu; MongoDB vẫn có 3 cảnh và 6 tác vụ (3 chữ, 3 audio), không có tác vụ mới. API MP3 trả `401` khi thiếu token, `206` cho Range với byte khớp file gốc; sau chọn lại, nội dung cảnh và MP3 khớp từng byte. Chọn tiếp từ cảnh cuối trả `409 SCENE_ENDED`. `assembleDebug`, `lintDebug`, 7 unit test và 7 instrumentation test trên Pixel_8 đạt. Ảnh và log cục bộ trong `android/build/reports/product-demo/` (không commit, có thể mất khi clean).
 
@@ -126,13 +129,15 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
-| [ ] | KQ-029 | Test quyền dữ liệu, đồng thời và idempotency | KQ-015, KQ-017 | Test lựa chọn lạ, tài khoản khác, request trùng/khác payload, retry đồng thời và cap; không mất/ghi đè nhánh hoặc tự chạy lại khi chỉ xem |
+| [x] | KQ-029 | Test quyền dữ liệu, đồng thời và idempotency | KQ-015, KQ-017 | Test lựa chọn lạ, tài khoản khác, request trùng/khác payload, retry đồng thời và cap; không mất/ghi đè nhánh hoặc tự chạy lại khi chỉ xem |
 | [ ] | KQ-030 | Test lỗi mạng và lifecycle toàn luồng | KQ-022, KQ-025, KQ-026, KQ-029 | Mất mạng, app process chết, backend restart và phục hồi từng bước; giữ text nếu audio lỗi |
 | [ ] | KQ-031 | Chạy đánh giá AI thật và đo chi phí/latency | KQ-018, KQ-030 | Ít nhất 10 phiên, bộ khoảng 30 câu hỏi; kết quả đúng thực tế, lỗi được ghi và sửa; không lấy mock làm số đo live |
 | [ ] | KQ-032 | Kiểm tra máy thật và trải nghiệm sử dụng | KQ-028, KQ-030 | Ảnh/video luồng chính, font lớn/màn hình khác, phát nền; phản hồi người dùng thử nếu có và giới hạn khảo sát |
 | [ ] | KQ-033 | Chuẩn bị môi trường demo và hướng dẫn Android Studio | KQ-031, KQ-032 | Ghi cách mở `android/`, Sync/Run, chạy backend riêng, emulator/USB/LAN hoặc HTTPS; nêu rõ server phải hoạt động; kiểm tra API/media/quota trước demo |
 | [ ] | KQ-034 | Hoàn thiện báo cáo, slide và sơ đồ | KQ-031, KQ-032 | Đối chiếu barem, phần kế thừa/phần mới, số đo và ảnh đúng bản chạy; nêu hạn chế thực tế |
 | [ ] | KQ-035 | Đóng gói APK/source và chạy lại trên máy còn lại | KQ-033, KQ-034 | Mở Android Studio, Sync/build/Run với SDK và env của máy còn lại; APK cài được; wrapper được giữ, không kèm local.properties/secret; tài liệu và evidence khớp mã |
+
+**Bằng chứng bàn giao KQ-029:** MongoDB 8.0.38: 16 test đạt, 5 test live không bật trong suite mặc định. Chạy riêng luồng Gemini/Azure 3 cảnh (62,8 giây) và 5 cảnh (109,3 giây): giải mã MP3, Range đúng byte, lưu vị trí 1200 ms, đọc lại qua thư viện và không tăng số tác vụ khi mở lại. Smoke test hỏi đáp Gemini thật đạt 3/3 ca. Xem [hướng dẫn kiểm thử](backend/README.md#kiểm-thử-bàn-giao-backend).
 
 ## G. Nâng cấp tùy chọn — P1
 

@@ -2,7 +2,7 @@
 
 Quỹ thực hiện 6 tuần, nhóm 2 người. Ngày lập 14/11/2026.
 
-Đã hoàn thành nền Express/MongoDB và pilot sinh truyện qua 9Router, tạo MP3 bằng Azure Speech, phục vụ file qua HTTP cục bộ (KQ-002, KQ-003). Project Android Compose mẫu đã Sync, build và chạy trên emulator. KQ-001 còn kiểm tra Compose Preview và máy thật. KQ-004 đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. Backend đã triển khai xác thực, lưu cảnh đầu theo tài khoản và sinh cảnh con theo lựa chọn (KQ-005, KQ-010–KQ-012). KQ-014 đã nối Azure Speech và API phát MP3 riêng theo cảnh. Android đã demo đăng nhập, chọn nhánh, phát MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8 Emulator. Phát nền, tiến độ nghe và thư viện vẫn thuộc phạm vi tiếp theo.
+Đã hoàn thành nền Express/MongoDB và pilot sinh truyện qua 9Router, tạo MP3 bằng Azure Speech, phục vụ file qua HTTP cục bộ (KQ-002, KQ-003). Project Android Compose mẫu đã Sync, build và chạy trên emulator. KQ-001 còn kiểm tra Compose Preview và máy thật. KQ-004 đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. Backend đã triển khai xác thực, lưu cảnh đầu theo tài khoản và sinh cảnh con theo lựa chọn (KQ-005, KQ-010–KQ-012). KQ-014 đã nối Azure Speech và API phát MP3 riêng theo cảnh. Android đã demo đăng nhập, chọn nhánh, phát MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8 Emulator. Backend đã có thư viện, tiến độ, retry và hỏi đáp theo cảnh; Android còn tích hợp các API này và phát nền.
 
 Theo dõi trạng thái, phân công theo vai trò và bằng chứng tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai). Bản kế hoạch mô tả phạm vi cần xây cho các mốc tiếp theo.
 
@@ -188,7 +188,7 @@ Index tối thiểu sẽ dựa trên thư viện theo owner, quan hệ session/c
 
 ## 6. Hợp đồng API dự kiến
 
-Prefix `/api/v1`. Xem [luồng tạo cảnh đầu đã duyệt](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu](docs/fixtures/story-session.json). Form bản đầu gửi tên và chủ đề, mặc định mục tiêu giúp đỡ và 3 cảnh. Backend lưu và cho đọc văn bản trước khi MP3 sẵn sàng. Backend đã có xác thực, tạo phiên, theo dõi tác vụ, đọc cảnh đã lưu, [chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) và [audio theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) (KQ-005, KQ-011, KQ-012, KQ-014). Các route còn lại là thiết kế.
+Prefix `/api/v1`. Xem [luồng tạo cảnh đầu đã duyệt](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu](docs/fixtures/story-session.json). Form bản đầu gửi tên và chủ đề, mặc định mục tiêu giúp đỡ và 3 cảnh. Backend lưu và cho đọc văn bản trước khi MP3 sẵn sàng. Backend đã có xác thực, tạo phiên, theo dõi tác vụ, đọc cảnh đã lưu, [chọn nhánh](docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) và [audio theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) (KQ-005, KQ-011, KQ-012, KQ-014). API thư viện, tiến độ, ẩn phiên, retry và hỏi đáp cũng đã triển khai; `GET /story-options` còn là thiết kế.
 
 | API | Mục đích |
 |---|---|

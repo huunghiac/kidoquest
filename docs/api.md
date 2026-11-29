@@ -1,6 +1,6 @@
 # Hợp đồng API KidoQuest (KQ-004)
 
-**Đã triển khai xác thực, tạo/đọc cảnh đầu (KQ-011), chọn nhánh (KQ-012), tạo và phát MP3 theo cảnh (KQ-014).** Thư viện, hỏi đáp và retry tổng quát vẫn là bản nháp. File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock.
+**Đã triển khai:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock. Android mới demo luồng đăng nhập/chọn nhánh/phát MP3; chưa nối bốn phần thư viện, tiến độ, retry tổng quát và hỏi đáp.
 
 ## Quy ước
 
@@ -75,7 +75,7 @@ Một cảnh có một MP3. Backend lưu text trước khi gọi Azure. `audio.s
 ### Gửi lại khi mạng lỗi và thử lại tác vụ
 
 - Nếu mạng ngắt hoặc app không nhận được phản hồi tạo phiên, app gửi lại cùng nội dung với **cùng** `Idempotency-Key`. Backend trả về phiên và tác vụ đã có. Dùng cùng key với nội dung khác trả HTTP 409 `IDEMPOTENCY_CONFLICT`.
-- Thử lại audio bằng POST `/audio` theo cảnh, không gửi lại POST tạo phiên để chạy lại Azure. `POST /operations/{operationId}/retry` chưa triển khai; thuộc KQ-015.
+- Dùng [retry tác vụ](#retry-tác-vụ-kq-015) với ID bước lỗi. Không gửi lại POST tạo phiên để chạy lại Azure. POST `/audio` theo cảnh vẫn hỗ trợ retry như cũ.
 - Dữ liệu đầu vào không hợp lệ trả HTTP 400 `INVALID_INPUT`. App yêu cầu sửa form. Lỗi của tác vụ được đọc từ `operation.error`, có cùng các trường `code`, `message` và `retryable` như phần quy ước.
 - Môi trường sản phẩm dùng token và kiểm tra chủ sở hữu. Khi thử KQ-006 trước xác thực, app có thể dùng fixture hoặc một endpoint pilot riêng. Các URL sản phẩm giữ nguyên hợp đồng xác thực.
 
@@ -120,7 +120,7 @@ Idempotency-Key: <ID duy nhất cho lần bấm chọn>
 
 Với body có `operationId`, đọc `GET /api/v1/operations/{operationId}` (`kind: choose_branch`). Khi có `result.sceneId`, đọc `GET /api/v1/sessions/{sessionId}` và tìm cảnh theo đúng ID đó, **không lấy phần tử đầu** của `scenes`. `parentSceneId` và `sourceChoiceId` cho biết điểm nối trong cây. Chọn nhánh không tự cập nhật `session.progress`.
 
-Phạm vi key là chủ sở hữu và đường dẫn lựa chọn. Gửi lại sau lỗi mạng dùng cùng key. Cùng một cặp cảnh cha/lựa chọn luôn trỏ đến một job/cảnh, kể cả khi gửi key khác. Job sinh text lỗi/gián đoạn không tự chạy lại; retry tổng quát thuộc KQ-015. Nếu nhận `{scene}` khi audio còn `pending`, theo dõi `scene.audio.operationId` nếu có, hoặc gọi POST `/audio` không body để nhận tác vụ audio của cảnh đó.
+Phạm vi key là chủ sở hữu và đường dẫn lựa chọn. Gửi lại sau lỗi mạng dùng cùng key. Cùng một cặp cảnh cha/lựa chọn luôn trỏ đến một job/cảnh, kể cả khi gửi key khác. Job sinh text lỗi/gián đoạn không tự gọi lại model; dùng [retry tác vụ](#retry-tác-vụ-kq-015) nếu lỗi cho phép. Nếu nhận `{scene}` khi audio còn `pending`, theo dõi `scene.audio.operationId` nếu có, hoặc gọi POST `/audio` không body để nhận tác vụ audio của cảnh đó.
 
 ## Audio theo cảnh (KQ-014)
 
@@ -130,9 +130,43 @@ Phạm vi key là chủ sở hữu và đường dẫn lựa chọn. Gửi lại
 - `audio.url` là đường dẫn tương đối theo origin backend, ví dụ `/api/v1/sessions/{sessionId}/scenes/{sceneId}/audio.mp3`. Phát bằng GET, gắn `Authorization: Bearer <accessToken>` vào request Media3, kể cả request seek. Không gắn token vào URL hoặc gửi token sang origin khác. API trả `audio/mpeg`, hỗ trợ HEAD và HTTP Range (`206` hoặc `416`); thiếu token trả `401`, không thuộc chủ sở hữu hoặc file chưa có trả `404`.
 - Lỗi `TTS_FAILED`, `AUDIO_STORAGE_FAILED` hoặc `AUDIO_INTERRUPTED` không xóa text/lựa chọn. Retry từ text và giọng đã lưu; nếu file hoàn chỉnh đã có, dùng file đó thay vì gọi lại Azure. Khi `audio.status` là `ready`, đọc lại cảnh hoặc phát lại không tạo file mới.
 
+## Thư viện và vị trí nghe
+
+1. Gọi `GET /api/v1/sessions?limit=20`. Response `{"items":[…],"nextCursor":null}`; mỗi item cùng dạng metadata `session` trong chi tiết, không kèm `scenes`. Chỉ liệt kê phiên có cảnh đầu. Mặc định `archived=false`; `archived=true` chỉ liệt kê phiên đã ẩn. `limit` từ 1 đến 50, mặc định 20. Đọc trang sau bằng `cursor=nextCursor` với cùng bộ lọc; `null` là hết. Thứ tự là cập nhật gần nhất rồi ID giảm dần. Lưu tiến độ/ẩn phiên có thể đổi thứ tự; tải lại trang đầu sau khi ghi.
+2. Mở `GET /api/v1/sessions/{sessionId}`. Tìm cảnh theo `session.progress.sceneId`; với audio `ready`, phát từ `session.progress.positionMs`. Cảnh đầu mặc định có vị trí `0`, revision `0`. Đọc lại không gọi AI/TTS.
+3. Khi chuyển cảnh, gửi `PATCH /api/v1/sessions/{sessionId}/progress` với `positionMs: 0`. Khi lưu vị trí nghe, gửi vị trí mili giây hiện tại. Dùng revision nhận gần nhất. Nên gom lần lưu và gửi tuần tự, không gửi mỗi tick. Ví dụ:
+
+```json
+{"sceneId":"507f1f77bcf86cd799439011","positionMs":1400,"revision":0}
+```
+
+`200 {"progress":{"sceneId":"507f1f77bcf86cd799439011","positionMs":1400,"revision":1}}`. `409 PROGRESS_CONFLICT`: đọc lại chi tiết phiên; không gửi lại snapshot cũ với revision mới. `404`: cảnh không thuộc phiên/chủ sở hữu. Backend chưa lưu duration; app dùng Media3 để giới hạn vị trí tua theo duration. Chọn nhánh không tự lưu tiến độ.
+
+`PATCH /api/v1/sessions/{sessionId}` nhận `{"archived":true}` hoặc `false`, trả `200 {session}`. Ẩn không xóa cảnh, lịch sử, tiến độ hoặc MP3; chủ phiên vẫn đọc chi tiết được.
+
+## Retry tác vụ (KQ-015)
+
+`POST /api/v1/operations/{operationId}/retry` yêu cầu `Idempotency-Key` và `Content-Type: application/json`. Ví dụ body `{"attempt":1}` lấy từ `GET` của chính tác vụ lỗi. Chỉ chủ sở hữu mới retry được. Bật nút khi lỗi có `retryable: true`; tối đa 3 lần chạy tính cả lần đầu.
+
+- **Text hoặc hỏi đáp:** Retry giữ ID tác vụ, tăng `attempt` nguyên tử. Hai key khác nhau tranh cùng một lần chạy, lần thua nhận `409 OPERATION_RETRY_UNAVAILABLE` và đọc lại operation. Tác vụ `interrupted` do mất phản hồi Gemini không tự gọi lại hoặc cho retry; lease hết hạn có thể đối soát chữ/câu trả lời đã lưu mà không gọi lại Gemini.
+- **Audio:** Dùng ID `create_audio` của lần lỗi mới nhất (từ `scene.audio.operationId` hoặc `result.audioOperationId` nếu là lần đầu), không dùng ID sinh cảnh. Đọc `attempt` từ GET của ID audio đó. Retry trả ID audio mới, giữ nguyên text, lựa chọn và giọng; dùng lại MP3 hoàn chỉnh nếu đã lưu. Nếu API `/audio` hoặc key khác đã chiếm lần chạy kế tiếp, nhận `409`; đọc lại cảnh và theo dõi job audio hiện tại.
+- Lần mới trả `202 {sessionId,operationId,status,step}`. Mất phản hồi thì gửi lại đúng URL/body/key; nhận trạng thái hiện tại (`202` hoặc `200`) mà không cộng lượt. Cùng URL/key đã dùng nhưng attempt khác trả `409 IDEMPOTENCY_CONFLICT`. Retry khi đang chạy, đã thành công, hết lượt hoặc attempt cũ trả `409 OPERATION_RETRY_UNAVAILABLE`. Nếu đang sinh cảnh khác, có thể nhận `409 SESSION_GENERATION_BUSY`.
+
+## Hỏi đáp theo cảnh (KQ-016–017)
+
+`POST /api/v1/sessions/{sessionId}/scenes/{sceneId}/questions` yêu cầu `Idempotency-Key` và JSON `{"question":"Vì sao Sóc không đi về nhà bằng lối cũ?"}`. Câu hỏi tối đa 300 ký tự sau trim/NFC, không gửi context từ app. Backend chỉ đọc cảnh đang xem và tổ tiên của cảnh đó. POST mới trả `202` với `step: answer`; gửi lại cùng key/câu hỏi trả tác vụ cũ. Cùng key với câu hỏi khác trả `409 IDEMPOTENCY_CONFLICT`.
+
+Theo dõi `GET /api/v1/operations/{operationId}`. Khi `succeeded`, lấy `result.questionId`, đọc `GET /api/v1/sessions/{sessionId}/scenes/{sceneId}/questions/{questionId}`. Ví dụ `200`:
+
+```json
+{"question":{"id":"question-demo","sceneId":"scene-demo","question":"Vì sao Sóc không đi về nhà bằng lối cũ?","status":"answered","answer":"Cành cây lớn chắn lối về sau cơn mưa.","evidence":[{"sceneId":"root-demo","quote":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn."}]}}
+```
+
+Thiếu dữ kiện hoặc trích dẫn không thuộc đường đi/không khớp nguyên văn: `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI. Kiểm tra trích dẫn không thay cho đánh giá câu trả lời có suy luận đúng.
+
 ## Danh sách API và dữ liệu
 
-Bảng ghi cả hợp đồng xác thực đã triển khai và các API truyện đang chuẩn bị.
+Bảng ghi endpoint đã triển khai. Danh mục `GET /story-options` còn là thiết kế; app dùng mục chủ đề/độ dài đã chốt ở trên.
 
 | Method và đường dẫn (sau prefix) | Request | Thành công |
 |---|---|---|
@@ -141,18 +175,19 @@ Bảng ghi cả hợp đồng xác thực đã triển khai và các API truyệ
 | POST `/auth/refresh` | `refreshToken` | 200 cặp token mới và `expiresIn` |
 | POST `/auth/logout` | `refreshToken` | 204, thu hồi phiên đăng nhập |
 | GET `/story-options` | — | 200 `themes, goals` (mảng `id,label`), `lengths` (mảng số) |
-| POST `/sessions` | `characterName, themeId`; tùy chọn `goalId, maxDepth` | 202 cho tác vụ mới, kèm ID phiên và operation |
+| POST `/sessions` | `Idempotency-Key`; `characterName, themeId`; tùy chọn `goalId, maxDepth` | 202 cho tác vụ mới, kèm ID phiên và operation |
 | GET `/sessions` | `cursor?, limit?, archived?` trong query | 200 `items, nextCursor`, các item là metadata phiên |
 | GET `/sessions/:sessionId` | — | 200 `session, scenes` |
 | POST `/sessions/:sessionId/scenes/:sceneId/choices/:choiceId` | `Idempotency-Key`; không cần body | 202 tác vụ đang chờ/chạy; 200 `{scene}` hoặc tóm tắt tác vụ cũ chưa có cảnh |
 | POST `/sessions/:sessionId/scenes/:sceneId/audio` | `Idempotency-Key`; `{attempt}` chỉ khi retry | 202/200 tóm tắt tác vụ; 200 `{scene}` nếu audio sẵn sàng |
 | GET `/sessions/:sessionId/scenes/:sceneId/audio.mp3` | `Range` tùy chọn | 200 hoặc 206 `audio/mpeg` |
-| POST `/sessions/:sessionId/scenes/:sceneId/questions` | `question` | 202 kèm ID phiên và operation |
+| POST `/sessions/:sessionId/scenes/:sceneId/questions` | `Idempotency-Key`; `question` | 202 đang chờ/chạy; 200 nếu gửi lặp khi tác vụ đã kết thúc |
 | GET `/sessions/:sessionId/scenes/:sceneId/questions` | `cursor?, limit?` | 200 `items, nextCursor`, đọc câu trả lời đã lưu |
+| GET `/sessions/:sessionId/scenes/:sceneId/questions/:questionId` | — | 200 `{question}` |
 | PATCH `/sessions/:sessionId/progress` | `sceneId, positionMs, revision` | 200 `progress` với revision mới, 409 nếu revision cũ |
 | PATCH `/sessions/:sessionId` | `archived` | 200 `{session}` |
 | GET `/operations/:operationId` | — | 200 `{operation}` |
-| POST `/operations/:operationId/retry` | `attempt` hiện tại | 202 kèm ID phiên và operation, 409 nếu attempt đã đổi hoặc operation không còn retry được |
+| POST `/operations/:operationId/retry` | `Idempotency-Key`; `attempt` hiện tại | 202 kèm ID phiên và operation, 200 nếu gửi lặp khi tác vụ đã kết thúc |
 
 `session` gồm `id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived`. `progress` gồm `sceneId, positionMs, revision`. `scene` gồm `id, parentSceneId, sourceChoiceId, depth, text, isEnding, choices, audio`. Mỗi lựa chọn có `id, label`. `audio` chứa `status` (`pending`, `ready`, `failed`), `url`, `voice`, `bytes` và `operationId`. `url` và `bytes` có giá trị khi `ready`; `operationId` trỏ đến lần chạy audio ghi trạng thái gần nhất, hoặc `null` nếu chưa có.
 
@@ -160,6 +195,6 @@ Bảng ghi cả hợp đồng xác thực đã triển khai và các API truyệ
 
 - Phản hồi 202 có `{sessionId, operationId, status, step}`. App đọc operation theo backoff, tạm dừng khi màn hình không hoạt động và đọc lại khi quay lại.
 - `operation` gồm `id, sessionId, kind, status, step, attempt, result, error`. `status` là `queued`, `running`, `succeeded`, `failed` hoặc `interrupted`. `step` là `text`, `tts`, `upload` hoặc `answer`. Kết quả có `sceneId` hoặc `questionId` tùy loại tác vụ. Cảnh đã có text đọc được trong chi tiết phiên dù audio đang chờ hoặc lỗi.
-- Các POST sinh cảnh, audio, câu trả lời hoặc retry dùng `Idempotency-Key`. Cùng chủ sở hữu, đường dẫn, key và payload trả lại tác vụ/kết quả đã có, kể cả tác vụ đã lỗi. Cùng key với payload khác trả 409 `IDEMPOTENCY_CONFLICT`. Backend áp giới hạn 15 cảnh trước khi gọi model và trả 409 `SCENE_LIMIT_REACHED` cho yêu cầu sinh mới sau khi đạt trần.
-- Retry là hành động riêng, chỉ tiếp tục bước lỗi còn thiếu. Nếu text đã có và audio lỗi, retry TTS/upload từ text cũ. Dự thảo giới hạn 2 lần retry sau lần chạy đầu. Backend giữ `interrupted` khi chưa xác định được provider đã xử lý đến bước nào.
+- Các POST sinh cảnh, audio, câu trả lời hoặc retry dùng `Idempotency-Key` (1–100 ký tự `a-z`, `A-Z`, `0-9`, `_`, `-`). Cùng chủ sở hữu, đường dẫn, key và payload dùng lại tác vụ/kết quả đã có. Với endpoint có payload thay đổi, cùng key đã dùng với payload khác trả 409 `IDEMPOTENCY_CONFLICT`. Chọn nhánh luôn dùng chung kết quả theo đường dẫn dù khác key. Backend áp giới hạn 15 cảnh trước khi gọi model và trả 409 `SCENE_LIMIT_REACHED` cho yêu cầu sinh mới sau khi đạt trần.
+- Retry là hành động riêng, tối đa 2 lần sau lần chạy đầu. Nếu text đã có và audio lỗi, retry TTS/upload từ text cũ.
 - Câu trả lời đã lưu gồm `id, sceneId, question, status, answer, evidence`. `status` là `answered` hoặc `insufficient_context`. Mỗi evidence có `sceneId, quote` lấy từ đoạn trên nhánh hiện tại. Khi thiếu dữ kiện, `evidence: []`. GET lịch sử chỉ đọc dữ liệu đã lưu.

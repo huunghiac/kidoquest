@@ -700,6 +700,7 @@ data class JourneyBranchNode(
     val isCurrentPath: Boolean,
     val isEnding: Boolean,
     val unexploredChoiceLabel: String? = null,
+    val isCurrentScene: Boolean = isCurrentPath,
 )
 
 @Composable
@@ -827,10 +828,11 @@ fun JourneyTreeScreen(
                             )
                         }
                         when {
-                            node.isCurrentPath -> JourneyStatusChip("Đang xem", visual.softContainer, visual.accent)
-                            node.isEnding -> JourneyStatusChip(
-                                stringResource(R.string.journey_complete_badge), KidoBlueLight, KidoBlueDark,
-                            )
+                            node.isCurrentScene -> JourneyStatusChip("Đang xem", visual.softContainer, visual.accent)
+                            node.isCurrentPath -> JourneyStatusChip("Trên nhánh đang xem", visual.softContainer, visual.accent)
+                        }
+                        if (node.isEnding) {
+                            JourneyStatusChip(stringResource(R.string.journey_complete_badge), KidoBlueLight, KidoBlueDark)
                         }
                         node.choiceLabel?.let { label ->
                             Surface(

@@ -21,11 +21,12 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
 | Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011, KQ-012, KQ-013, KQ-014 | Express/MongoDB, xác thực, pilot AI/TTS và luồng API tạo cảnh, chọn nhánh, tải lại MP3 đã kiểm chứng; luồng UI, theme, assets và prototype Compose đã hoàn thành. |
-| Đang làm | KQ-001, KQ-006, KQ-019–KQ-021, KQ-026 | **KQ-001/KQ-006:** App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. **Demo sản phẩm:** Đăng nhập thật, tạo phiên 3 cảnh, chọn nhánh, phát/tạm dừng/tua MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8. KQ-021 còn service/controller, mini-player và phát nền; KQ-026 còn kiểm tra toàn bộ luồng tài khoản trên app với backend thật. |
+| Đang làm | KQ-001, KQ-006, KQ-019–KQ-021, KQ-026 | **KQ-001/KQ-006:** App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. **Demo sản phẩm:** Trên Pixel_8 đã đi đủ 5 cảnh, phát/tua và chọn lại cảnh kết thúc. Cảnh 2 cần retry qua API. Đã thử đăng nhập, đăng xuất, đăng ký tài khoản khác và mở lại app. KQ-021 còn service/controller, mini-player và phát nền; KQ-026 chưa đóng toàn bộ luồng tài khoản. |
 | Hoàn thành phía backend | KQ-015–KQ-018, KQ-029 | API thư viện/tiến độ, retry và hỏi đáp đã kiểm tra bằng MongoDB 8.0.38 và smoke test live. Không đồng nghĩa Android đã nối. |
 | Chờ xác nhận hợp đồng khi tích hợp | KQ-004 | Hợp đồng API đã có; bạn Android rà lại request/response và hành vi lỗi khi nối. `GET /story-options` vẫn là thiết kế. |
-| Chưa triển khai trên Android / chưa kiểm chứng toàn sản phẩm | KQ-022–KQ-025, KQ-027–KQ-028, KQ-030, KQ-032–KQ-035, KQ-040 | Android chưa nối lưu/khôi phục, thư viện, hỏi đáp, retry và cây hành trình. **Về cảnh trước** không thay cho cây hành trình hay lưu tiến độ. |
-| Đánh giá AI còn mở | KQ-031 | Mới đạt smoke test 3/3 câu hỏi. Còn ít nhất 10 phiên, khoảng 30 câu, phủ 3 chủ đề; ghi độ trễ và chi phí thực tế. |
+| Đang làm cây hành trình | KQ-023 | Bộ dựng cây và Compose UI đã chạy test. Chờ nối điểm mở cảnh theo `sessionId`/`sceneId`; **Về cảnh trước** không thay cho cây hành trình. |
+| Chưa triển khai trên Android / chưa kiểm chứng toàn sản phẩm | KQ-022, KQ-024–KQ-025, KQ-027–KQ-028, KQ-030, KQ-032–KQ-035, KQ-040 | Còn nối lưu/khôi phục, thư viện, hỏi đáp và retry. [Ca tích hợp](docs/integration-checks.md) ghi bằng chứng tầng API, trạng thái emulator và việc còn thiếu. |
+| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung; không gián đoạn. `galaxy-3b` còn tình tiết nguy hiểm ở nhánh phụ. Router báo 368.160 token, chưa xác nhận chi phí. Phụ thuộc KQ-030. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 Điểm bắt đầu cho bạn Android: [hướng dẫn bàn giao](docs/android-handoff.md). Ưu tiên thư viện/khôi phục, sau đó retry và hỏi đáp; kiểm tra lại trên phiên 5 cảnh và máy thật trước khi chốt tích hợp.
@@ -105,7 +106,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 | [x] | KQ-018 | Tạo bộ đánh giá prompt và rubric | KQ-013, KQ-017 | Input cố định, tiêu chí nhất quán/ảnh hưởng lựa chọn/căn cứ; lưu model/prompt version; tách mock và live |
 
 - **KQ-015:** [API retry](docs/api.md#retry-tác-vụ-kq-015) đã qua test MongoDB: đúng owner/attempt, gửi lặp và đồng thời, giới hạn lượt, khôi phục chữ khi lease hết hạn, và dùng lại file MP3 hoàn chỉnh khi metadata audio lỗi.
-- **KQ-016–018:** [Rubric và smoke test](docs/story-evaluation.md). API hỏi đáp lưu kết quả, loại trích dẫn sai hoặc ngoài nhánh và đọc lại không gọi AI. Gemini thật đạt ba ca mẫu. KQ-031 vẫn mở cho mẫu rộng hơn.
+- **KQ-016–018:** [Rubric và smoke test](docs/story-evaluation.md). API hỏi đáp lưu kết quả, loại trích dẫn sai hoặc ngoài nhánh và đọc lại không gọi AI. Gemini thật đạt ba ca mẫu. [Lượt KQ-031](docs/story-evaluation.md#kết-quả-10-phiên--30112026) ghi lỗi còn mở ở mẫu rộng hơn.
 
 ## E. Tích hợp ứng dụng và hoàn thiện UI — P0
 

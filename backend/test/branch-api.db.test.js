@@ -11,20 +11,21 @@ import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { createSceneMedia } from '../src/scene-media.js';
-import { generateAnswer } from '../src/ai/answer.js';
-import { answerCases } from '../fixtures/story-evaluation.js';
+import { ANSWER_PROMPT_VERSION, generateAnswer, validateAnswer } from '../src/ai/answer.js';
+import { BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { answerCases, groundingRegressions, journeyCases, journeyQuestions } from '../fixtures/story-evaluation.js';
 
-async function setup(t, generateNext, { cleanup, ...audio } = {}) {
+async function setup(t, generateNext, { cleanup, generate, ...audio } = {}) {
   const connection = mongoose.createConnection(process.env.MONGODB_TEST_URI, {
     dbName: 'kidoquest_test_branch_' + randomUUID().replaceAll('-', ''),
     serverSelectionTimeoutMS: 5000,
   });
   const auth = createAuth(connection);
-  const opening = createOpeningApi(connection, auth.requireAuth, async () => ({
+  const opening = createOpeningApi(connection, auth.requireAuth, generate ?? (async () => ({
     scene: { text: 'Ở bìa rừng, Thỏ Bông gặp Sóc bị lạc. Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn.',
       choices: ['Nhờ Bác Gấu dời cành cây', 'Dẫn Sóc đi theo lối ven suối'] },
     model: 'fixture',
-  }), generateNext, { autoAudio: false, ...audio });
+  })), generateNext, { autoAudio: false, ...audio });
   let server;
   t.after(async () => {
     await opening.stop();
@@ -72,8 +73,8 @@ async function setup(t, generateNext, { cleanup, ...audio } = {}) {
     }
     assert.fail('Operation did not finish.');
   }
-  async function startStory(token, key = 'first', maxDepth = 3) {
-    const response = await request('/sessions', { token, key, data: { characterName: 'Thỏ Bông', themeId: 'forest', maxDepth } });
+  async function startStory(token, key = 'first', maxDepth = 3, { characterName = 'Thỏ Bông', themeId = 'forest' } = {}) {
+    const response = await request('/sessions', { token, key, data: { characterName, themeId, maxDepth } });
     assert.equal(response.status, 202);
     const { sessionId, operationId } = await response.json();
     const operation = await poll(operationId, token);
@@ -155,6 +156,30 @@ test('library paginates owned stories and CAS prevents stale progress from repla
   assert.equal((await (await patch('', { archived: false })).json()).session.archived, false);
   assert.equal(generated, 1);
   assert.equal(await connection.models.GenerationOperation.countDocuments(), 4);
+});
+
+test('resending the same POST after discarding its response reuses one saved session', dbOptions, async t => {
+  let openings = 0;
+  const api = await setup(t, fixtureBranch, { generate() {
+    openings++;
+    return { scene: { text: 'Thỏ Bông gặp bạn Sóc bị lạc.', choices: ['Gọi Bác Gấu', 'Tìm đường về'] }, model: 'fixture' };
+  } });
+  const { accessToken: token } = await api.signup('owner');
+  const options = { token, key: 'lost-open-response', data: { characterName: 'Thỏ Bông', themeId: 'forest', maxDepth: 3 } };
+  const discarded = await api.request('/sessions', options);
+  assert.equal(discarded.status, 202);
+  await discarded.body.cancel();
+
+  const replay = await api.request('/sessions', options);
+  assert.ok([200, 202].includes(replay.status));
+  const { sessionId, operationId } = await replay.json();
+  const done = await api.poll(operationId, token);
+  assert.equal(done.status, 'succeeded');
+  const { scenes } = await api.detail(sessionId, token);
+  assert.deepEqual(scenes.map(scene => scene.id), [done.result.sceneId]);
+  assert.equal(openings, 1);
+  assert.equal(await api.connection.models.StorySession.countDocuments(), 1);
+  assert.equal(await api.connection.models.GenerationOperation.countDocuments(), 1);
 });
 
 test('branch API deduplicates concurrent choices and keeps sibling paths private and unchanged', dbOptions, async t => {
@@ -310,8 +335,9 @@ test('question API stores only validated evidence from viewed path and never reg
     if (input.question === missing.question) return { value: { status: 'insufficient_context' }, model: 'fixture' };
     const evidence = input.question === nonLocal.question
       ? { sceneId: sibling.id, quote: sibling.text }
-      : { sceneId: root.sceneId, quote: input.question === grounded.question ? grounded.quote : 'Câu trích bịa.' };
-    return { value: { status: 'answered', answer: grounded.expected, evidence: [evidence] }, model: 'fixture' };
+      : { sceneId: root.sceneId, quote: input.question === 'Sóc đang làm gì?' ? 'Câu trích bịa.' : grounded.quote };
+    const answer = input.question === 'Sóc đi bằng xe màu gì?' ? 'Xe màu xanh.' : evidence.quote;
+    return { value: { status: 'answered', answer, evidence: [evidence] }, model: 'fixture' };
   } });
   const { connection, signup, startStory, follow, request, poll } = api;
   const { accessToken: token } = await signup('owner');
@@ -335,11 +361,12 @@ test('question API stores only validated evidence from viewed path and never reg
   assert.equal(done.result.questionId, done.id);
   const readPath = `${path}/${done.result.questionId}`;
   const expected = { id: done.id, sceneId: child.id, question: grounded.question, status: 'answered',
-    answer: grounded.expected, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
+    answer: grounded.quote, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
   assert.deepEqual(await (await request(readPath, { token })).json(), { question: expected });
   assert.equal((await request(readPath, { token: other })).status, 404);
   assert.equal((await request(readPath.replace(child.id, sibling.id), { token })).status, 404);
-  for (const { id, question } of [...others, { id: 'fake-quote', question: 'Sóc đang làm gì?' }]) {
+  for (const { id, question } of [...others, { id: 'fake-quote', question: 'Sóc đang làm gì?' },
+    { id: 'real-quote-unsupported-answer', question: 'Sóc đi bằng xe màu gì?' }]) {
     const job = await (await ask(id, question)).json();
     const operation = await poll(job.operationId, token);
     assert.equal(operation.status, 'succeeded');
@@ -350,14 +377,19 @@ test('question API stores only validated evidence from viewed path and never reg
   const replay = await ask('grounded', grounded.question);
   assert.equal(replay.status, 200);
   assert.equal((await replay.json()).operationId, first.operationId);
-  const page = await (await request(path + '?limit=3', { token })).json();
-  assert.equal(page.items.length, 3);
+  const page = await (await request(path + '?limit=4', { token })).json();
+  assert.equal(page.items.length, 4);
   const rest = await (await request(path + '?cursor=' + page.nextCursor, { token })).json();
   assert.deepEqual(rest, { items: [expected], nextCursor: null });
-  assert.equal(inputs.length, 4);
-  assert.ok(inputs.every(input => input.context.map(scene => scene.sceneId).join(',') === [root.id, child.id].join(',')));
+  assert.equal(inputs.length, 5);
+  for (const { context } of inputs) {
+    assert.deepEqual(context, [
+      { sceneId: root.id, text: root.text, selectedChoice: root.choices[0].label },
+      { sceneId: child.id, text: child.text, selectedChoice: null },
+    ]);
+  }
   const record = await connection.models.SceneQuestion.findById(done.id);
-  assert.equal(record.promptVersion, 'answer-vi-v1');
+  assert.equal(record.promptVersion, ANSWER_PROMPT_VERSION);
   assert.equal(record.model, 'fixture');
 });
 
@@ -383,7 +415,7 @@ test('live 9Router answers three fixed story questions', {
     const operation = await api.poll(operationId, token, { quiet: true });
     assert.equal(operation.status, 'succeeded', JSON.stringify(operation.error));
     const saved = await (await api.request(`${path}/${operation.result.questionId}`, { token })).json();
-    t.diagnostic(JSON.stringify({ caseId: id, ...calls.at(-1), promptVersion: 'answer-vi-v1', ...saved.question }));
+    t.diagnostic(JSON.stringify({ caseId: id, ...calls.at(-1), promptVersion: ANSWER_PROMPT_VERSION, ...saved.question }));
     assert.match(calls.at(-1).model, /gemini/i);
     assert.equal(saved.question.status, status);
     if (status === 'answered') {
@@ -481,6 +513,110 @@ test('branch guard enforces depth five and caps new scenes without blocking text
   assert.equal(spoken, 15);
 });
 
+test('KQ-031 live grounding regressions', {
+  skip: process.env.KIDOQUEST_TEST_GROUNDING_LIVE !== '1', timeout: 240_000,
+}, async t => {
+  for (const { id, question, context, status, supported } of groundingRegressions) {
+    await t.test(id, async sub => {
+      const started = performance.now();
+      const output = await generateAnswer({ question, context });
+      const saved = validateAnswer(output.value, context);
+      sub.diagnostic(JSON.stringify({ caseId: id, question, model: output.model, promptVersion: ANSWER_PROMPT_VERSION,
+        ms: Math.round(performance.now() - started), usage: output.usage, rawStatus: output.value?.status, ...saved }));
+      assert.match(output.model, /gemini/i);
+      assert.equal(output.value?.status, status);
+      assert.equal(saved.status, status);
+      if (supported) assert.match(saved.answer, supported);
+      else assert.deepEqual(saved, { status, answer: null, evidence: [] });
+    });
+  }
+});
+
+for (const [index, { id, characterName, themeId, maxDepth, choiceIndex }] of journeyCases.entries()) {
+  test(`KQ-031 live journey ${id}`, {
+    skip: !process.env.MONGODB_TEST_URI ||
+      !(process.env.KIDOQUEST_TEST_EVALUATION_LIVE === 'full' ||
+        (process.env.KIDOQUEST_TEST_EVALUATION_LIVE === 'pilot' && index < 3)),
+    timeout: (maxDepth + 4) * 55_000,
+  }, async t => {
+    const calls = [];
+    const measure = (step, fn) => async input => {
+      const started = performance.now();
+      try {
+        const output = await fn(input);
+        calls.push({ model: output.model, ms: Math.round(performance.now() - started), usage: output.usage });
+        return output;
+      } catch (error) {
+        const status = /^AI request failed \(HTTP (\d{3})\)\.$/.exec(error.message)?.[1];
+        t.diagnostic(JSON.stringify({ type: 'error', caseId: id, step, ms: Math.round(performance.now() - started),
+          model: process.env.AI_MODEL, error: error.name, ...(status && { httpStatus: Number(status) }) }));
+        throw error;
+      }
+    };
+    const api = await setup(t, measure('branch', generateBranch), {
+      generate: measure('opening', input => generatePilotOpening(process.env, fetch, input)),
+      answerQuestion: measure('answer', generateAnswer),
+      speak: () => assert.fail('Content evaluation must not synthesize audio.'),
+    });
+    const { accessToken: token } = await api.signup('evaluation');
+    const started = performance.now();
+    const { sessionId, root } = await api.startStory(token, id, maxDepth, { characterName, themeId });
+    const storyRows = [];
+    const record = async (scene, selectedChoice, onPath) => {
+      const saved = await api.connection.models.StoryScene.findById(scene.id).lean();
+      const row = { caseId: id, themeId, depth: scene.depth, onPath, selectedChoice, scene, ...calls.at(-1),
+        promptVersion: saved.promptVersion };
+      storyRows.push(row);
+      t.diagnostic(JSON.stringify({ type: 'scene', ...row }));
+    };
+    await record(root, null, true);
+    let current = root;
+    for (let depth = 2; depth <= maxDepth; depth++) {
+      const choice = current.choices[choiceIndex];
+      current = await api.follow(sessionId, current, choice.id, token, `main-${depth}`, { quiet: true });
+      await record(current, choice.label, true);
+    }
+    assert.equal(current.depth, maxDepth);
+    assert.equal(current.isEnding, true);
+    assert.deepEqual(current.choices, []);
+    const other = root.choices[1 - choiceIndex];
+    const sibling = await api.follow(sessionId, root, other.id, token, 'sibling', { quiet: true });
+    await record(sibling, other.label, false);
+    const allowed = new Map(storyRows.filter(row => row.onPath).map(row => [row.scene.id, row.scene.text]));
+    const path = `/sessions/${sessionId}/scenes/${current.id}/questions`;
+    const results = [];
+    for (const item of journeyQuestions(other.label, index)) {
+      const response = await api.request(path, { token, key: item.id, data: { question: item.question } });
+      assert.equal(response.status, 202);
+      const { operationId } = await response.json();
+      const operation = await api.poll(operationId, token, { quiet: true });
+      assert.equal(operation.status, 'succeeded', JSON.stringify(operation.error));
+      const read = await api.request(`${path}/${operation.result.questionId}`, { token });
+      assert.equal(read.status, 200);
+      const { question } = await read.json();
+      const row = { questionId: item.id, expected: item.status, question, ...calls.at(-1) };
+      results.push(row);
+      t.diagnostic(JSON.stringify({ type: 'question', caseId: id, themeId, promptVersion: ANSWER_PROMPT_VERSION, ...row }));
+    }
+    const callCount = calls.length;
+    assert.equal((await api.request(path, { token })).status, 200);
+    assert.equal(calls.length, callCount);
+    assert.equal(callCount, maxDepth + 4);
+    assert.equal(await api.connection.models.GenerationOperation.countDocuments({ kind: 'create_audio' }), 0);
+    t.diagnostic(JSON.stringify({ type: 'summary', caseId: id, calls: callCount, ms: Math.round(performance.now() - started) }));
+    for (const call of calls) assert.match(call.model, /gemini/i);
+    for (const { question, expected, questionId } of results) {
+      assert.equal(question.status, expected, `${id}/${questionId}`);
+      if (expected === 'answered') {
+        assert.ok(question.evidence.length > 0 && question.evidence.every(({ sceneId, quote }) => allowed.get(sceneId)?.includes(quote)));
+      } else {
+        assert.equal(question.answer, null);
+        assert.deepEqual(question.evidence, []);
+      }
+    }
+  });
+}
+
 test('live 9Router continues the selected branch once', {
   skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_BRANCH_LIVE !== '1', timeout: 65_000,
 }, async t => {
@@ -498,6 +634,6 @@ test('live 9Router continues the selected branch once', {
   assert.equal(child.sourceChoiceId, choiceId);
   assert.equal(child.choices.length, 2);
   const saved = await connection.models.StoryScene.findById(child.id);
-  assert.equal(saved.promptVersion, 'branch-vi-v1');
+  assert.equal(saved.promptVersion, BRANCH_PROMPT_VERSION);
   t.diagnostic(`Model: ${saved.model}; end-to-end ${elapsed} ms; choice: ${label}; scene: ${child.text}`);
 });

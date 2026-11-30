@@ -18,15 +18,18 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
     if (!session || !scene || scene.depth > session.maxDepth) return null;
     const path = [];
     let current = scene;
+    let selectedChoice = null;
     while (current) {
-      path.push({ sceneId: current.id, text: current.text });
+      path.push({ sceneId: current.id, text: current.text, selectedChoice });
       if (current.depth === 1) {
         return current.id === session.rootSceneId?.toString() && !current.parentSceneId && !current.sourceChoiceId
           ? path.reverse() : null;
       }
       if (!current.parentSceneId || !current.sourceChoiceId) break;
       const parent = await StoryScene.findOne({ ...owned, _id: current.parentSceneId, depth: current.depth - 1 });
-      if (!parent || parent.isEnding || !parent.choices.some(choice => choice.id === current.sourceChoiceId)) break;
+      const choice = parent?.choices.find(item => item.id === current.sourceChoiceId);
+      if (!choice || parent.isEnding) break;
+      selectedChoice = choice.label;
       current = parent;
     }
     return null;

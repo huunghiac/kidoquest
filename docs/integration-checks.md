@@ -1,0 +1,67 @@
+# Ca kiểm thử tích hợp và chuẩn bị nghiệm thu
+
+Dùng tài khoản, MongoDB và thư mục media thử. Không dùng dữ liệu thật, chia sẻ token hoặc commit `.env`. [Hợp đồng API](api.md) · [Bàn giao Android](android-handoff.md) · [Checklist task](../TASKS_KidoQuest.md).
+
+## KQ-004/KQ-030 — Request mẫu và ca lỗi
+
+Chạy PowerShell sau khi có phiên đã tạo, `login` là kết quả đăng nhập và `sessionId` là ID phiên thử. Các lệnh PATCH thay đổi **phiên thử**; GET không tạo tác vụ.
+
+```powershell
+$base = 'http://127.0.0.1:3000/api/v1'
+$auth = @{ Authorization = "Bearer $($login.accessToken)" }
+$library = Invoke-RestMethod "$base/sessions?limit=20" -Headers $auth
+$sessionUrl = "$base/sessions/$sessionId"
+$detail = Invoke-RestMethod $sessionUrl -Headers $auth
+$progress = $detail.session.progress
+$body = @{ sceneId = $progress.sceneId; positionMs = 1200; revision = $progress.revision } | ConvertTo-Json
+Invoke-RestMethod "$sessionUrl/progress" -Method Patch -Headers $auth -ContentType 'application/json' -Body $body
+$body | curl.exe -sS -i -X PATCH -H "Authorization: $($auth.Authorization)" -H 'Content-Type: application/json' --data-binary '@-' "$sessionUrl/progress"
+
+$create = @{ characterName = 'Bong'; themeId = 'forest'; goalId = 'help'; maxDepth = 3 } | ConvertTo-Json
+$postHeaders = $auth.Clone()
+$postHeaders['Idempotency-Key'] = [guid]::NewGuid().ToString('N')
+Invoke-RestMethod "$base/sessions" -Method Post -Headers $postHeaders -ContentType 'application/json' -Body $create | Out-Null
+$replay = Invoke-RestMethod "$base/sessions" -Method Post -Headers $postHeaders -ContentType 'application/json' -Body $create
+Invoke-RestMethod "$base/operations/$($replay.operationId)" -Headers $auth
+```
+
+Hai POST ở trên có thể sinh một truyện và MP3, dùng quota thật nếu backend đang nối Gemini/Azure. Để kiểm retry MP3 mà không tốn quota, dùng fixture lỗi TTS trong `npm test`; không cần cố tình làm hỏng khóa Azure.
+
+| Ca | Thực hiện | Kết quả cần ghi |
+|---|---|---|
+| Ghi trùng revision | Gửi cùng snapshot hai lần; lần sau không đổi payload | Lần đầu `200` với revision mới; lần sau `409 PROGRESS_CONFLICT`. App GET lại phiên, không gắn revision mới vào snapshot cũ. |
+| Ẩn và hiện lại | PATCH phiên với `{"archived":true}`, đọc `GET /sessions?archived=true`, rồi PATCH `false` | Phiên chuyển danh sách; chi tiết, cảnh, MP3 và tiến độ còn nguyên. |
+| Mất phản hồi POST | Gửi tạo phiên, chọn nhánh hoặc hỏi đáp; bỏ qua phản hồi đầu. Gửi lại đúng URL/body/`Idempotency-Key` | Cùng kết quả/tác vụ; không chạy thêm AI/TTS. Không bật thao tác retry tác vụ chỉ vì mất mạng. |
+| Retry MP3 | Đọc `scene.audio.operationId`, GET operation lỗi; nếu `retryable: true`, POST `/operations/{operationId}/retry` với key mới và `{"attempt":1}` (thay bằng attempt hiện tại) | Theo dõi ID audio mới. Chữ/lựa chọn không đổi; gửi trùng cùng key không thêm lượt. |
+| Hỏi đáp và đổi cảnh | POST `/sessions/{sessionId}/scenes/{sceneId}/questions` với key mới và `{"question":"Ai cần được giúp ở cảnh đầu?"}`. Chuyển cảnh lúc đang chờ. GET operation rồi GET kết quả theo `result.questionId` ở cảnh gốc | Không gắn phản hồi vào cảnh vừa chuyển tới. Mở lại lịch sử dùng GET, không gọi Gemini. |
+| Restart/thoát app | Lưu vị trí khác `0`, thoát app; mở từ thư viện. Lặp sau restart backend, giữ DB và media. Nếu đang tạo audio, kiểm chữ không mất | Đúng phiên/cảnh/vị trí; mở lại không sinh tác vụ mới. Đừng đánh dấu đạt chỉ vì API trả đúng. |
+
+Bộ `npm test` với `MONGODB_TEST_URI` đã có test quyền dữ liệu, revision, retry audio, hết lease, mở lại MP3 sau restart và đọc lịch sử không tái sinh. Ca app phải chạy lại trên bản Android đã nối; test mock không thay cho ca app.
+
+### Bằng chứng trên bản debug, Pixel_8 API 37 — 30/11/2026
+
+- Backend: 17 test đạt với MongoDB, 15 test live tắt mặc định. `PATCH /progress` lần đầu lưu `positionMs: 1200`; gửi lại body cũ nhận `409 PROGRESS_CONFLICT`, GET xác nhận vị trí không đổi.
+- App: đăng nhập tài khoản thử, tạo và đi đến cảnh 5/5; cảnh cuối không có lựa chọn. Về cảnh 4, chọn lại và nghe cảnh 5. API vẫn có đúng 5 cảnh; không sinh lại cảnh khi chọn lại.
+- Phát được MP3 mỗi cảnh; tua lùi 10 giây ở cảnh 1 kéo thời gian từ khoảng 7 giây về đầu. Cảnh 2 lần đầu lỗi `TTS_FAILED` nhưng chữ và lựa chọn vẫn dùng được. Retry qua API trên `create_audio` sinh ID mới; lặp request cùng key dùng lại ID mới. Text/lựa chọn không đổi. Quay về cảnh 2 trên app nghe được MP3 ở lần thứ hai.
+- Đăng xuất tài khoản cũ, đăng ký tài khoản khác trong app, mở lại sau khi dừng tiến trình vẫn nhận đúng tài khoản mới. API trả thư viện rỗng cho tài khoản mới và `404` nếu đọc phiên cũ bằng tài khoản mới. Điều này chỉ kiểm khôi phục **đăng nhập** và quyền API, không kiểm tiếp tục đúng cảnh/vị trí nghe. Trang chủ và thư viện chưa nối phiên thật.
+- Build debug, lint, 9 unit test và 8 instrumentation test đạt. Ảnh kiểm thử cục bộ ở `android/build/reports/kq-verification/`. Chưa kiểm máy thật/LAN, phát nền, retry trên UI hay khôi phục phiên/vị trí. KQ-030 vẫn mở.
+
+## KQ-023 — Ranh giới cây hành trình
+
+`SavedJourneyScreen` nhận metadata và danh sách `JourneyScene` từ chi tiết phiên. Caller map `scenes`, truyền `rootSceneId` và ID cảnh thực sự đang xem. `onOpenScene(sceneId)` chỉ mở cảnh đã lưu; `onTryChoice(sceneId, choiceId)` nối action chọn nhánh. Bạn giữ màn truyện chốt điểm mở theo ID và cách cập nhật tiến độ. Thành phần cây không truyền player, token, HTTP hay trạng thái thư viện vào UI. Tại trần 15 cảnh, chỉ vô hiệu thử nhánh mới.
+
+## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
+
+1. Trên bản clone sạch, mở module `android/`, chọn JDK đi kèm Android Studio và SDK 37. Từ `android/`, chạy `./gradlew.bat assembleDebug testDebugUnitTest lintDebug`; APK debug ở `app/build/outputs/apk/debug/app-debug.apk`. Kiểm tra trên máy thành viên còn lại trước khi chốt.
+2. Khởi động MongoDB, 9Router và backend; kiểm tra `/ready`, quota Gemini/Azure và phát thử một MP3. Dùng tài khoản demo riêng. Luồng demo: đăng nhập, tạo truyện 5 cảnh, đi đến kết thúc, nghe lại, thử nhánh và hỏi đáp; trình bày tính năng nào chưa nối thay vì giả lập kết quả.
+3. Thu số liệu và ảnh từ cùng commit: thiết bị/build, số ca đạt/trượt, latency, model, quota và lỗi còn mở. Báo cáo ghi Android Compose và luồng truyện phân nhánh là phần mới; nguồn Java/XML cũ chỉ để tham khảo. Không lấy kết quả fixture làm số liệu thật.
+4. Chỉ đóng nghiệm thu khi APK/source chạy trên máy còn lại, luồng đã chốt có bằng chứng và gói không kèm khóa, `.env`, `local.properties`, DB hoặc audio thử.
+
+```mermaid
+flowchart LR
+    App[Android Compose / Media3] --> API[Express API / worker]
+    API --> DB[(MongoDB: phiên, cảnh, tác vụ, hỏi đáp)]
+    API --> AI[9Router / Gemini: truyện và hỏi đáp]
+    API --> TTS[Azure Speech]
+    API --> Media[(Ổ đĩa backend: MP3)]
+```

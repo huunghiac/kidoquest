@@ -53,7 +53,7 @@ node --env-file=.env --test --test-name-pattern='answers three fixed' test/branc
 Remove-Item Env:KIDOQUEST_TEST_ANSWER_LIVE
 ```
 
-Chạy tiếp [luồng thật 3/5 cảnh](#kiểm-thử-toàn-luồng-api-kq-013) nếu cần kiểm lại Gemini/Azure, MP3, lưu vị trí và mở lại qua thư viện. Không commit `.env`, credential, file MP3 hay log có thông tin đăng nhập.
+Chạy tiếp [luồng thật 3/5 cảnh](#kiểm-thử-toàn-luồng-api-kq-013) nếu cần kiểm lại Gemini/Azure, MP3, lưu vị trí và mở lại qua thư viện. [KQ-031](../docs/story-evaluation.md#kq-031--bộ-đánh-giá-trên-truyện-sinh-thật) có lượt đánh giá riêng trên 3 chủ đề, không gọi Azure. Không commit `.env`, credential, file MP3 hay log có thông tin đăng nhập.
 
 ## Kiểm thử chọn nhánh (KQ-012)
 

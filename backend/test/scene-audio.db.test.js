@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import mongoose from 'mongoose';
 import { speechVoice, synthesize } from '../src/ai/speech.js';
-import { generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
 import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
@@ -356,7 +356,7 @@ for (const maxDepth of [3, 5]) {
       assert.equal(scene.audio.operationId, done.result.audioOperationId);
       const saved = await api.connection.models.StoryScene.findById(scene.id);
       assert.match(saved.model, /gemini/i);
-      assert.equal(saved.promptVersion, depth === 1 ? 'opening-vi-v1' : 'branch-vi-v1');
+      assert.equal(saved.promptVersion, depth === 1 ? STORY_PROMPT_VERSION : BRANCH_PROMPT_VERSION);
       assert.equal(saved.audio.contentHash, textHash(scene.text));
       const full = await api.playback(scene, token);
       assert.equal(full.status, 200);

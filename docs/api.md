@@ -22,7 +22,7 @@ Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}`
 
 ### Tạo phiên
 
-`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Mục tiêu duy nhất là `help`; app hiện không gửi `goalId` và dùng mặc định của server. Không gọi `GET /story-options` để tải form.
+`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Mục tiêu duy nhất là `help`; app sản phẩm gửi `goalId: "help"` cùng `maxDepth`. Không gọi `GET /story-options` để tải form.
 
 ```http
 POST /api/v1/sessions
@@ -159,10 +159,10 @@ Phạm vi key là chủ sở hữu và đường dẫn lựa chọn. Gửi lại
 Theo dõi `GET /api/v1/operations/{operationId}`. Khi `succeeded`, lấy `result.questionId`, đọc `GET /api/v1/sessions/{sessionId}/scenes/{sceneId}/questions/{questionId}`. Ví dụ `200`:
 
 ```json
-{"question":{"id":"question-demo","sceneId":"scene-demo","question":"Vì sao Sóc không đi về nhà bằng lối cũ?","status":"answered","answer":"Cành cây lớn chắn lối về sau cơn mưa.","evidence":[{"sceneId":"root-demo","quote":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn."}]}}
+{"question":{"id":"question-demo","sceneId":"scene-demo","question":"Vì sao Sóc không đi về nhà bằng lối cũ?","status":"answered","answer":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn.","evidence":[{"sceneId":"root-demo","quote":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn."}]}}
 ```
 
-Thiếu dữ kiện hoặc trích dẫn không thuộc đường đi/không khớp nguyên văn: `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI. Kiểm tra trích dẫn không thay cho đánh giá câu trả lời có suy luận đúng.
+Từ `answer-vi-v2`, `answer` là đoạn nguyên văn tối đa 300 ký tự, bằng `evidence[0].quote`. Thiếu dữ kiện, câu trả lời không khớp đoạn trích đầu, hoặc đoạn trích không có nguyên văn trên đường đi: `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI hoặc ghi lại câu trả lời cũ. Kiểm tra nguyên văn không thay cho đánh giá đoạn trích có trả lời đúng câu hỏi.
 
 ## Danh sách API và dữ liệu
 

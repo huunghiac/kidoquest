@@ -26,7 +26,7 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Chờ xác nhận hợp đồng khi tích hợp | KQ-004 | Hợp đồng API đã có; bạn Android rà lại request/response và hành vi lỗi khi nối. `GET /story-options` vẫn là thiết kế. |
 | Đang làm cây hành trình | KQ-023 | Bộ dựng cây và Compose UI đã chạy test. Chờ nối điểm mở cảnh theo `sessionId`/`sceneId`; **Về cảnh trước** không thay cho cây hành trình. |
 | Chưa triển khai trên Android / chưa kiểm chứng toàn sản phẩm | KQ-022, KQ-024–KQ-025, KQ-027–KQ-028, KQ-030, KQ-032–KQ-035, KQ-040 | Còn nối lưu/khôi phục, thư viện, hỏi đáp và retry. [Ca tích hợp](docs/integration-checks.md) ghi bằng chứng tầng API, trạng thái emulator và việc còn thiếu. |
-| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung; không gián đoạn. `galaxy-3b` còn tình tiết nguy hiểm ở nhánh phụ. Router báo 368.160 token, chưa xác nhận chi phí. Phụ thuộc KQ-030. |
+| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung. [Kiểm riêng `galaxy-3b` với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3): ca phát lại lỗi và phiên mới đều đạt. Chưa xác nhận chi phí; phụ thuộc KQ-030. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 Điểm bắt đầu cho bạn Android: [hướng dẫn bàn giao](docs/android-handoff.md). Ưu tiên thư viện/khôi phục, sau đó retry và hỏi đáp; kiểm tra lại trên phiên 5 cảnh và máy thật trước khi chốt tích hợp.

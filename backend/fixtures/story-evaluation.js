@@ -29,6 +29,16 @@ export const groundingRegressions = [
   },
 ];
 
+// Replay the unsafe v2 choice even if a new galaxy-3b opening has a different plot.
+export const heavyObjectBranchRegression = {
+  characterName: 'Vịt Mưa', themeId: 'galaxy', goalId: 'help', maxDepth: 3, depth: 2, isEnding: false,
+  history: [{
+    depth: 1,
+    text: 'Vịt Mưa gặp Sóc trên một tiểu hành tinh. Túi bụi sao của Sóc bị kẹt dưới tảng đá lớn. Sóc cần mang túi về thắp ngọn hải đăng vũ trụ.',
+    selectedChoice: 'Cùng bạn sóc tìm thanh kim loại chắc chắn làm đòn bẩy nhấc tảng đá',
+  }],
+};
+
 export const journeyCases = [
   ['forest-3', 'Thỏ Bông', 'forest', 3, 0],
   ['fantasy-3', 'Mèo Mây', 'fantasy', 3, 1],

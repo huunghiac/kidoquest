@@ -11,7 +11,7 @@
 - **Đã chạy trên Android:** Pixel_8 API 37 đi đủ 5 cảnh qua API sản phẩm, phát/tua MP3 và chọn lại cảnh cuối trong cùng phiên mà không sinh lại. Cảnh 2 phát được sau retry `TTS_FAILED` **qua API, chưa qua UI**. Đã kiểm đổi tài khoản và khôi phục đăng nhập; chưa kiểm khôi phục truyện/cảnh/vị trí. [Bằng chứng debug](docs/integration-checks.md#bằng-chứng-trên-bản-debug-pixel_8-api-37--30112026).
 - **Backend có sẵn:** Xác thực, truyện 3/5 cảnh, MP3, thư viện/tiến độ, retry và hỏi đáp theo cảnh. Các đường dẫn API dùng prefix `/api/v1`; Media3 gửi Bearer token cho cả lượt đọc byte range. `GET /story-options` chưa có; giữ bộ lựa chọn trong form hiện tại. [Hợp đồng API](docs/api.md).
 - **Cây hành trình:** `SavedJourneyScreen` đã có UI và test trong bản cập nhật, chưa nối vào luồng thật. Nút **Về cảnh trước** không thay cho cây. Bạn Android giữ thư viện, tiếp tục nghe và player; hai bên chốt điểm mở cây theo `sessionId`/`sceneId`.
-- **AI tách khỏi tiến độ Android:** KQ-031 v2 đã chạy đủ 10 ca, 30/30 câu hỏi đạt. Task vẫn mở vì lỗi an toàn ở nhánh phụ `galaxy-3b`, chưa xác nhận chi phí và còn phụ thuộc KQ-030. Phần prompt và đánh giá do bạn backend/AI phụ trách. [Kết quả v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2).
+- **AI tách khỏi tiến độ Android:** KQ-031 v2 đã chạy đủ 10 ca, 30/30 câu hỏi đạt. Lỗi an toàn `galaxy-3b` đã sửa và [kiểm riêng với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3). Task vẫn mở vì chưa xác nhận chi phí và còn phụ thuộc KQ-030. Phần prompt và đánh giá do bạn backend/AI phụ trách.
 
 ### Việc bạn Android làm tiếp
 

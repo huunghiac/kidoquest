@@ -14,20 +14,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -62,7 +67,7 @@ import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import com.example.kidoquest.ui.storyThemeVisual
 
-private data class SetupOption(val title: Int, val image: Int)
+private data class SetupOption(val title: Int, val image: Int, val enabled: Boolean = true)
 
 @Composable
 fun CreateStoryScreen(
@@ -85,8 +90,10 @@ fun CreateStoryScreen(
     )
     val goals = listOf(
         SetupOption(R.string.story_goal_help_friends, R.drawable.goal_help_friends),
-        SetupOption(R.string.story_goal_courage, R.drawable.goal_courage_lion)
+        SetupOption(R.string.story_goal_courage, R.drawable.goal_courage_lion, enabled = false)
     )
+    val activeGoal = goals.firstOrNull { it.enabled && it.title == selectedGoal }?.title
+        ?: R.string.story_goal_help_friends
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -95,8 +102,8 @@ fun CreateStoryScreen(
         bottomBar = {
             Column(modifier = Modifier.background(Color.White)) {
                 Button(
-                    onClick = { onCreate(childNickname.trim(), selectedTopic, selectedGoal, selectedLength) },
-                    enabled = childNickname.isNotBlank() && childNickname.trim().length <= 40 && selectedTopic != 0 && selectedGoal != 0,
+                    onClick = { onCreate(childNickname.trim(), selectedTopic, activeGoal, selectedLength) },
+                    enabled = childNickname.isNotBlank() && childNickname.trim().length <= 40 && selectedTopic != 0,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -124,7 +131,9 @@ fun CreateStoryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -204,8 +213,8 @@ fun CreateStoryScreen(
                         items(goals, key = { it.title }) { option ->
                             SetupImageChoice(
                                 option = option,
-                                selected = selectedGoal == option.title,
-                                onSelect = { selectedGoal = option.title },
+                                selected = activeGoal == option.title,
+                                onSelect = { if (option.enabled) selectedGoal = option.title },
                                 imageHeight = 72.dp,
                                 cardWidth = 142.dp
                             )
@@ -283,7 +292,7 @@ private fun SetupHeader(onBack: () -> Unit) {
                 .background(Color.White),
             contentAlignment = Alignment.Center
         ) {
-            Text(stringResource(R.string.home_avatar_illustration))
+            Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
         }
         Text(
             stringResource(R.string.create_story_title),
@@ -322,6 +331,7 @@ private fun SetupImageChoice(
             .width(cardWidth)
             .selectable(
                 selected = selected,
+                enabled = option.enabled,
                 onClick = onSelect,
                 role = Role.RadioButton
             ),
@@ -334,17 +344,32 @@ private fun SetupImageChoice(
         elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 3.dp else 1.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                painter = painterResource(option.image),
-                contentDescription = stringResource(
-                    R.string.setup_option_image_description,
-                    stringResource(option.title)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(imageHeight),
-                contentScale = ContentScale.Crop
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(imageHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(option.image),
+                    contentDescription = stringResource(
+                        R.string.setup_option_image_description,
+                        stringResource(option.title)
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                if (!option.enabled) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.setup_option_coming_soon),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -355,7 +380,7 @@ private fun SetupImageChoice(
             ) {
                 Text(
                     text = stringResource(option.title),
-                    color = KidoInk,
+                    color = if (option.enabled) KidoInk else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 2
                 )
@@ -366,7 +391,7 @@ private fun SetupImageChoice(
 
 @Preview(showBackground = true)
 @Composable
-private fun CreateStoryScreenPreview() {
+internal fun CreateStoryScreenPreview() {
     KidoQuestTheme {
         CreateStoryScreen(
             onBack = {},

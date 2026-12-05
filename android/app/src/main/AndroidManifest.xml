@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:allowBackup="true"
@@ -17,6 +19,7 @@
             android:name=".auth.LoginActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -28,11 +31,13 @@
             android:name=".auth.RegisterActivity"
             android:exported="false"
             android:label="@string/register"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".auth.ForgotPasswordActivity"
             android:exported="false"
             android:label="@string/auth_forgot_title"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".home.MainActivity"
@@ -53,12 +58,22 @@
             android:name=".story.CreateStoryActivity"
             android:exported="false"
             android:label="@string/create_story"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".library.LibraryActivity"
             android:exported="false"
             android:label="@string/library"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest" />
+        <service
+            android:name=".story.StoryPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

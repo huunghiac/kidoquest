@@ -182,11 +182,12 @@ private fun ProfileInfoRow(label: Int, value: String) {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun ProfileScreenPreview() {
+internal fun ProfileScreenPreview() {
     KidoQuestTheme {
         ProfileScreen(
             displayName = "Bé Na",
             email = "be.na@example.com",
+            isConnected = true,
             onBack = {},
             onLogout = {},
         )

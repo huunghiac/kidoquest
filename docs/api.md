@@ -1,6 +1,6 @@
 # Hợp đồng API KidoQuest (KQ-004)
 
-**Đã triển khai trên backend:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. Android mới demo đăng nhập/chọn nhánh/phát MP3; xem [hướng dẫn bàn giao Android](android-handoff.md) để biết phần chưa nối. File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock, không dùng ID mẫu để gọi API thật.
+**Đã triển khai trên backend và tích hợp Android:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. Xem [bàn giao Android](android-handoff.md) và [bằng chứng tích hợp](integration-checks.md). File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock, không dùng ID mẫu để gọi API thật.
 
 ## Quy ước
 

@@ -4,6 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import com.example.kidoquest.story.JourneyBranchNode
 import com.example.kidoquest.story.JourneyTreeScreen
 import com.example.kidoquest.story.PrototypeAudioStatus
@@ -13,6 +16,7 @@ import com.example.kidoquest.story.StoryScenePrototypeState
 import com.example.kidoquest.story.WhyAnswerStatus
 import com.example.kidoquest.story.WhyQuestionItem
 import com.example.kidoquest.story.WhyQuestionSheetContent
+import com.example.kidoquest.story.CreateStoryScreen
 import com.example.kidoquest.theme.KidoQuestTheme
 import org.junit.Rule
 import org.junit.Test
@@ -119,13 +123,53 @@ class StoryPrototypeUiTest {
                     isSubmitting = false,
                     onClose = {},
                     onSubmitQuestion = {},
-                    onRetry = {},
                 )
             }
         }
 
         composeRule.onNodeWithText("Vì cây cầu trơn sau mưa.").assertIsDisplayed()
         composeRule.onNodeWithText("Truyện chưa nhắc đến màu áo của Sóc.").assertIsDisplayed()
+    }
+
+    @Test
+    fun whySheetKeepsQuestionInputVisibleWithLongHistory() {
+        composeRule.setContent {
+            KidoQuestTheme {
+                WhyQuestionSheetContent(
+                    items = (1..12).map { index ->
+                        WhyQuestionItem(
+                            question = "Câu hỏi $index",
+                            status = WhyAnswerStatus.ANSWERED,
+                            answer = "Câu trả lời $index",
+                        )
+                    },
+                    isSubmitting = false,
+                    onClose = {},
+                    onSubmitQuestion = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Bạn muốn hỏi gì?").assertIsDisplayed()
+    }
+
+    @Test
+    fun unsupportedStoryGoalIsVisibleButDisabled() {
+        composeRule.setContent {
+            KidoQuestTheme {
+                CreateStoryScreen(
+                    onBack = {},
+                    onCreate = { _, _, _, _ -> },
+                    onLibrary = {},
+                    onAchievements = {},
+                    onProfile = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Dũng cảm nhận lỗi").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Sắp có").performScrollTo().assertIsDisplayed()
     }
 
     @Test

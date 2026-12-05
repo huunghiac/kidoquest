@@ -1,0 +1,147 @@
+package com.example.kidoquest.story
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.viewModelScope
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.kidoquest.auth.ApiResponse
+import com.example.kidoquest.auth.AuthRepository
+import com.example.kidoquest.auth.AuthSession
+import com.example.kidoquest.auth.AuthSessionStore
+import com.example.kidoquest.auth.AuthTransport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PilotStoryViewModelTest {
+    @Test
+    fun answeringWhileAudioLoadsKeepsBothJobsAndTheAnswer() = runBlocking {
+        val audioStarted = CompletableDeferred<Unit>()
+        val allowAudio = CompletableDeferred<Unit>()
+        val historyStarted = CompletableDeferred<Unit>()
+        val allowHistory = CompletableDeferred<Unit>()
+        val transport = transport { path, method ->
+            when {
+                path == "/sessions/session" -> session(audioReady = allowAudio.isCompleted)
+                path == "/operations/audio" -> {
+                    audioStarted.complete(Unit)
+                    allowAudio.await()
+                    """{"operation":{"status":"succeeded"}}"""
+                }
+                path.startsWith("/sessions/session/scenes/root/questions?") -> {
+                    historyStarted.complete(Unit)
+                    allowHistory.await()
+                    """{"items":[]}"""
+                }
+                path.endsWith("/questions") && method == "POST" -> """{"operationId":"answer"}"""
+                path == "/operations/answer" -> """{"operation":{"status":"succeeded","result":{"questionId":"q"}}}"""
+                path.endsWith("/questions/q") -> """
+                    {"question":{"question":"Vì sao Bông dừng lại?","status":"answered","answer":"Bông nghe tiếng chim.",
+                    "evidence":[{"sceneId":"root","quote":"Bông nghe tiếng chim."}]}}
+                """
+                else -> error("Unexpected request $method $path")
+            }
+        }
+        withStory(transport) { story ->
+            withContext(Dispatchers.Main.immediate) { story.openSession("session") }
+            withTimeout(5000) { audioStarted.await() }
+            withContext(Dispatchers.Main.immediate) { story.loadQuestions() }
+            withTimeout(5000) { historyStarted.await() }
+            withContext(Dispatchers.Main.immediate) { story.askQuestion("Vì sao Bông dừng lại?") }
+            allowHistory.complete(Unit)
+            val answered = withTimeout(5000) {
+                story.questions.first { it.singleOrNull()?.status == WhyAnswerStatus.ANSWERED }
+            }.single()
+            assertEquals("Cảnh 1", answered.evidenceSceneLabel)
+            allowAudio.complete(Unit)
+            withTimeout(5000) { story.state.first { it?.audioUrl != null } }
+            assertEquals(listOf(answered), story.questions.value)
+        }
+    }
+
+    @Test
+    fun reopeningAnotherSceneClearsItsPendingQuestion() = runBlocking {
+        val answerStarted = CompletableDeferred<Unit>()
+        val allowAnswer = CompletableDeferred<Unit>()
+        val transport = transport { path, method ->
+            when {
+                path == "/sessions/session" -> session(audioReady = true)
+                path.endsWith("/questions") && method == "POST" -> """{"operationId":"answer"}"""
+                path == "/operations/answer" -> {
+                    answerStarted.complete(Unit)
+                    allowAnswer.await()
+                    """{"operation":{"status":"failed"}}"""
+                }
+                else -> error("Unexpected request $method $path")
+            }
+        }
+        withStory(transport) { story ->
+            withContext(Dispatchers.Main.immediate) { story.openSession("session") }
+            withTimeout(5000) { story.state.first { it?.sceneId == "root" } }
+            withContext(Dispatchers.Main.immediate) { story.askQuestion("Vì sao Bông dừng lại?") }
+            withTimeout(5000) { answerStarted.await() }
+            withContext(Dispatchers.Main.immediate) { story.openSavedScene("child") }
+            withTimeout(5000) { story.state.first { it?.sceneId == "child" } }
+            allowAnswer.complete(Unit)
+
+            withContext(Dispatchers.Main.immediate) {
+                assertTrue(story.questions.value.isEmpty())
+                assertEquals(false, story.questionSubmitting.value)
+            }
+        }
+    }
+
+    private suspend fun withStory(transport: AuthTransport, use: suspend (PilotStoryViewModel) -> Unit) {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        val store = AuthSessionStore(app.getSharedPreferences("story_view_model_test", Context.MODE_PRIVATE))
+        store.save(AuthSession("owner", "owner@example.test", "Bông", "access", "refresh"))
+        val repository = AuthRepository(store, baseUrl, transport)
+        val story = PilotStoryViewModel(app, repository)
+        try {
+            use(story)
+        } finally {
+            withContext(Dispatchers.Main.immediate) { story.viewModelScope.cancel() }
+            store.clear()
+        }
+    }
+
+    private fun transport(response: suspend (String, String) -> String) = object : AuthTransport {
+        override suspend fun request(
+            url: String,
+            method: String,
+            bodyJson: String?,
+            headers: Map<String, String>,
+        ): ApiResponse = ApiResponse(200, JSONObject(response(url.removePrefix("$baseUrl/api/v1"), method)))
+    }
+
+    private fun session(audioReady: Boolean): String {
+        val rootAudio = if (audioReady) {
+            """{"status":"ready","url":"/api/v1/sessions/session/scenes/root/audio.mp3"}"""
+        } else {
+            """{"status":"pending","operationId":"audio"}"""
+        }
+        return """
+            {"session":{"rootSceneId":"root","progress":{"sceneId":"root","revision":0}},
+             "scenes":[
+                 {"id":"root","depth":1,"text":"Bông nghe tiếng chim.","choices":[],"audio":$rootAudio},
+                 {"id":"child","parentSceneId":"root","depth":2,"text":"Bông đi tiếp.","choices":[],
+                  "audio":{"status":"ready","url":"/api/v1/sessions/session/scenes/child/audio.mp3"}}
+             ]}
+        """
+    }
+
+    private companion object {
+        const val baseUrl = "http://127.0.0.1:3000"
+    }
+}

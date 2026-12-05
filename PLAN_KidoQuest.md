@@ -2,9 +2,7 @@
 
 Quỹ thực hiện 6 tuần, nhóm 2 người. Ngày lập 14/11/2026.
 
-Đã hoàn thành nền Express/MongoDB và pilot sinh truyện qua 9Router, tạo MP3 bằng Azure Speech, phục vụ file qua HTTP cục bộ (KQ-002, KQ-003). Project Android Compose mẫu đã Sync, build và chạy trên emulator. KQ-001 còn kiểm tra Compose Preview và máy thật. KQ-004 đã duyệt hợp đồng tạo cảnh đầu, audio và chọn nhánh. Backend đã triển khai xác thực, lưu cảnh đầu theo tài khoản và sinh cảnh con theo lựa chọn (KQ-005, KQ-010–KQ-012). KQ-014 đã nối Azure Speech và API phát MP3 riêng theo cảnh. Android đã demo đăng nhập, chọn nhánh, phát MP3 có xác thực và mở lại cảnh trong cùng phiên trên Pixel_8 Emulator. Backend đã có thư viện, tiến độ, retry và hỏi đáp theo cảnh; Android còn tích hợp các API này và phát nền.
-
-[Hướng dẫn bàn giao Android](docs/android-handoff.md) ghi cách chạy nhánh hiện tại và thứ tự nối API. Theo dõi trạng thái, phân công và bằng chứng tại [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai). Bản kế hoạch mô tả phạm vi cần xây, không phải danh sách tính năng đã có trên Android.
+Đã hoàn thành nền Express/MongoDB, pilot AI/TTS và API truyện. Android Kotlin/Compose đã tích hợp xác thực, phiên truyện, thư viện, hỏi đáp theo cảnh, cây hành trình, Media3 và lưu/khôi phục tiến độ (KQ-019–KQ-028). Bằng chứng cùng giới hạn fixture/live được ghi trong [checklist tích hợp](docs/integration-checks.md); [TASKS_KidoQuest.md](TASKS_KidoQuest.md#tình-trạng-triển-khai) là nguồn trạng thái và điều kiện hoàn thành. Bản kế hoạch mô tả phạm vi sản phẩm, không phải bằng chứng nghiệm thu toàn hệ thống.
 
 ## 1. Sản phẩm cần bàn giao
 

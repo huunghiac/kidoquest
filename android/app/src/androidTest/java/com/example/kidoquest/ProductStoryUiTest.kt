@@ -4,20 +4,48 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.example.kidoquest.story.PilotStoryScreen
 import com.example.kidoquest.story.PilotStoryState
 import com.example.kidoquest.story.StoryChoice
+import com.example.kidoquest.story.StorySeekBar
 import com.example.kidoquest.theme.KidoQuestTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class ProductStoryUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun draggingTheSeekBarCommitsOnePosition() {
+        val committed = mutableListOf<Long>()
+        composeRule.setContent {
+            KidoQuestTheme {
+                StorySeekBar(
+                    mediaId = "story",
+                    positionMs = 2_000L,
+                    durationMs = 10_000L,
+                    onSeek = committed::add,
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Vị trí phát truyện").performTouchInput {
+            swipe(percentOffset(0.2f, 0.5f), percentOffset(0.8f, 0.5f), durationMillis = 500)
+        }
+        composeRule.runOnIdle {
+            assertEquals(1, committed.size)
+            assertTrue(committed.single() in 7_000L..9_000L)
+        }
+    }
 
     @Test
     fun choicesSendTheirIdAndAreDisabledUntilNavigationFinishes() {
@@ -56,7 +84,7 @@ class ProductStoryUiTest {
         composeRule.onNodeWithText("Hành trình đã kết thúc").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Chưa tạo được giọng đọc.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("1. Gọi bạn Sóc").assertDoesNotExist()
-        composeRule.onNodeWithText("Về cảnh trước").performClick()
+        composeRule.onNodeWithText("Về cảnh trước").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(1, openedParent) }
     }
 

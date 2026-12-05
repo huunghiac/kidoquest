@@ -1,6 +1,7 @@
 package com.example.kidoquest
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +17,21 @@ import org.junit.Test
 class SavedJourneyUiTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun missingRootShowsEmptyStateWithoutSceneActions() {
+        val root = JourneyScene("root", null, null, 1, "Bé đi vào rừng.", true, emptyList())
+        composeRule.setContent {
+            KidoQuestTheme {
+                SavedJourneyScreen("Thỏ Bông", "forest", "missing", root.id, listOf(root),
+                    onBack = {}, onOpenScene = {}, onTryChoice = { _, _ -> }, onBackHome = {})
+            }
+        }
+
+        composeRule.onNodeWithText("Chưa có cảnh để hiển thị trong hành trình này.")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Nghe lại").assertDoesNotExist()
+    }
 
     @Test
     fun savedSceneAndNewChoiceUseSeparateCallbacksWithStableIds() {

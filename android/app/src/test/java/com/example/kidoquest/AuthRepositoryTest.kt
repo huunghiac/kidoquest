@@ -8,9 +8,16 @@ import com.example.kidoquest.auth.AuthResult
 import com.example.kidoquest.auth.AuthSession
 import com.example.kidoquest.auth.AuthSessionStore
 import com.example.kidoquest.auth.AuthTransport
+import com.example.kidoquest.story.PlaybackProgressSnapshot
+import com.example.kidoquest.story.PlaybackProgressWriter
+import com.example.kidoquest.story.storyMediaId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -98,9 +105,10 @@ class AuthRepositoryTest {
         }
 
         val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val otherRepo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
         val responses = listOf(
             async { repo.authorizedRequest("/api/v1/sessions/s1") },
-            async { repo.authorizedRequest("/api/v1/sessions/s2") },
+            async { otherRepo.authorizedRequest("/api/v1/sessions/s2") },
         ).awaitAll()
 
         assertTrue(responses.all { it.code == 200 })
@@ -146,6 +154,174 @@ class AuthRepositoryTest {
         assertTrue(res is AuthResult.Error && res.unauthorized)
         assertNull(store.read())
     }
+
+    @Test
+    fun logoutRefreshesExpiredAccessTokenBeforeRevokingSession() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("u1", "be@example.com", "Bé Na", "old-acc", "old-ref"))
+        val logoutTokens = mutableListOf<String>()
+        val transport = object : AuthTransport {
+            override suspend fun request(
+                url: String,
+                method: String,
+                bodyJson: String?,
+                headers: Map<String, String>,
+            ): ApiResponse = when {
+                url.endsWith("/refresh") -> ApiResponse(
+                    code = 200,
+                    json = null,
+                    authPayload = AuthPayload(
+                        accessToken = "new-acc",
+                        refreshToken = "new-ref",
+                    ),
+                )
+                url.endsWith("/logout") -> {
+                    val token = headers["Authorization"].orEmpty()
+                    logoutTokens += token
+                    if (token == "Bearer old-acc") {
+                        ApiResponse(code = 401, json = null)
+                    } else {
+                        ApiResponse(code = 204, json = null)
+                    }
+                }
+                else -> ApiResponse(code = 404, json = null)
+            }
+        }
+
+        val repo = AuthRepository(store, baseUrl = "http://127.0.0.1:3000", transport = transport)
+        val result = repo.logout()
+
+        assertTrue(result.serverRevoked)
+        assertEquals(listOf("Bearer old-acc", "Bearer new-acc"), logoutTokens)
+        assertNull(store.read())
+    }
+
+    @Test
+    fun logoutReportsServerFailureWhileClearingLocalCredentials() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("u1", "be@example.com", "Bé Na", "acc-1", "ref-1"))
+        val repo = AuthRepository(
+            store,
+            baseUrl = "http://127.0.0.1:3000",
+            transport = object : AuthTransport {
+                override suspend fun request(
+                    url: String,
+                    method: String,
+                    bodyJson: String?,
+                    headers: Map<String, String>,
+                ) = ApiResponse(code = 503, json = null, errorMessage = "Server unavailable")
+            },
+        )
+
+        val result = repo.logout()
+
+        assertEquals(false, result.serverRevoked)
+        assertEquals("Server unavailable", result.message)
+        assertNull(store.read())
+    }
+
+    @Test
+    fun authorizedRequestNeverRetriesUsingAnotherAccountsToken() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("user-a", "a@example.com", "A", "token-a", "refresh-a"))
+        var protectedRequestCount = 0
+        val repo = AuthRepository(
+            store,
+            baseUrl = "http://127.0.0.1:3000",
+            transport = object : AuthTransport {
+                override suspend fun request(
+                    url: String,
+                    method: String,
+                    bodyJson: String?,
+                    headers: Map<String, String>,
+                ): ApiResponse {
+                    protectedRequestCount++
+                    store.save(AuthSession("user-b", "b@example.com", "B", "token-b", "refresh-b"))
+                    return ApiResponse(code = 401, json = null, errorMessage = "Expired")
+                }
+            },
+        )
+
+        val response = repo.authorizedRequest("/api/v1/sessions/private")
+
+        assertEquals(401, response.code)
+        assertEquals("ACCOUNT_CHANGED", response.errorCode)
+        assertEquals(1, protectedRequestCount)
+        assertEquals("user-b", store.read()?.userId)
+    }
+
+    @Test
+    fun successfulResponseFromPreviousAccountIsDiscarded() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("user-a", "a@example.com", "A", "token-a", "refresh-a"))
+        val repo = AuthRepository(
+            store,
+            baseUrl = "http://127.0.0.1:3000",
+            transport = object : AuthTransport {
+                override suspend fun request(
+                    url: String,
+                    method: String,
+                    bodyJson: String?,
+                    headers: Map<String, String>,
+                ): ApiResponse {
+                    store.save(AuthSession("user-b", "b@example.com", "B", "token-b", "refresh-b"))
+                    return ApiResponse(code = 200, json = null)
+                }
+            },
+        )
+
+        val response = repo.authorizedRequest("/api/v1/sessions/private")
+
+        assertEquals(401, response.code)
+        assertEquals("ACCOUNT_CHANGED", response.errorCode)
+    }
+
+    @Test
+    fun playbackMediaIdentityIsScopedToTheAccount() {
+        val firstAccount = storyMediaId("user-a", "session-1", "scene-1", 1, usesAccount = true)
+        val secondAccount = storyMediaId("user-b", "session-1", "scene-1", 1, usesAccount = true)
+
+        assertTrue(firstAccount != secondAccount)
+    }
+
+    @Test
+    fun progressSnapshotForPreviousAccountIsNotSent() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        store.save(AuthSession("user-b", "b@example.com", "B", "token-b", "refresh-b"))
+        var requestCount = 0
+        val repo = AuthRepository(
+            store,
+            baseUrl = "http://127.0.0.1:3000",
+            transport = object : AuthTransport {
+                override suspend fun request(
+                    url: String,
+                    method: String,
+                    bodyJson: String?,
+                    headers: Map<String, String>,
+                ): ApiResponse {
+                    requestCount++
+                    return ApiResponse(code = 204, json = null)
+                }
+            },
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            PlaybackProgressWriter(repo, scope).writeSnapshot(
+                PlaybackProgressSnapshot(
+                    accountId = "user-a",
+                    sessionId = "session-1",
+                    sceneId = "scene-1",
+                    positionMs = 1000L,
+                    revision = 1,
+                ),
+            )
+        } finally {
+            scope.cancel()
+        }
+
+        assertEquals(0, requestCount)
+    }
+
 }
 
 private class InMemorySharedPreferences : SharedPreferences {

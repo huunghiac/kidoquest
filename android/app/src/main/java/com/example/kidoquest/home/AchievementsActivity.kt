@@ -192,7 +192,7 @@ private fun AchievementCard(
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun AchievementsPreview() {
+internal fun AchievementsPreview() {
     KidoQuestTheme {
         AchievementsScreen(onBack = {})
     }

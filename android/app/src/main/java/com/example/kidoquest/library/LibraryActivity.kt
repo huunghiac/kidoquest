@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.kidoquest.auth.AuthActions
 import com.example.kidoquest.auth.AuthSessionStore
 import com.example.kidoquest.home.AchievementsActivity
@@ -14,9 +17,11 @@ import com.example.kidoquest.story.CreateStoryActivity
 import com.example.kidoquest.theme.KidoQuestTheme
 
 class LibraryActivity : ComponentActivity() {
+    private val library by viewModels<LibraryViewModel>()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        library.load()
         val session = AuthSessionStore(this).read()
         val email = session?.email ?: intent.getStringExtra(AuthActions.EXTRA_EMAIL).orEmpty()
         val displayName = session?.displayName?.ifBlank {
@@ -24,6 +29,7 @@ class LibraryActivity : ComponentActivity() {
         } ?: intent.getStringExtra(AuthActions.EXTRA_DISPLAY_NAME).orEmpty()
         setContent {
             KidoQuestTheme {
+                val state by library.state.collectAsStateWithLifecycle()
                 LibraryScreen(
                     onHome = {
                         startActivity(
@@ -33,8 +39,10 @@ class LibraryActivity : ComponentActivity() {
                         )
                         finish()
                     },
-                    onOpenStory = {
-                        startActivity(Intent(this, CreateStoryActivity::class.java))
+                    onOpenStory = { sessionId ->
+                        startActivity(Intent(this, CreateStoryActivity::class.java).apply {
+                            putExtra(CreateStoryActivity.EXTRA_SESSION_ID, sessionId)
+                        })
                     },
                     onAchievements = {
                         startActivity(Intent(this, AchievementsActivity::class.java))
@@ -44,7 +52,15 @@ class LibraryActivity : ComponentActivity() {
                             putExtra(AuthActions.EXTRA_DISPLAY_NAME, displayName)
                             putExtra(AuthActions.EXTRA_EMAIL, email)
                         })
-                    }
+                    },
+                    stories = state.stories,
+                    isLoading = state.loading,
+                    loadError = state.error,
+                    archived = state.archived,
+                    onToggleArchive = { library.load(archived = !state.archived) },
+                    onSetArchived = { sessionId -> library.setArchived(sessionId, !state.archived) },
+                    onLoadMore = state.nextCursor?.let { { library.load(more = true) } },
+                    onReload = { library.load() },
                 )
             }
         }

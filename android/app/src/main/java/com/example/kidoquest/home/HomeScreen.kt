@@ -1,7 +1,7 @@
 package com.example.kidoquest.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +21,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,9 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
+import com.example.kidoquest.library.LibraryStory
 import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
@@ -54,19 +57,22 @@ import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.theme.KidoSkyBottom
 import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import com.example.kidoquest.ui.StoryCoverCard
+import com.example.kidoquest.ui.storyThemeVisual
 
 @Composable
 fun HomeScreen(
     displayName: String,
     onProfile: () -> Unit,
     onCreateStory: () -> Unit,
-    onContinueJourney: () -> Unit,
+    onContinueJourney: (String) -> Unit,
     onLibrary: () -> Unit,
     onAchievements: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    latestStory: LibraryStory? = null,
 ) {
     val profileDescription = stringResource(R.string.open_profile)
     Scaffold(
@@ -74,13 +80,16 @@ fun HomeScreen(
         containerColor = KidoCream,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            KidoBottomNavBar(
-                selected = KidoNavTab.HOME,
-                onHome = {},
-                onLibrary = onLibrary,
-                onAchievements = onAchievements,
-                onProfile = onProfile
-            )
+            Column {
+                StoryPlaybackMiniPlayer()
+                KidoBottomNavBar(
+                    selected = KidoNavTab.HOME,
+                    onHome = {},
+                    onLibrary = onLibrary,
+                    onAchievements = onAchievements,
+                    onProfile = onProfile
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -96,11 +105,12 @@ fun HomeScreen(
                     displayName = displayName,
                     profileDescription = profileDescription,
                     onProfile = onProfile,
+                    latestStory = latestStory,
                     onContinue = onContinueJourney
                 )
             }
             item {
-                DiscoverStoriesSection(onStartStory = onContinueJourney)
+                DiscoverStoriesSection(onStartStory = onCreateStory)
             }
             item {
                 Column(
@@ -129,7 +139,8 @@ private fun HomeHeroHeader(
     displayName: String,
     profileDescription: String,
     onProfile: () -> Unit,
-    onContinue: () -> Unit
+    latestStory: LibraryStory?,
+    onContinue: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -149,18 +160,19 @@ private fun HomeHeroHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
-                    .semantics { contentDescription = profileDescription },
+                    .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.TextButton(
                     onClick = onProfile,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().semantics {
+                        contentDescription = profileDescription
+                    },
                     contentPadding = PaddingValues(0.dp)
                 ) {
-                    Text(stringResource(R.string.home_avatar_illustration))
+                    Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
                 }
             }
             Text(
@@ -174,12 +186,12 @@ private fun HomeHeroHeader(
                 fontWeight = FontWeight.SemiBold
             )
         }
-        ContinueCard(onContinue = onContinue)
+        if (latestStory != null) ContinueCard(latestStory) { onContinue(latestStory.id) }
     }
 }
 
 @Composable
-private fun ContinueCard(onContinue: () -> Unit) {
+private fun ContinueCard(story: LibraryStory, onContinue: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -197,7 +209,19 @@ private fun ContinueCard(onContinue: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            CheckpointMapIllustration()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = 3.dp),
+            ) {
+                Image(
+                    painter = painterResource(storyThemeVisual(story.themeId).coverRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.small),
+                )
+                Text(story.title, style = MaterialTheme.typography.titleSmall, color = KidoInk)
+            }
             Button(
                 onClick = onContinue,
                 modifier = Modifier
@@ -213,76 +237,6 @@ private fun ContinueCard(onContinue: () -> Unit) {
                 Text(stringResource(R.string.continue_journey))
             }
         }
-    }
-}
-
-@Composable
-private fun CheckpointMapIllustration() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(112.dp)
-            .clip(RoundedCornerShape(14.dp))
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFFB9E6EE), Color(0xFF9BCB7D))))
-        ) {
-            val w = size.width
-            val h = size.height
-            val hill = Path().apply {
-                moveTo(0f, h * 0.58f)
-                cubicTo(w * 0.18f, h * 0.28f, w * 0.32f, h * 0.52f, w * 0.48f, h * 0.36f)
-                cubicTo(w * 0.70f, h * 0.18f, w * 0.83f, h * 0.55f, w, h * 0.34f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
-            }
-            drawPath(hill, Color(0xFF8BBE72))
-            drawCircle(Color(0xFF6FAE65), radius = h * 0.2f, center = androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.55f))
-            drawCircle(Color(0xFFA8CE78), radius = h * 0.18f, center = androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.72f))
-            val route = Path().apply {
-                moveTo(w * 0.08f, h * 0.86f)
-                cubicTo(w * 0.24f, h * 0.62f, w * 0.32f, h * 0.90f, w * 0.43f, h * 0.62f)
-                cubicTo(w * 0.55f, h * 0.32f, w * 0.60f, h * 0.74f, w * 0.75f, h * 0.48f)
-                cubicTo(w * 0.86f, h * 0.28f, w * 0.88f, h * 0.42f, w * 0.92f, h * 0.27f)
-            }
-            drawPath(
-                route,
-                color = Color(0xFFF9E6A7),
-                style = Stroke(width = h * 0.13f, cap = StrokeCap.Round)
-            )
-            drawPath(
-                route,
-                color = Color(0xFFFFF3CC),
-                style = Stroke(width = h * 0.035f, cap = StrokeCap.Round)
-            )
-            drawLine(
-                color = Color.White,
-                start = androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.18f),
-                end = androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.48f),
-                strokeWidth = h * 0.025f
-            )
-            val flag = Path().apply {
-                moveTo(w * 0.82f, h * 0.18f)
-                lineTo(w * 0.94f, h * 0.21f)
-                lineTo(w * 0.82f, h * 0.31f)
-                close()
-            }
-            drawPath(flag, Color(0xFFD95645))
-        }
-        Text(
-            text = stringResource(R.string.home_checkpoint_label),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 8.dp, end = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.9f))
-                .padding(horizontal = 7.dp, vertical = 3.dp),
-            color = KidoInk,
-            style = MaterialTheme.typography.labelSmall
-        )
     }
 }
 
@@ -412,10 +366,11 @@ private fun DailyChallengeCard() {
 
 @Composable
 @Preview(showBackground = true)
-private fun HomeScreenPreview() {
+internal fun HomeScreenPreview() {
     KidoQuestTheme {
         HomeScreen(
-            displayName = "",
+            displayName = "Bông",
+            latestStory = LibraryStory("session-demo", "Chiếc đèn trong rừng", "forest"),
             onProfile = {},
             onCreateStory = {},
             onContinueJourney = {},

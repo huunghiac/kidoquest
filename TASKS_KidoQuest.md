@@ -20,16 +20,16 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 | Trạng thái | Task | Kết quả hiện có hoặc việc còn thiếu |
 |---|---|---|
-| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007, KQ-008, KQ-009, KQ-010, KQ-011, KQ-012, KQ-013, KQ-014 | Express/MongoDB, xác thực, pilot AI/TTS và luồng API tạo cảnh, chọn nhánh, tải lại MP3 đã kiểm chứng; luồng UI, theme, assets và prototype Compose đã hoàn thành. |
-| Đang làm | KQ-001, KQ-006, KQ-019–KQ-021, KQ-026 | **KQ-001/KQ-006:** App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. **Demo sản phẩm:** Trên Pixel_8 đã đi đủ 5 cảnh, phát/tua và chọn lại cảnh kết thúc. Cảnh 2 cần retry qua API. Đã thử đăng nhập, đăng xuất, đăng ký tài khoản khác và mở lại app. KQ-021 còn service/controller, mini-player và phát nền; KQ-026 chưa đóng toàn bộ luồng tài khoản. |
+| Đã xong | KQ-000, KQ-002, KQ-003, KQ-005, KQ-007–KQ-014 | Express/MongoDB, xác thực, pilot AI/TTS, luồng API tạo cảnh/chọn nhánh/tải MP3 và nền giao diện Compose đã kiểm chứng. |
+| Hoàn thành phần E | KQ-019–KQ-028 | Tích hợp và UI Android đã kiểm chứng trên Pixel_8, gồm phát khi khóa màn hình, audio focus, khôi phục tiến độ, phân trang và ẩn/hiện phiên. |
+| Đang làm | KQ-001, KQ-006 | App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. |
 | Hoàn thành phía backend | KQ-015–KQ-018, KQ-029 | API thư viện/tiến độ, retry và hỏi đáp đã kiểm tra bằng MongoDB 8.0.38 và smoke test live. Không đồng nghĩa Android đã nối. |
 | Chờ xác nhận hợp đồng khi tích hợp | KQ-004 | Hợp đồng API đã có; bạn Android rà lại request/response và hành vi lỗi khi nối. `GET /story-options` vẫn là thiết kế. |
-| Đang làm cây hành trình | KQ-023 | Bộ dựng cây và Compose UI đã chạy test. Chờ nối điểm mở cảnh theo `sessionId`/`sceneId`; **Về cảnh trước** không thay cho cây hành trình. |
-| Chưa triển khai trên Android / chưa kiểm chứng toàn sản phẩm | KQ-022, KQ-024–KQ-025, KQ-027–KQ-028, KQ-030, KQ-032–KQ-035, KQ-040 | Còn nối lưu/khôi phục, thư viện, hỏi đáp và retry. [Ca tích hợp](docs/integration-checks.md) ghi bằng chứng tầng API, trạng thái emulator và việc còn thiếu. |
+| Chưa kiểm chứng toàn sản phẩm | KQ-030, KQ-032–KQ-035, KQ-040 | Còn kiểm thử lỗi mạng và vòng đời toàn luồng, kiểm tra máy thật/LAN và nghiệm thu bàn giao. [Ca tích hợp](docs/integration-checks.md) ghi bằng chứng và phạm vi kiểm thử. |
 | Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung. [Kiểm riêng `galaxy-3b` với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3): ca phát lại lỗi và phiên mới đều đạt. Chưa xác nhận chi phí; phụ thuộc KQ-030. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
-Điểm bắt đầu cho bạn Android: [hướng dẫn bàn giao](docs/android-handoff.md). Ưu tiên thư viện/khôi phục, sau đó retry và hỏi đáp; kiểm tra lại trên phiên 5 cảnh và máy thật trước khi chốt tích hợp.
+Điểm bắt đầu cho bạn Android: [hướng dẫn bàn giao](docs/android-handoff.md). Phần E đã hoàn tất trên emulator; kiểm tra máy thật/LAN và các điều kiện nghiệm thu tại Phần F trước khi chốt bàn giao.
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
 
@@ -112,23 +112,38 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
-| [ ] | KQ-019 | Màn thiết lập và tạo phiên | KQ-005, KQ-009, KQ-011 | Compose/ViewModel gọi API thật, hiển thị text/audio đang tạo, chặn gửi trùng và đọc lại operation |
-| [ ] | KQ-020 | Màn cảnh truyện và lựa chọn | KQ-012, KQ-013, KQ-019 | Đúng text/nhánh, tiến độ và hai lựa chọn; xử lý ending/lỗi; recomposition không tạo cảnh mới |
-| [ ] | KQ-021 | Media3 service/controller và mini-player | KQ-014, KQ-019 | Một player owner; phát/dừng/seek/tốc độ, chuyển màn, khóa màn hình và audio focus đúng |
-| [ ] | KQ-022 | Lưu và khôi phục tiến độ nghe | KQ-020, KQ-021 | Thoát/mở lại đúng cảnh và vị trí; revision cũ không ghi đè chuyển cảnh; nghe lại không gọi AI/TTS |
-| [ ] | KQ-023 | Danh sách hành trình phân nhánh và thử lựa chọn khác | KQ-012, KQ-020 | Compose LazyColumn phân cấp chỉ hiện nhánh đã sinh, đánh dấu đường xem; không cần Canvas/graph engine; thử lại không sửa nhánh trước hoặc lẫn audio |
-| [ ] | KQ-024 | Trang chủ và thư viện phiên | KQ-005, KQ-022 | Danh sách theo tài khoản, phân trang/empty state, tiếp tục và ẩn/hiện phiên; một số phiên mẫu hợp lệ |
-| [ ] | KQ-025 | Sheet hỏi đáp theo cảnh | KQ-017, KQ-020 | Gửi câu hỏi, theo dõi operation, hiện answer/evidence hoặc thiếu dữ kiện; đổi cảnh không gắn nhầm câu trả lời |
-| [ ] | KQ-026 | Màn xác thực và tài khoản tối thiểu | KQ-005, KQ-009 | Form/lỗi hợp lệ, restore auth, refresh hết hạn và logout; nội dung riêng không hiện sau đổi tài khoản |
-| [ ] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
-| [ ] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
+| [x] | KQ-019 | Màn thiết lập và tạo phiên | KQ-005, KQ-009, KQ-011 | Compose/ViewModel gọi API thật, hiển thị text/audio đang tạo, chặn gửi trùng và đọc lại operation |
+| [x] | KQ-020 | Màn cảnh truyện và lựa chọn | KQ-012, KQ-013, KQ-019 | Đúng text/nhánh, tiến độ và hai lựa chọn; xử lý ending/lỗi; recomposition không tạo cảnh mới |
+| [x] | KQ-021 | Media3 service/controller và mini-player | KQ-014, KQ-019 | Một player owner; phát/dừng/seek/tốc độ, chuyển màn, khóa màn hình và audio focus đúng |
+| [x] | KQ-022 | Lưu và khôi phục tiến độ nghe | KQ-020, KQ-021 | Thoát/mở lại đúng cảnh và vị trí; revision cũ không ghi đè chuyển cảnh; nghe lại không gọi AI/TTS |
+| [x] | KQ-023 | Danh sách hành trình phân nhánh và thử lựa chọn khác | KQ-012, KQ-020 | Compose LazyColumn phân cấp chỉ hiện nhánh đã sinh, đánh dấu đường xem; không cần Canvas/graph engine; thử lại không sửa nhánh trước hoặc lẫn audio |
+| [x] | KQ-024 | Trang chủ và thư viện phiên | KQ-005, KQ-022 | Danh sách theo tài khoản, phân trang/empty state, tiếp tục và ẩn/hiện phiên; một số phiên mẫu hợp lệ |
+| [x] | KQ-025 | Sheet hỏi đáp theo cảnh | KQ-017, KQ-020 | Gửi câu hỏi, theo dõi operation, hiện answer/evidence hoặc thiếu dữ kiện; đổi cảnh không gắn nhầm câu trả lời |
+| [x] | KQ-026 | Màn xác thực và tài khoản tối thiểu | KQ-005, KQ-009 | Form/lỗi hợp lệ, restore auth, refresh hết hạn và logout; nội dung riêng không hiện sau đổi tài khoản |
+| [x] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
+| [x] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
 
-### Ghi nhận tích hợp Android–Backend (đang làm)
+### Ghi nhận phần E — bổ sung tích hợp Android
 
-- **KQ-026 (đang làm):** Đã thêm `BuildConfig.API_URL` (`http://10.0.2.2:3000` mặc định debug), `AuthSessionStore` (`SharedPreferences`) và `AuthRepository` (`signup`, `signin`, `refreshSession` dùng `Mutex` chống gọi lặp đồng thời, `authorizedRequest` tự refresh 1 lần khi 401, `logout` thu hồi token server và xóa local). Đã nối `LoginActivity`, `RegisterActivity`, `ProfileActivity`, `MainActivity`, `LibraryActivity` và validate form khớp backend (`email <= 254`, `password <= 256` byte UTF-8). Đã xác nhận đăng nhập thật và dùng token tạo phiên trên Pixel_8; còn kiểm thử live đủ signup, refresh, logout và đổi tài khoản trên app.
-- **KQ-019/KQ-020 (đã demo 3 cảnh):** Android gọi `POST /api/v1/sessions` và API chọn nhánh bằng ID thật với Bearer token, `Idempotency-Key`; theo dõi operation rồi đọc đúng `sceneId`. Khóa nút trong lúc mở cảnh, ẩn lựa chọn ở cảnh cuối. **Về cảnh trước** đọc cảnh cha và cho chọn lại; chưa kiểm thử đường đi 5 cảnh trên app. Android chưa nối API retry KQ-015.
-- **KQ-021 (phát trong màn cảnh):** Media3 phát, tạm dừng, tua MP3 qua backend đã cấu hình, gửi Bearer token cả khi đọc byte range; không theo redirect. Đổi cảnh dừng player cũ; lỗi audio không xóa chữ hoặc lựa chọn. Chưa làm service/controller, mini-player, phát nền hay lưu vị trí nghe.
+- **KQ-019:** Tạo phiên Compose đã gọi API thật, giữ Idempotency-Key, theo dõi operation và chặn `create`/`choose` khi đang xử lý.
+- **KQ-020:** Màn cảnh giữ scene ID, hai lựa chọn, cảnh kết thúc, lỗi text/audio và `openParent`; recomposition không gửi lại API lựa chọn.
+- **KQ-021:** Một ExoPlayer trong `MediaSessionService`, dùng chung giữa màn cảnh, mini-player và điều khiển hệ thống. Khi cảnh mới chưa có audio, app dừng và bỏ audio cảnh trước. Với WAV fixture qua API xác thực và MongoDB, Pixel_8 vẫn phát khi tắt màn hình và khi Keyguard đang hiển thị. Lệnh pause qua media session hoạt động khi đang khóa.
+- **KQ-022:** Service tuần tự hóa ghi tiến độ, ràng buộc bản ghi theo tài khoản và kiểm tra revision. Mở lại dùng cùng dữ liệu phiên để xác định cảnh/vị trí. Trên Pixel_8, dừng tiến trình rồi mở lại từ thư viện khôi phục cảnh 2 tại 7.770 ms. Sau khi mở lại và đi tới cảnh kết đã lưu, backend vẫn có 4 cảnh và 0 tác vụ sinh nội dung cho phiên thử.
+- **KQ-023:** `SavedJourneyScreen` đã được mở từ màn cảnh, chỉ đọc cây scene đã lưu; mở cảnh cũ không tạo tác vụ và callback thử nhánh gọi API/Idempotency hiện có.
+- **KQ-024:** Thư viện tải theo `nextCursor` và bộ lọc hiện/ẩn của API, có thao tác hiện lại và tải lại khi lỗi. Trang chủ lấy phiên gần nhất của tài khoản và mở trực tiếp theo `sessionId`. Các bìa mẫu ở mục khám phá mở thiết lập hành trình mới.
+- **KQ-025:** Sheet hỏi đáp Compose đã gửi `POST questions`, theo dõi operation, đọc câu trả lời/evidence hoặc lịch sử theo cảnh. Chưa chạy live Gemini trên app.
+- **KQ-026:** Form đăng nhập/đăng ký, restore session sau force-stop, refresh 401, logout và account isolation đã được kiểm thử bằng unit test và luồng UI trên Pixel_8; signup, logout, tạo tài khoản khác và mở lại app đều hoạt động. Unit test xác nhận request/progress không dùng token hoặc snapshot tài khoản khác; kiểm tra API trước đó xác nhận tài khoản khác không đọc được phiên cũ.
+- **KQ-027:** Đã rà và áp dụng edge-to-edge/insets, `adjustResize`, cuộn màn hình có nhập liệu, trạng thái loading/lỗi và nhãn TalkBack cho điều khiển player/seek; font theo `sp`, nội dung truyện cuộn được. Trên Pixel_8 đã thử fontScale 1.5 ở 320x640dp, bật TalkBack và kiểm tra nhãn, nhập liệu/Back, cùng xoay form và xác nhận nickname được giữ.
+- **KQ-028:** Dùng bộ minh họa đã chốt trong [UI_ASSETS.md](docs/UI_ASSETS.md). Cảnh, giọng đọc và lựa chọn cùng cuộn, điều khiển có thể xuống dòng và trạng thái đang mở cảnh nằm gần nút chọn. Đã quan sát các trạng thái sẵn sàng, đệm audio và cảnh kết có lỗi giọng đọc trên Pixel_8, cùng trình phát ở 320 × 640 dp với chữ 150%.
+- Bằng chứng build: `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` (14 test) và `lintDebug` thành công. 13 instrumentation test trên Pixel_8 AVD (Android 16) đạt, gồm tranh audio focus, kết nối lại controller và xung đột revision.
+
+### Ghi nhận demo API sản phẩm và giới hạn kiểm thử
+
+- **KQ-026 (đã kiểm tra):** `BuildConfig.API_URL`, `AuthSessionStore` và `AuthRepository` đã nối với các màn đăng nhập/đăng ký/hồ sơ/trang chủ/thư viện; có restore, refresh có mutex, logout thu hồi server/xóa local và lỗi hiển thị. Trên Pixel_8 đã đăng ký, đăng nhập, đăng xuất, đổi sang tài khoản khác và xác nhận profile mới; force-stop/mở lại app giữ đúng session. Unit test bao phủ refresh 401, logout khi access token hết hạn/server lỗi và ngăn request bằng token tài khoản khác.
+- **KQ-019/KQ-020 (demo API sản phẩm trước đó):** Android gọi `POST /api/v1/sessions` và API chọn nhánh bằng ID thật với Bearer token, `Idempotency-Key`; theo dõi operation rồi đọc đúng `sceneId`. Khóa nút trong lúc mở cảnh, ẩn lựa chọn ở cảnh cuối. **Về cảnh trước** đọc cảnh cha và cho chọn lại. Bằng chứng demo 3 cảnh bên dưới là lượt kiểm thử cũ; kiểm tra Phần E mới nhất được ghi riêng phía trên.
+- **KQ-021/KQ-022:** Bằng chứng tích hợp trên Pixel_8 dùng audio fixture phục vụ qua endpoint thật, cùng mã xác thực và byte range dùng cho MP3 sản phẩm. Xem [kiểm thử tích hợp](docs/integration-checks.md#kq-021kq-022kq-024kq-028--kiểm-thử-phần-e-trên-pixel_8).
 - **Bằng chứng demo Pixel_8:** Phiên **Rừng xanh – Giúp đỡ bạn bè – 3 cảnh** qua API sản phẩm `http://10.0.2.2:3000`, MongoDB 8.0.38, Gemini `gemini-3.8-flash-n` qua 9Router và Azure `vi-VN-HoaiMyNeural`. Cả 3 MP3 phát được; đã kiểm tra tạm dừng, tua, cảnh cuối không có lựa chọn. Chọn lại cảnh 3 trả đúng nội dung/MP3 đã lưu; MongoDB vẫn có 3 cảnh và 6 tác vụ (3 chữ, 3 audio), không có tác vụ mới. API MP3 trả `401` khi thiếu token, `206` cho Range với byte khớp file gốc; sau chọn lại, nội dung cảnh và MP3 khớp từng byte. Chọn tiếp từ cảnh cuối trả `409 SCENE_ENDED`. `assembleDebug`, `lintDebug`, 7 unit test và 7 instrumentation test trên Pixel_8 đạt. Ảnh và log cục bộ trong `android/build/reports/product-demo/` (không commit, có thể mất khi clean).
+- **Phạm vi đợt kiểm tra này:** Backend `/ready` báo MongoDB connected. Các khóa Gemini và Azure còn trống nên các ca trên bản hiện tại dùng WAV fixture; bằng chứng MP3 Azure thuộc lượt demo trước. Kiểm tra điện thoại thật và LAN thuộc phần F.
 
 ## F. Kiểm chứng và bàn giao — P0
 

@@ -1,6 +1,6 @@
 # Phác luồng và khối bố cục KidoQuest (KQ-007)
 
-Tài liệu thiết kế **KQ-007**, không phải mô tả app đã hoàn thành. Xem [bàn giao Android](android-handoff.md) để biết phần đã chạy và thứ tự tích hợp. Bố cục dùng Material 3, Jetpack Compose và `@Preview`. Payload và hành vi lỗi theo [hợp đồng API](api.md).
+Tài liệu thiết kế **KQ-007**; trạng thái triển khai và kiểm chứng xem trong [bàn giao Android](android-handoff.md) và [bảng task](../TASKS_KidoQuest.md). Bố cục dùng Material 3, Jetpack Compose và `@Preview`. Payload và hành vi lỗi theo [hợp đồng API](api.md).
 
 ## 1. Danh sách màn hình và sheet P0
 

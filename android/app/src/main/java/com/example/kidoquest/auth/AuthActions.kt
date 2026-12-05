@@ -19,8 +19,14 @@ object AuthActions {
         )
     }
 
-    fun openLogin(activity: Activity, sessionExpired: Boolean = false) {
-        AuthSessionStore(activity).clear()
+    fun openLogin(activity: Activity, sessionExpired: Boolean = false, expectedUserId: String? = null) {
+        val store = AuthSessionStore(activity)
+        val current = store.read()
+        if (current != null && current.userId != expectedUserId) {
+            openHome(activity, current)
+            return
+        }
+        store.clear()
         activity.startActivity(
             Intent(activity, LoginActivity::class.java).apply {
                 putExtra(EXTRA_SESSION_EXPIRED, sessionExpired)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
@@ -31,15 +32,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,57 +69,32 @@ import com.example.kidoquest.theme.KidoLibraryBackground
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.theme.KidoSkyBottom
 import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import com.example.kidoquest.ui.storyThemeVisual
 
-private data class LibraryStory(
-    val id: Int,
-    val title: Int,
-    val cover: Int,
-    val progressPercent: Int,
-    val isComplete: Boolean
-)
-
 @Composable
 fun LibraryScreen(
     onHome: () -> Unit,
-    onOpenStory: () -> Unit,
+    onOpenStory: (String) -> Unit,
     onAchievements: () -> Unit,
     onProfile: () -> Unit,
+    stories: List<LibraryStory>? = null,
+    isLoading: Boolean = false,
+    loadError: String? = null,
+    archived: Boolean = false,
+    onToggleArchive: (() -> Unit)? = null,
+    onSetArchived: (String) -> Unit = {},
+    onLoadMore: (() -> Unit)? = null,
+    onReload: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val stories = remember {
-        listOf(
-            LibraryStory(
-                1,
-                R.string.journey_title,
-                storyThemeVisual(null).coverRes,
-                60,
-                false
-            ),
-            LibraryStory(
-                2,
-                R.string.home_squirrel_story,
-                storyThemeVisual("forest").coverRes,
-                100,
-                true
-            ),
-            LibraryStory(
-                3,
-                R.string.home_candy_story,
-                storyThemeVisual("fantasy").coverRes,
-                20,
-                false
-            )
-        )
-    }
-    val hiddenStoryIds = remember { mutableStateListOf<Int>() }
+    val displayStories = stories ?: sampleLibraryStories()
     var searchText by rememberSaveable { mutableStateOf("") }
     val searchQuery = searchText.trim()
-    val visibleStories = stories.filter { story ->
-        story.id !in hiddenStoryIds &&
-            stringResource(story.title).contains(searchQuery, ignoreCase = true)
+    val visibleStories = displayStories.filter { story ->
+        story.title.contains(searchQuery, ignoreCase = true)
     }
 
     Scaffold(
@@ -127,13 +102,16 @@ fun LibraryScreen(
         containerColor = KidoLibraryBackground,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            KidoBottomNavBar(
-                selected = KidoNavTab.LIBRARY,
-                onHome = onHome,
-                onLibrary = {},
-                onAchievements = onAchievements,
-                onProfile = onProfile
-            )
+            Column {
+                StoryPlaybackMiniPlayer()
+                KidoBottomNavBar(
+                    selected = KidoNavTab.LIBRARY,
+                    onHome = onHome,
+                    onLibrary = {},
+                    onAchievements = onAchievements,
+                    onProfile = onProfile
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -145,12 +123,37 @@ fun LibraryScreen(
                 searchText = searchText,
                 onSearchTextChange = { searchText = it }
             )
-            if (visibleStories.isEmpty()) {
+            if (onToggleArchive != null) {
+                TextButton(
+                    onClick = onToggleArchive,
+                    enabled = !isLoading,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                ) {
+                    Text(if (archived) "Về hành trình đang hiện" else "Xem hành trình đã ẩn")
+                }
+            }
+            loadError?.let { message ->
+                Text(
+                    text = message,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onReload, modifier = Modifier.padding(horizontal = 14.dp)) {
+                    Text("Tải lại")
+                }
+            }
+            if (isLoading && displayStories.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(color = KidoGreen)
+                }
+            } else if (visibleStories.isEmpty() && onLoadMore == null) {
                 LibraryEmptyState(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    isSearchEmpty = searchQuery.isNotEmpty()
+                    isSearchEmpty = searchQuery.isNotEmpty(),
+                    archived = archived,
                 )
             } else {
                 LazyColumn(
@@ -168,23 +171,29 @@ fun LibraryScreen(
                     items(visibleStories, key = { it.id }) { story ->
                         LibraryStoryCard(
                             story = story,
-                            onOpen = onOpenStory,
-                            onHide = { hiddenStoryIds.add(story.id) }
+                            onOpen = { onOpenStory(story.id) },
+                            archived = archived,
+                            onSetArchived = { onSetArchived(story.id) },
                         )
                     }
-                    item {
-                        Text(
-                            text = stringResource(R.string.library_demo_notice),
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    if (onLoadMore != null) {
+                        item {
+                            TextButton(onClick = onLoadMore, enabled = !isLoading, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (isLoading) "Đang tải…" else "Tải thêm hành trình")
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private fun sampleLibraryStories(): List<LibraryStory> = listOf(
+    LibraryStory("sample-1", "Hành trình của Rùa con", "forest"),
+    LibraryStory("sample-2", "Cuộc phiêu lưu của Sóc", "forest"),
+    LibraryStory("sample-3", "Vương quốc kẹo ngọt", "fantasy"),
+)
 
 @Composable
 private fun LibraryHeader(
@@ -213,10 +222,7 @@ private fun LibraryHeader(
                     .background(Color.White.copy(alpha = 0.9f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    stringResource(R.string.home_avatar_illustration),
-                    fontSize = 21.sp
-                )
+                Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
             }
             Text(
                 stringResource(R.string.library_title_for_child),
@@ -229,6 +235,7 @@ private fun LibraryHeader(
             value = searchText,
             onValueChange = onSearchTextChange,
             modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.library_search_label)) },
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             leadingIcon = {
                 Icon(
@@ -253,7 +260,8 @@ private fun LibraryHeader(
 @Composable
 private fun LibraryEmptyState(
     modifier: Modifier,
-    isSearchEmpty: Boolean
+    isSearchEmpty: Boolean,
+    archived: Boolean = false,
 ) {
     Box(modifier.padding(20.dp), contentAlignment = Alignment.Center) {
         Card(
@@ -273,7 +281,7 @@ private fun LibraryEmptyState(
                     fontSize = 42.sp
                 )
                 Text(
-                    stringResource(
+                    if (archived && !isSearchEmpty) "Chưa có hành trình đã ẩn" else stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results_title
                         else R.string.library_empty_title
                     ),
@@ -281,7 +289,7 @@ private fun LibraryEmptyState(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
+                if (!archived || isSearchEmpty) Text(
                     stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results
                         else R.string.library_empty_state
@@ -299,7 +307,8 @@ private fun LibraryEmptyState(
 private fun LibraryStoryCard(
     story: LibraryStory,
     onOpen: () -> Unit,
-    onHide: () -> Unit
+    archived: Boolean,
+    onSetArchived: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val optionsDescription = stringResource(R.string.library_options_description)
@@ -318,10 +327,10 @@ private fun LibraryStoryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    painter = painterResource(story.cover),
+                    painter = painterResource(storyThemeVisual(story.themeId).coverRes),
                     contentDescription = stringResource(
                         R.string.home_cover_description,
-                        stringResource(story.title)
+                        story.title
                     ),
                     modifier = Modifier
                         .size(56.dp)
@@ -335,29 +344,17 @@ private fun LibraryStoryCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = stringResource(story.title),
+                        text = story.title,
                         color = KidoInk,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LinearProgressIndicator(
-                            progress = { story.progressPercent / 100f },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = if (story.isComplete) KidoBlue else KidoGreen,
-                            trackColor = Color(0xFFE7E9ED)
-                        )
-                        Text(
-                            stringResource(R.string.library_progress_percent, story.progressPercent),
-                            modifier = Modifier.padding(start = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.library_saved_session),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
                 Box {
                     IconButton(
@@ -377,10 +374,10 @@ private fun LibraryStoryCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.library_hide)) },
+                            text = { Text(if (archived) "Hiện lại" else stringResource(R.string.library_hide)) },
                             onClick = {
                                 menuExpanded = false
-                                onHide()
+                                onSetArchived()
                             }
                         )
                     }
@@ -399,10 +396,7 @@ private fun LibraryStoryCard(
                 contentPadding = PaddingValues(vertical = 0.dp)
             ) {
                 Text(
-                    stringResource(
-                        if (story.isComplete) R.string.library_completed
-                        else R.string.continue_journey
-                    ),
+                    stringResource(R.string.library_resume),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -413,13 +407,15 @@ private fun LibraryStoryCard(
 
 @Preview(showBackground = true)
 @Composable
-private fun LibraryScreenPreview() {
+internal fun LibraryScreenPreview() {
     KidoQuestTheme {
         LibraryScreen(
             onHome = {},
-            onOpenStory = {},
+            onOpenStory = { _ -> },
             onAchievements = {},
-            onProfile = {}
+            onProfile = {},
+            onToggleArchive = {},
+            onLoadMore = {},
         )
     }
 }

@@ -62,6 +62,14 @@ class AuthSessionStore(private val prefs: SharedPreferences) {
         prefs.edit().clear().apply()
     }
 
+    fun registerListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     private companion object {
         const val PREFS_NAME = "kidoquest_auth"
         const val KEY_USER_ID = "user_id"
@@ -76,6 +84,11 @@ sealed interface AuthResult {
     data class Success(val session: AuthSession) : AuthResult
     data class Error(val message: String, val unauthorized: Boolean = false) : AuthResult
 }
+
+data class LogoutResult(
+    val serverRevoked: Boolean,
+    val message: String? = null,
+)
 
 data class AuthPayload(
     val userId: String? = null,
@@ -162,7 +175,9 @@ class AuthRepository(
 ) {
     constructor(context: Context) : this(AuthSessionStore(context))
 
-    private val refreshMutex = Mutex()
+    private companion object {
+        val sessionMutex = Mutex()
+    }
 
     fun currentSession(): AuthSession? = store.read()
 
@@ -208,7 +223,7 @@ class AuthRepository(
                     accessToken = payload.accessToken,
                     refreshToken = payload.refreshToken,
                 )
-                store.save(session)
+                sessionMutex.withLock { store.save(session) }
                 AuthResult.Success(session)
             } else {
                 AuthResult.Error(
@@ -216,6 +231,8 @@ class AuthRepository(
                     unauthorized = response.code == 401,
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: IOException) {
             AuthResult.Error("Không kết nối được máy chủ xác thực.")
         } catch (_: Exception) {
@@ -223,21 +240,28 @@ class AuthRepository(
         }
     }
 
-    suspend fun refreshSession(failedAccessToken: String? = null): AuthResult = refreshMutex.withLock {
+    suspend fun refreshSession(failedAccessToken: String? = null): AuthResult = sessionMutex.withLock {
+        refreshSessionLocked(failedAccessToken)
+    }
+
+    private suspend fun refreshSessionLocked(failedAccessToken: String?): AuthResult {
         val current = store.read()
-            ?: return@withLock AuthResult.Error("Phiên đăng nhập không tồn tại.", unauthorized = true)
+            ?: return AuthResult.Error("Phiên đăng nhập không tồn tại.", unauthorized = true)
         if (failedAccessToken != null && current.accessToken != failedAccessToken) {
-            return@withLock AuthResult.Success(current)
+            return AuthResult.Success(current)
         }
         if (baseUrl.isBlank()) {
-            return@withLock AuthResult.Error("Máy chủ xác thực chưa được cấu hình.")
+            return AuthResult.Error("Máy chủ xác thực chưa được cấu hình.")
         }
-        return@withLock try {
+        return try {
             val response = transport.request(
                 url = "$baseUrl/api/v1/auth/refresh",
                 method = "POST",
                 bodyJson = jsonObjectOf("refreshToken" to current.refreshToken),
             )
+            if (store.read() != current) {
+                return AuthResult.Error("Phiên đăng nhập đã thay đổi.", unauthorized = true)
+            }
             val payload = response.authPayload
             if (response.code in 200..299 && payload != null) {
                 store.updateTokens(payload.accessToken, payload.refreshToken)
@@ -269,24 +293,36 @@ class AuthRepository(
         method: String = "GET",
         bodyJson: String? = null,
         extraHeaders: Map<String, String> = emptyMap(),
+        expectedUserId: String? = null,
     ): ApiResponse {
         val session = store.read()
             ?: return ApiResponse(401, null, errorCode = "UNAUTHORIZED", errorMessage = "Phiên đăng nhập đã hết hạn.")
+        if (expectedUserId != null && session.userId != expectedUserId) {
+            return ApiResponse(401, null, errorCode = "ACCOUNT_CHANGED", errorMessage = "Tài khoản đã thay đổi.")
+        }
         val first = transport.request(
             url = baseUrl + path,
             method = method,
             bodyJson = bodyJson,
             headers = extraHeaders + ("Authorization" to "Bearer ${session.accessToken}"),
         )
+        if (store.read()?.userId != session.userId) return accountChanged()
         if (first.code != 401) return first
 
         return when (val refreshed = refreshSession(failedAccessToken = session.accessToken)) {
-            is AuthResult.Success -> transport.request(
-                url = baseUrl + path,
-                method = method,
-                bodyJson = bodyJson,
-                headers = extraHeaders + ("Authorization" to "Bearer ${refreshed.session.accessToken}"),
-            )
+            is AuthResult.Success -> {
+                if (refreshed.session.userId != session.userId) {
+                    accountChanged()
+                } else {
+                    val response = transport.request(
+                        url = baseUrl + path,
+                        method = method,
+                        bodyJson = bodyJson,
+                        headers = extraHeaders + ("Authorization" to "Bearer ${refreshed.session.accessToken}"),
+                    )
+                    if (store.read()?.userId == session.userId) response else accountChanged()
+                }
+            }
             is AuthResult.Error -> ApiResponse(
                 code = if (refreshed.unauthorized) 401 else 503,
                 json = null,
@@ -297,34 +333,60 @@ class AuthRepository(
         }
     }
 
-    suspend fun logout() {
+    private fun accountChanged() = ApiResponse(
+        code = 401,
+        json = null,
+        errorCode = "ACCOUNT_CHANGED",
+        errorMessage = "Tài khoản đã thay đổi. Hãy tải lại nội dung.",
+    )
+
+    suspend fun logout(): LogoutResult = sessionMutex.withLock { logoutLocked() }
+
+    private suspend fun logoutLocked(): LogoutResult {
         val session = store.read()
+        if (session == null) return LogoutResult(serverRevoked = true)
         try {
-            if (session != null && baseUrl.isNotBlank()) {
-                val first = transport.request(
-                    url = "$baseUrl/api/v1/auth/logout",
-                    method = "POST",
-                    bodyJson = jsonObjectOf("refreshToken" to session.refreshToken),
-                    headers = mapOf("Authorization" to "Bearer ${session.accessToken}"),
-                )
-                if (first.code == 401) {
-                    val refreshed = refreshSession(failedAccessToken = session.accessToken)
-                    if (refreshed is AuthResult.Success) {
-                        transport.request(
-                            url = "$baseUrl/api/v1/auth/logout",
-                            method = "POST",
-                            bodyJson = jsonObjectOf("refreshToken" to refreshed.session.refreshToken),
-                            headers = mapOf("Authorization" to "Bearer ${refreshed.session.accessToken}"),
-                        )
+            if (baseUrl.isBlank()) {
+                return LogoutResult(false, "Chưa kết nối máy chủ để thu hồi phiên đăng nhập.")
+            }
+
+            var logoutSession = session
+            var response = sendLogout(logoutSession)
+            if (response.code == 401) {
+                when (val refreshed = refreshSessionLocked(failedAccessToken = session.accessToken)) {
+                    is AuthResult.Success -> {
+                        if (refreshed.session.userId != session.userId) {
+                            return LogoutResult(false, "Tài khoản đã đổi trước khi hoàn tất đăng xuất.")
+                        }
+                        logoutSession = refreshed.session
+                        response = sendLogout(logoutSession)
                     }
+                    is AuthResult.Error -> return LogoutResult(false, refreshed.message)
                 }
             }
-        } catch (_: Exception) {
-            // Always revoke local state even when server is unreachable.
+            return if (response.code in 200..299) {
+                LogoutResult(serverRevoked = true)
+            } else {
+                LogoutResult(
+                    serverRevoked = false,
+                    message = response.errorMessage ?: "Máy chủ chưa xác nhận đăng xuất.",
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            return LogoutResult(false, "Không kết nối được máy chủ; phiên trên thiết bị đã bị xóa.")
         } finally {
             store.clear()
         }
     }
+
+    private suspend fun sendLogout(session: AuthSession): ApiResponse = transport.request(
+        url = "$baseUrl/api/v1/auth/logout",
+        method = "POST",
+        bodyJson = jsonObjectOf("refreshToken" to session.refreshToken),
+        headers = mapOf("Authorization" to "Bearer ${session.accessToken}"),
+    )
 }
 
 private fun jsonObjectOf(vararg fields: Pair<String, String>): String =

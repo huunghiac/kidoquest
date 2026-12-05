@@ -286,7 +286,8 @@ fun RegisterScreen(
                         emailError = R.string.error_invalid_email
                     trimmedEmail.length > 254 ->
                         emailError = R.string.error_email_too_long
-                    password.length < 8 -> passwordError = R.string.error_short_password
+                    password.isBlank() -> passwordError = R.string.error_required_password
+                    password.codePointCount(0, password.length) < 8 -> passwordError = R.string.error_short_password
                     password.toByteArray(Charsets.UTF_8).size > 256 ->
                         passwordError = R.string.error_password_too_long
                     password != confirmPassword ->
@@ -731,9 +732,7 @@ private fun AuthTextField(
         TextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
+            modifier = Modifier.fillMaxWidth(),
             placeholder = {
                 Text(
                     placeholder,
@@ -922,7 +921,7 @@ private fun DemoNotice(text: String) {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun LoginScreenPreview() {
+internal fun LoginScreenPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
@@ -949,7 +948,7 @@ private fun LoginErrorPreview() {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun ForgotPasswordScreenPreview() {
+internal fun ForgotPasswordScreenPreview() {
     KidoQuestTheme {
         ForgotPasswordScreen(onBackToLogin = {}, onResetAttempt = {})
     }
@@ -957,7 +956,7 @@ private fun ForgotPasswordScreenPreview() {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun RegisterScreenPreview() {
+internal fun RegisterScreenPreview() {
     KidoQuestTheme {
         RegisterScreen(
             onOpenLogin = {},

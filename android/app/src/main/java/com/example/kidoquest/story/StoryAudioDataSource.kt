@@ -15,7 +15,7 @@ import java.net.URL
 /** Streams one backend scene, without ever forwarding its credentials through a redirect. */
 @UnstableApi
 internal class StoryAudioDataSource(
-    private val url: String,
+    private val apiBaseUrl: String,
     private val accessToken: () -> String?,
     private val refresh: (String) -> String?,
 ) : BaseDataSource(true) {
@@ -23,19 +23,33 @@ internal class StoryAudioDataSource(
     private var stream: InputStream? = null
     private var opened = false
     private var remaining = C.LENGTH_UNSET.toLong()
+    private var requestUrl: String? = null
 
     override fun open(dataSpec: DataSpec): Long {
-        if (dataSpec.uri.toString() != url || dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET) {
+        val url = dataSpec.uri.toString()
+        val authenticated = apiBaseUrl.isNotBlank() && url.startsWith("$apiBaseUrl/api/v1/")
+        if ((dataSpec.uri.scheme != "http" && dataSpec.uri.scheme != "https") ||
+            dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET
+        ) {
             throw IOException("Invalid scene audio request")
         }
         transferInitializing(dataSpec)
         try {
-            val token = accessToken() ?: throw IOException("No session for scene audio")
-            var response = connect(dataSpec, token)
-            if (response.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            val token = if (authenticated) {
+                accessToken() ?: throw IOException("No session for scene audio")
+            } else {
+                null
+            }
+            requestUrl = url
+            var response = connect(dataSpec, url, token)
+            if (authenticated && response.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
                 response.disconnect()
                 connection = null
-                response = connect(dataSpec, refresh(token) ?: throw IOException("Scene audio session expired"))
+                response = connect(
+                    dataSpec,
+                    url,
+                    refresh(checkNotNull(token)) ?: throw IOException("Scene audio session expired"),
+                )
             }
             val code = response.responseCode
             if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
@@ -60,13 +74,13 @@ internal class StoryAudioDataSource(
         }
     }
 
-    private fun connect(spec: DataSpec, token: String): HttpURLConnection =
+    private fun connect(spec: DataSpec, url: String, token: String?): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).also { http ->
             connection = http
             http.instanceFollowRedirects = false
             http.connectTimeout = 5000
             http.readTimeout = 8000
-            http.setRequestProperty("Authorization", "Bearer $token")
+            token?.let { http.setRequestProperty("Authorization", "Bearer $it") }
             http.setRequestProperty("Accept-Encoding", "identity")
             HttpUtil.buildRangeRequestHeader(spec.position, spec.length)?.let { http.setRequestProperty("Range", it) }
         }
@@ -82,7 +96,7 @@ internal class StoryAudioDataSource(
         return read
     }
 
-    override fun getUri(): Uri? = connection?.let { Uri.parse(url) }
+    override fun getUri(): Uri? = connection?.let { Uri.parse(requestUrl.orEmpty()) }
 
     override fun getResponseHeaders(): Map<String, List<String>> =
         connection?.headerFields?.filterKeys { it != null }.orEmpty()
@@ -94,6 +108,7 @@ internal class StoryAudioDataSource(
             stream = null
             connection?.disconnect()
             connection = null
+            requestUrl = null
             if (opened) {
                 opened = false
                 transferEnded()

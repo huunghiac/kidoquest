@@ -8,8 +8,8 @@
 - **Đã triển khai KQ-011:** API có xác thực tạo phiên và lưu cảnh đầu vào MongoDB. Chạy bằng `npm start` với MongoDB và 9Router. Xem [hợp đồng](../docs/api.md#trạng-thái-triển-khai-kq-011).
 - **Đã triển khai KQ-012:** [API chọn nhánh](../docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) sinh cảnh con theo lựa chọn và trả ngay cảnh đã lưu khi chọn lại.
 - **Đã triển khai KQ-014:** Cảnh đầu và cảnh con mới tự tạo MP3 từ text đã lưu. API phát có xác thực và hỗ trợ seek. Xem [audio theo cảnh](../docs/api.md#audio-theo-cảnh-kq-014).
-- **Demo Android:** Chọn nhánh và phát MP3 có xác thực đã chạy trên Pixel_8 Emulator qua API sản phẩm. Xem [cách chạy](../README.md#demo-trong-android-studio).
-- **Sẵn cho Android nối:** [Bàn giao Android](../docs/android-handoff.md) ghi thứ tự nối thư viện/vị trí nghe, retry và hỏi đáp. Demo Pixel_8 chưa nối các API này.
+- **Android:** App Compose đã nối API truyện, xác thực, thư viện/tiến độ và hỏi đáp; Media3 phát audio qua endpoint xác thực. Xem [bàn giao Android](../docs/android-handoff.md) và [bằng chứng tích hợp](../docs/integration-checks.md).
+- **Giới hạn kiểm thử:** Fixture audio kiểm tra tích hợp và playback, không chứng minh pipeline Gemini/Azure. Cấu hình riêng khóa AI/TTS trong `.env` để chạy nội dung thật.
 
 ## Cài đặt và chạy backend
 

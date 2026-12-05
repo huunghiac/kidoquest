@@ -2,7 +2,7 @@ package com.example.kidoquest.story
 
 internal const val JOURNEY_SCENE_CAP = 15
 
-internal data class JourneyScene(
+data class JourneyScene(
     val id: String,
     val parentSceneId: String?,
     val sourceChoiceId: String?,

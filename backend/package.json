@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "test": "node --test",
+    "usage:report": "node --env-file-if-exists=.env scripts/usage-report.js",
     "pilot:story": "node --env-file-if-exists=.env scripts/pilot-story.js",
     "pilot:tts": "node --env-file-if-exists=.env scripts/pilot-tts.js",
     "pilot:api": "node --env-file-if-exists=.env scripts/pilot-api.js",

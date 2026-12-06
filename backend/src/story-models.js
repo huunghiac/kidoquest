@@ -106,7 +106,21 @@ export function createStoryModels(connection) {
   }, { timestamps: true });
   question.index({ ownerId: 1, sessionId: 1, sceneId: 1, createdAt: -1, _id: -1 });
 
+  const usageCount = { type: Number, default: null, min: 0, validate: value => value === null || Number.isSafeInteger(value) };
+  const usage = new Schema({
+    ...reference, sceneId: optionalId, operationId: id,
+    attempt: { type: Number, required: true, min: 1, max: 3, validate: Number.isInteger },
+    kind: { ...string, enum: ['opening', 'branch', 'answer', 'tts'] },
+    provider: { ...string, enum: ['ai', 'azure_tts'] },
+    outcome: { ...string, enum: ['ok', 'rejected', 'failed', 'interrupted'] },
+    model: { type: String, maxlength: 128, default: null }, promptVersion: String,
+    promptTokens: usageCount, completionTokens: usageCount, totalTokens: usageCount, characters: usageCount,
+    latencyMs: { ...usageCount, required: true },
+  }, { timestamps: { createdAt: true, updatedAt: false }, bufferCommands: false });
+  usage.index({ createdAt: -1 });
+  usage.index({ sessionId: 1, createdAt: -1 });
+
   return Object.fromEntries(Object.entries({ StorySession: session, StoryScene: scene,
-    GenerationOperation: operation, SceneQuestion: question })
+    GenerationOperation: operation, SceneQuestion: question, AiUsage: usage })
     .map(([name, schema]) => [name, connection.models[name] ?? connection.model(name, schema)]));
 }

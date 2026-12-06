@@ -222,6 +222,9 @@ test('audio-only retry preserves text, joins duplicate attempts and stops after 
   assert.equal(after.audio.status, 'failed');
   assert.equal(api.spoken.length, 3);
   assert.equal(api.calls.opening, 1);
+  const usage = await api.connection.models.AiUsage.find({ sessionId, kind: 'tts' }).sort({ attempt: 1 }).lean();
+  assert.deepEqual(usage.map(row => [row.attempt, row.outcome]), [[1, 'failed'], [2, 'failed'], [3, 'failed']]);
+  assert.equal(new Set(usage.map(row => String(row.operationId))).size, 3);
 });
 
 test('storage failure keeps text and retries with an already saved complete file', dbOptions, async t => {
@@ -256,6 +259,17 @@ test('storage failure keeps text and retries with an already saved complete file
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytesFor(initial.text));
   assert.equal(api.spoken.length, 1);
   assert.equal(api.calls.opening, 1);
+  const usage = await api.connection.models.AiUsage.find({ sessionId, kind: 'tts' }).lean();
+  assert.equal(usage.length, 1);
+  const [row] = usage;
+  assert.equal(String(row.sceneId), initial.id);
+  assert.equal(String(row.operationId), first.result.audioOperationId);
+  assert.equal(row.attempt, 1);
+  assert.equal(row.provider, 'azure_tts');
+  assert.equal(row.model, voice);
+  assert.equal(row.outcome, 'ok');
+  assert.equal(row.characters, initial.text.length);
+  assert.equal(row.totalTokens, null);
 });
 
 test('a saved scene without audio can queue once via the product route', dbOptions, async t => {

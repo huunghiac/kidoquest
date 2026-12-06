@@ -34,6 +34,26 @@ docker run --rm --name kidoquest-mongo -p 127.0.0.1:27017:27017 -v kidoquest-mon
 
 Thêm `MONGODB_URI=mongodb://127.0.0.1:27017/kidoquest` vào `.env`, rồi chạy hoặc khởi động lại backend.
 
+## Báo cáo request và token
+
+Backend sản phẩm ghi `AiUsage` vào MongoDB khi gọi AI cho cảnh đầu, nhánh, hỏi đáp hoặc khi gọi TTS. Các lần thử lại được đếm riêng; gửi lại request cùng `Idempotency-Key`, đọc kết quả đã lưu hoặc dùng lại MP3 không phát sinh lượt mới nếu không gọi provider. Không tính tiền.
+
+Chạy từ thư mục backend với `MONGODB_URI` trỏ đúng database đang dùng (`.env` hoặc biến môi trường):
+
+```powershell
+npm run usage:report
+npm run usage:report -- --since 2026-12-01
+npm run usage:report -- --session 507f1f77bcf86cd799439011 --json
+npm run --silent usage:report -- --json | Out-File -Encoding utf8 build/usage.json
+```
+
+Thay ID mẫu bằng ID phiên cần xem. Tạo thư mục `build/` trước khi xuất nếu chưa có. `--since` nhận ngày UTC hoặc timestamp ISO có múi giờ; có thể dùng cùng `--session`. Mặc định in Markdown theo loại tác vụ và model/giọng; JSON trả cùng số liệu. Không có endpoint hay màn hình quản trị.
+
+- Request là lượt backend thử gọi provider, không phải lượt Android gọi API hay số lượt nội bộ của router. `OK` nghĩa là kết quả provider được chấp nhận, không bảo đảm bước lưu/upload sau đó thành công.
+- Token lấy từ router, không tự ước lượng. Tổng chỉ cộng giá trị đã biết; bảng đếm riêng lượt AI thiếu tổng token. Dấu `—`/`null` là không có số liệu, khác `0`. p50/p95 đo lời gọi, tính cả lượt lỗi/gián đoạn được ghi.
+- Ký tự TTS tính theo độ dài chuỗi JS trước khi bọc SSML, không phải số tính phí của Azure.
+- Không backfill. Lỗi ghi usage không chặn tác vụ chính; backend dừng đột ngột hoặc lỗi DB có thể làm thiếu dòng. Dùng DB thử riêng cho fixture; không gộp fixture vào số đo live.
+
 ## Kiểm thử bàn giao backend
 
 Từ thư mục `backend/`, chạy suite với MongoDB thử riêng. Không dùng database demo/sản phẩm làm database test; test tạo và dọn database ngẫu nhiên trên MongoDB thử.

@@ -1,4 +1,5 @@
 import { audioUrl, textHash } from './scene-media.js';
+import { trackUsage } from './ai-usage.js';
 
 export const audioKind = 'create_audio';
 export const maxAudioAttempts = 3;
@@ -6,7 +7,7 @@ export const ttsError = { code: 'TTS_FAILED', message: 'Chưa tạo được gi�
 export const storageError = { code: 'AUDIO_STORAGE_FAILED', message: 'Chưa lưu được giọng đọc.', retryable: true };
 const interruptedError = { code: 'AUDIO_INTERRUPTED', message: 'Tác vụ audio bị gián đoạn.', retryable: true };
 
-export function createSceneAudio({ StoryScene, GenerationOperation }, { speak, voice, media }) {
+export function createSceneAudio({ StoryScene, GenerationOperation, AiUsage }, { speak, voice, media }) {
   function target(scene) {
     return { kind: audioKind, ownerId: scene.ownerId, sessionId: scene.sessionId, 'result.sceneId': scene._id };
   }
@@ -65,10 +66,14 @@ export function createSceneAudio({ StoryScene, GenerationOperation }, { speak, v
       let bytes = await media.size(scene.id, hash, desiredVoice);
       if (!bytes) {
         step = 'tts';
-        const result = await speak(scene.text, desiredVoice);
-        if (result.voice !== desiredVoice || !Buffer.isBuffer(result.audio) || !result.audio.length) {
-          throw new Error('Unexpected audio or voice.');
-        }
+        const { result } = await trackUsage(AiUsage, job,
+          { kind: 'tts', sceneId: scene._id, model: desiredVoice, characters: scene.text.length },
+          () => speak(scene.text, desiredVoice), result => {
+            if (result.voice !== desiredVoice || !Buffer.isBuffer(result.audio) || !result.audio.length) {
+              throw new Error('Unexpected audio or voice.');
+            }
+            return { result };
+          });
         if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
         step = 'upload';
         await GenerationOperation.updateOne(claim, { $set: { step } });

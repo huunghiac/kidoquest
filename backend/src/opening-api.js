@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
 import mongoose from 'mongoose';
 import { createStoryModels } from './story-models.js';
+import { trackUsage } from './ai-usage.js';
 import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
 import { createSceneMedia, textHash } from './scene-media.js';
@@ -49,7 +50,7 @@ export function createOpeningApi(connection, requireAuth,
   generate = input => generatePilotOpening(process.env, fetch, input), generateNext = generateBranch,
   { speak = synthesize, voice = speechVoice(), media = createSceneMedia(), autoAudio = true, answerQuestion = generateAnswer } = {}) {
   const models = createStoryModels(connection);
-  const { StorySession, StoryScene, GenerationOperation, SceneQuestion } = models;
+  const { StorySession, StoryScene, GenerationOperation, SceneQuestion, AiUsage } = models;
   const sceneAudio = createSceneAudio(models, { speak, voice, media });
   const sceneQuestions = createSceneQuestions(models, answerQuestion, maxAttempts);
   const router = express.Router();
@@ -133,8 +134,9 @@ export function createOpeningApi(connection, requireAuth,
         });
       scene = await StoryScene.findOne({ ...owned, parentSceneId: null, sourceChoiceId: null });
       if (!scene) {
-        const output = await generate(openingInput);
-        const story = parseOpeningScene(JSON.stringify(output.scene));
+        const { output, result: story } = await trackUsage(AiUsage, job,
+          { kind: 'opening', promptVersion: STORY_PROMPT_VERSION }, () => generate(openingInput),
+          output => ({ result: parseOpeningScene(JSON.stringify(output.scene)) }));
         if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
         scene = await StoryScene.create({
           ...owned, depth: 1, text: story.text, isEnding: false,
@@ -202,8 +204,10 @@ export function createOpeningApi(connection, requireAuth,
         const isEnding = depth === session.maxDepth;
         const history = await branchContext(session, parent, sourceChoiceId);
         const { characterName, themeId, goalId, maxDepth } = session;
-        const output = await generateNext({ characterName, themeId, goalId, maxDepth, depth, isEnding, history });
-        const story = parseBranchScene(JSON.stringify(output.scene), isEnding);
+        const { output, result: story } = await trackUsage(AiUsage, job,
+          { kind: 'branch', promptVersion: BRANCH_PROMPT_VERSION },
+          () => generateNext({ characterName, themeId, goalId, maxDepth, depth, isEnding, history }),
+          output => ({ result: parseBranchScene(JSON.stringify(output.scene), isEnding) }));
         if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
         scene = await StoryScene.create({
           ...edge, depth, isEnding, text: story.text,

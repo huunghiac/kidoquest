@@ -1,3 +1,5 @@
+import { ProviderConfigurationError, providerFailure } from '../ai-usage.js';
+
 export const STORY_PROMPT_VERSION = 'opening-vi-v3';
 export const BRANCH_PROMPT_VERSION = 'branch-vi-v3';
 
@@ -47,17 +49,24 @@ export const isAiInterrupted = error => ['TimeoutError', 'AbortError', 'AIRespon
 export async function requestStoryJson(env, request, messages, parse) {
   const { AI_PROVIDER, AI_BASE_URL, AI_MODEL, AI_API_KEY } = env;
   if (AI_PROVIDER !== 'openai-compatible' || !AI_BASE_URL || !AI_MODEL || !AI_API_KEY) {
-    throw new Error('Set AI_PROVIDER=openai-compatible, AI_BASE_URL, AI_MODEL and AI_API_KEY.');
+    throw new ProviderConfigurationError('Set AI_PROVIDER=openai-compatible, AI_BASE_URL, AI_MODEL and AI_API_KEY.');
   }
 
-  const url = new URL(AI_BASE_URL);
+  let url;
+  try {
+    url = new URL(AI_BASE_URL);
+  } catch {
+    throw new ProviderConfigurationError('AI_BASE_URL must be a valid URL.');
+  }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
       (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
-    throw new Error('AI_BASE_URL must use HTTPS or loopback HTTP.');
+    throw new ProviderConfigurationError('AI_BASE_URL must use HTTPS or loopback HTTP.');
   }
   url.pathname = url.pathname.replace(/\/+$/, '') + '/chat/completions';
 
   const signal = AbortSignal.timeout(45_000);
+  const started = performance.now();
+  const requestMetadata = () => ({ model: AI_MODEL, latencyMs: Math.round(performance.now() - started) });
   let result;
   try {
     const response = await request(url, {
@@ -72,15 +81,21 @@ export async function requestStoryJson(env, request, messages, parse) {
   } catch (error) {
     if (signal.aborted || error.name === 'AbortError' || error instanceof TypeError) {
       // No complete provider response; a second request may be billed again.
-      throw new DOMException('AI response was interrupted.', 'AIResponseInterrupted');
+      throw providerFailure(new DOMException('AI response was interrupted.', 'AIResponseInterrupted'),
+        'interrupted', requestMetadata());
     }
-    throw error;
+    throw providerFailure(error, 'failed', requestMetadata());
   }
-  return {
-    value: parse(result.choices?.[0]?.message?.content),
-    model: typeof result.model === 'string' && result.model ? result.model : AI_MODEL,
-    usage: result.usage ?? null,
+  const metadata = {
+    ...requestMetadata(),
+    model: typeof result?.model === 'string' && result.model ? result.model : AI_MODEL,
+    usage: result?.usage ?? null,
   };
+  try {
+    return { value: parse(result?.choices?.[0]?.message?.content), ...metadata };
+  } catch (error) {
+    throw providerFailure(error, 'rejected', metadata);
+  }
 }
 
 async function requestScene(...args) {

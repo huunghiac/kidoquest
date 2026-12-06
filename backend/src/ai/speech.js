@@ -1,3 +1,5 @@
+import { ProviderConfigurationError } from '../ai-usage.js';
+
 function escapeXml(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
@@ -10,7 +12,7 @@ export function speechVoice() {
 export async function synthesize(text, voice = speechVoice()) {
   const { AZURE_SPEECH_REGION: region, AZURE_SPEECH_KEY: key } = process.env;
   if (!region || !/^[a-z0-9]+$/.test(region) || !key || !/^vi-VN-[A-Za-z]+Neural$/.test(voice)) {
-    throw new Error('Set AZURE_SPEECH_REGION, AZURE_SPEECH_KEY and a Vietnamese AZURE_SPEECH_VOICE.');
+    throw new ProviderConfigurationError('Set AZURE_SPEECH_REGION, AZURE_SPEECH_KEY and a Vietnamese AZURE_SPEECH_VOICE.');
   }
   const response = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: 'POST',

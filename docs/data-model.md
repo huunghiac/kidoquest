@@ -1,6 +1,6 @@
 # Mô hình dữ liệu truyện (KQ-010)
 
-Mongoose quản lý bốn collection qua `createStoryModels(connection)` trong `backend/src/story-models.js`. ID tham chiếu bên trong DB dùng ObjectId. API sẽ chuyển sang chuỗi. Model dành cho backend sản phẩm, chạy độc lập với pilot KQ-006.
+Mongoose quản lý năm collection qua `createStoryModels(connection)` trong `backend/src/story-models.js`. ID tham chiếu bên trong DB dùng ObjectId. API sẽ chuyển sang chuỗi. Model dành cho backend sản phẩm, chạy độc lập với pilot KQ-006.
 
 | Model | Dữ liệu và cách truy vấn |
 |---|---|
@@ -8,6 +8,7 @@ Mongoose quản lý bốn collection qua `createStoryModels(connection)` trong `
 | StoryScene | Nội dung, cảnh cha, lựa chọn nguồn, hai nút chọn và metadata MP3. Đọc theo owner và phiên. Unique index trên sessionId, parentSceneId, sourceChoiceId giữ một cảnh gốc và một cảnh con cho mỗi lựa chọn. |
 | GenerationOperation | Phạm vi, request fingerprint, trạng thái, số lần thử, lease và kết quả. Job tạo cảnh đầu giữ thiết lập đã chuẩn hóa trong `openingInput`. Job `choose_branch` giữ `parentSceneId` và `sourceChoiceId`, không lưu lại lịch sử. |
 | SceneQuestion | Câu hỏi, câu trả lời và trích dẫn theo cảnh. Lịch sử lọc bằng owner, phiên và cảnh. |
+| AiUsage | Một dòng cho mỗi lần backend gọi AI/TTS: owner, phiên, operation, attempt, cảnh nếu đã có, loại tác vụ, provider, model/giọng, version prompt, kết quả, token/ký tự và độ trễ. Không lưu prompt, truyện, câu hỏi, câu trả lời hay khóa. Index theo thời gian và theo phiên + thời gian. |
 
 API chọn nhánh lấy ownerId từ xác thực, kiểm tra cảnh cha cùng phiên, lựa chọn, độ sâu và số cảnh. Worker truy ngược tới root, chỉ gửi đường đi đã chọn. Index unique owner/scope/key giữ idempotency theo request. Hai partial unique index trên operation bảo vệ thêm: một job `choose_branch` cho mỗi cặp cảnh cha/lựa chọn, và tối đa một job sinh cảnh `queued`/`running` trong một phiên. Worker claim job bằng cập nhật nguyên tử trước khi gọi AI; unique index trên cảnh là lớp chặn lưu trùng, không thay thế việc claim. Tiến độ cập nhật bằng điều kiện owner/phiên/revision và tăng revision trong cùng thao tác; xác thực cảnh cùng phiên trước khi ghi. Thư viện lọc phiên đã có root, phân trang theo `updatedAt` và `_id`.
 

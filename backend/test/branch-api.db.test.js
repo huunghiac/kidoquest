@@ -256,7 +256,11 @@ test('retry claims one attempt, checks ownership and leaves timeout interrupted'
   const { connection, signup, startStory, choose, poll, request, detail } = await setup(t, async input => {
     calls++;
     if (input.history.at(-1).selectedChoice.includes('suối')) throw new DOMException('Fixture timeout.', 'TimeoutError');
-    if (calls < 3) throw new Error('Fixture provider failure.');
+    if (calls === 1) return generateBranch(input, {
+      AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://example.test/v1', AI_MODEL: 'fixture', AI_API_KEY: 'fixture',
+    }, async () => Response.json({ model: 'branch-fixture', usage: { total_tokens: 31 },
+      choices: [{ message: { content: 'invalid JSON' } }] }));
+    if (calls === 2) throw new Error('Fixture provider failure.');
     return fixtureBranch(input);
   });
   const { accessToken: token } = await signup('owner');
@@ -298,6 +302,15 @@ test('retry claims one attempt, checks ownership and leaves timeout interrupted'
   assert.equal((await retry('unknown-result', 1, token, altId)).status, 409);
   assert.equal(calls, 4);
   assert.equal(await connection.models.GenerationOperation.countDocuments(), 3);
+  const usage = connection.models.AiUsage;
+  const attempts = await usage.find({ operationId }).sort({ attempt: 1 }).lean();
+  assert.deepEqual(attempts.map(row => [row.kind, row.attempt, row.outcome, row.totalTokens]), [
+    ['branch', 1, 'rejected', 31], ['branch', 2, 'failed', null], ['branch', 3, 'ok', null],
+  ]);
+  assert.equal(attempts[0].model, 'branch-fixture');
+  const stopped = await usage.findOne({ operationId: altId }).lean();
+  assert.equal(stopped.outcome, 'interrupted');
+  assert.equal(stopped.totalTokens, null);
 });
 
 test('expired story leases reconcile saved text and leave unknown work interrupted without Gemini', dbOptions, async t => {
@@ -332,7 +345,9 @@ test('question API stores only validated evidence from viewed path and never reg
     inputs.push(input);
     const root = input.context[0];
     const [grounded, missing, nonLocal] = answerCases;
-    if (input.question === missing.question) return { value: { status: 'insufficient_context' }, model: 'fixture' };
+    if (input.question === missing.question) return {
+      value: { status: 'insufficient_context', answer: null, evidence: [] }, model: 'fixture',
+    };
     const evidence = input.question === nonLocal.question
       ? { sceneId: sibling.id, quote: sibling.text }
       : { sceneId: root.sceneId, quote: input.question === 'Sóc đang làm gì?' ? 'Câu trích bịa.' : grounded.quote };
@@ -391,6 +406,11 @@ test('question API stores only validated evidence from viewed path and never reg
   const record = await connection.models.SceneQuestion.findById(done.id);
   assert.equal(record.promptVersion, ANSWER_PROMPT_VERSION);
   assert.equal(record.model, 'fixture');
+  const usage = await connection.models.AiUsage.find({ sessionId, kind: 'answer' }).lean();
+  assert.equal(usage.length, 5);
+  assert.equal(usage.filter(row => row.outcome === 'ok').length, 2);
+  assert.equal(usage.filter(row => row.outcome === 'rejected').length, 3);
+  assert(usage.every(row => String(row.sceneId) === child.id && row.totalTokens === null));
 });
 
 test('live 9Router answers three fixed story questions', {

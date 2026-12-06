@@ -1,5 +1,6 @@
 import { ANSWER_PROMPT_VERSION, validateAnswer } from './ai/answer.js';
 import { isAiInterrupted } from './ai/story.js';
+import { trackUsage } from './ai-usage.js';
 
 export const questionKind = 'answer_question';
 
@@ -7,7 +8,7 @@ export function questionResponse({ id, sceneId, question, status, answer, eviden
   return { id, sceneId, question, status, answer, evidence };
 }
 
-export function createSceneQuestions({ StorySession, StoryScene, GenerationOperation, SceneQuestion }, answerQuestion, maxAttempts) {
+export function createSceneQuestions({ StorySession, StoryScene, GenerationOperation, SceneQuestion, AiUsage }, answerQuestion, maxAttempts) {
   async function contextFor(job) {
     const { ownerId, sessionId, questionInput } = job;
     const owned = { ownerId, sessionId };
@@ -57,8 +58,14 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
           return;
         }
         const { question } = job.questionInput;
-        const output = await answerQuestion({ question, context });
-        const value = validateAnswer(output.value, context);
+        const { output, result: value } = await trackUsage(AiUsage, job,
+          { kind: 'answer', sceneId: target.sceneId, promptVersion: ANSWER_PROMPT_VERSION },
+          () => answerQuestion({ question, context }), output => {
+            const result = validateAnswer(output.value, context);
+            const declined = output.value?.status === 'insufficient_context' && output.value.answer === null &&
+              Array.isArray(output.value.evidence) && output.value.evidence.length === 0;
+            return { result, outcome: result.status === 'answered' || declined ? 'ok' : 'rejected' };
+          });
         if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
         await SceneQuestion.create({ ...target, question, ...value, model: output.model, promptVersion: ANSWER_PROMPT_VERSION });
       }

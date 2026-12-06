@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
+import { summarizeUsage, usageProjection, usageReportOptions } from '../src/usage-report.js';
 
 test('opening API claims a repeated request once and persists a private first scene',
   { skip: !process.env.MONGODB_TEST_URI, timeout: 65_000 }, async () => {
@@ -20,7 +21,8 @@ test('opening API claims a repeated request once and persists a private first sc
     const opening = createOpeningApi(connection, auth.requireAuth, process.env.KIDOQUEST_TEST_LIVE === '1' ? undefined : async () => {
       calls++;
       await delay(50);
-      return { scene: { text: 'Thỏ gặp Sóc.', choices: ['Đi tiếp', 'Hỏi bạn'] }, model: 'fixture' };
+      return { scene: { text: 'Thỏ gặp Sóc.', choices: ['Đi tiếp', 'Hỏi bạn'] }, model: 'fixture',
+        usage: { prompt_tokens: 8, completion_tokens: 2, total_tokens: 10 }, latencyMs: 50 };
     }, undefined, { autoAudio: false });
     try {
       await connection.asPromise();
@@ -76,7 +78,26 @@ test('opening API claims a repeated request once and persists a private first sc
       assert.equal(await connection.models.StorySession.countDocuments(), 1);
       assert.equal(await connection.models.StoryScene.countDocuments(), 1);
       assert.equal(await connection.models.GenerationOperation.countDocuments(), 1);
-      if (process.env.KIDOQUEST_TEST_LIVE !== '1') assert.equal(calls, 1);
+      if (process.env.KIDOQUEST_TEST_LIVE !== '1') {
+        assert.equal(calls, 1);
+        const usage = await connection.models.AiUsage.find().lean();
+        assert.equal(usage.length, 1);
+        const [row] = usage;
+        assert.equal(String(row.sessionId), first.sessionId);
+        assert.equal(String(row.operationId), first.operationId);
+        assert.equal(row.kind, 'opening');
+        assert.equal(row.provider, 'ai');
+        assert.equal(row.outcome, 'ok');
+        assert.equal(row.model, 'fixture');
+        assert.deepEqual([row.promptTokens, row.completionTokens, row.totalTokens, row.latencyMs], [8, 2, 10, 50]);
+        assert(!Object.hasOwn(row, 'text') && !Object.hasOwn(row, 'usage'));
+        assert(!Object.hasOwn(result.scenes[0], 'usage'));
+
+        const { filter } = usageReportOptions(['--session', first.sessionId, '--since', row.createdAt.toISOString()]);
+        const rows = await summarizeUsage(connection.models.AiUsage.find(filter).select(usageProjection).lean().cursor());
+        assert.equal(rows.length, 1);
+        assert.deepEqual([rows[0].kind, rows[0].requests, rows[0].totalTokens, rows[0].p95Ms], ['opening', 1, 10, 50]);
+      }
     } finally {
       await opening.stop();
       if (server) await new Promise(resolve => server.close(resolve));

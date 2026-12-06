@@ -25,11 +25,12 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Đang làm | KQ-001, KQ-006 | App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. |
 | Hoàn thành phía backend | KQ-015–KQ-018, KQ-029 | API thư viện/tiến độ, retry và hỏi đáp đã kiểm tra bằng MongoDB 8.0.38 và smoke test live. Không đồng nghĩa Android đã nối. |
 | Chờ xác nhận hợp đồng khi tích hợp | KQ-004 | Hợp đồng API đã có; bạn Android rà lại request/response và hành vi lỗi khi nối. `GET /story-options` vẫn là thiết kế. |
-| Chưa kiểm chứng toàn sản phẩm | KQ-030, KQ-032–KQ-035, KQ-040 | Còn kiểm thử lỗi mạng và vòng đời toàn luồng, kiểm tra máy thật/LAN và nghiệm thu bàn giao. [Ca tích hợp](docs/integration-checks.md) ghi bằng chứng và phạm vi kiểm thử. |
-| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung. [Kiểm riêng `galaxy-3b` với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3): ca phát lại lỗi và phiên mới đều đạt. Chưa xác nhận chi phí; phụ thuộc KQ-030. |
+| Đạt trên giả lập | KQ-030 | [Ca mất kết nối và phục hồi](docs/integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8): chọn nhánh không trùng, retry audio từ UI, mở lại đúng cảnh/vị trí sau force-stop và restart backend. |
+| Chưa kiểm chứng toàn sản phẩm | KQ-032–KQ-035, KQ-040 | Còn kiểm tra máy thật/LAN và nghiệm thu bàn giao. |
+| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung. [Kiểm riêng `galaxy-3b` với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3): ca phát lại lỗi và phiên mới đều đạt. KQ-030 đạt trên giả lập; chưa xác nhận chi phí thực tế. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
-Điểm bắt đầu cho bạn Android: [hướng dẫn bàn giao](docs/android-handoff.md). Phần E đã hoàn tất trên emulator; kiểm tra máy thật/LAN và các điều kiện nghiệm thu tại Phần F trước khi chốt bàn giao.
+Điểm bắt đầu cho bạn Android: [hướng dẫn chạy trong Android Studio](README.md#demo-trong-android-studio). Phần E đã hoàn tất trên emulator; kiểm tra máy thật/LAN và các điều kiện nghiệm thu tại Phần F trước khi chốt bàn giao.
 
 ## A. Dựng nền và kiểm tra tính khả thi — P0
 
@@ -150,7 +151,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |
 |---|---|---|---|---|
 | [x] | KQ-029 | Test quyền dữ liệu, đồng thời và idempotency | KQ-015, KQ-017 | Test lựa chọn lạ, tài khoản khác, request trùng/khác payload, retry đồng thời và cap; không mất/ghi đè nhánh hoặc tự chạy lại khi chỉ xem |
-| [ ] | KQ-030 | Test lỗi mạng và lifecycle toàn luồng | KQ-022, KQ-025, KQ-026, KQ-029 | Mất mạng, app process chết, backend restart và phục hồi từng bước; giữ text nếu audio lỗi |
+| [x] | KQ-030 | Test lỗi mạng và lifecycle toàn luồng (Pixel_8 AVD) | KQ-022, KQ-025, KQ-026, KQ-029 | Mất mạng, app process chết, backend restart và phục hồi từng bước; giữ text nếu audio lỗi |
 | [ ] | KQ-031 | Chạy đánh giá AI thật và đo chi phí/latency | KQ-018, KQ-030 | Ít nhất 10 phiên, bộ khoảng 30 câu hỏi; kết quả đúng thực tế, lỗi được ghi và sửa; không lấy mock làm số đo live |
 | [ ] | KQ-032 | Kiểm tra máy thật và trải nghiệm sử dụng | KQ-028, KQ-030 | Ảnh/video luồng chính, font lớn/màn hình khác, phát nền; phản hồi người dùng thử nếu có và giới hạn khảo sát |
 | [ ] | KQ-033 | Chuẩn bị môi trường demo và hướng dẫn Android Studio | KQ-031, KQ-032 | Ghi cách mở `android/`, Sync/Run, chạy backend riêng, emulator/USB/LAN hoặc HTTPS; nêu rõ server phải hoạt động; kiểm tra API/media/quota trước demo |

@@ -102,6 +102,66 @@ class PilotStoryViewModelTest {
         }
     }
 
+    @Test
+    fun savedAudioFailureRetriesOnlyAudioAndFollowsNewOperation() = runBlocking {
+        var ready = false
+        val posts = mutableListOf<Pair<String?, String?>>()
+        val http = object : AuthTransport {
+            override suspend fun request(url: String, method: String, bodyJson: String?, headers: Map<String, String>): ApiResponse {
+                val path = url.removePrefix("$baseUrl/api/v1")
+                val json = when {
+                    path == "/sessions/session" -> session(ready).replace("\"pending\"", "\"failed\"")
+                    path == "/operations/audio" && method == "GET" ->
+                        """{"operation":{"status":"failed","attempt":1,"error":{"message":"TTS failed","retryable":true}}}"""
+                    path == "/operations/audio/retry" && method == "POST" -> {
+                        posts += headers["Idempotency-Key"] to bodyJson
+                        if (posts.size == 1) throw java.io.IOException("lost response")
+                        """{"operationId":"replacement"}"""
+                    }
+                    path == "/operations/replacement" && method == "GET" -> {
+                        ready = true
+                        """{"operation":{"status":"succeeded"}}"""
+                    }
+                    else -> error("Unexpected request: $method $path")
+                }
+                return ApiResponse(200, JSONObject(json))
+            }
+        }
+        withStory(http) { story ->
+            withContext(Dispatchers.Main.immediate) { story.openSession("session") }
+            val failed = withTimeout(5000) { story.state.first { it?.canRetry == true } }!!
+            assertTrue(posts.isEmpty())
+            withContext(Dispatchers.Main.immediate) { story.retry() }
+            withTimeout(5000) { story.state.first { it?.canRetry == true && it.error != failed.error } }
+            withContext(Dispatchers.Main.immediate) { story.retry() }
+            val saved = withTimeout(5000) { story.state.first { it?.audioUrl != null } }!!
+            assertEquals(failed.sceneId, saved.sceneId)
+            assertEquals(failed.text, saved.text)
+            assertEquals(2, posts.size)
+            assertTrue(!posts.first().first.isNullOrBlank())
+            assertEquals(1, JSONObject(posts.first().second!!).getInt("attempt"))
+            assertEquals(posts.first(), posts.last())
+        }
+    }
+
+    @Test
+    fun exhaustedAudioFailureKeepsTextWithoutOfferingRetry() = runBlocking {
+        val http = transport { path, method ->
+            check(method == "GET")
+            when (path) {
+                "/sessions/session" -> session(audioReady = false)
+                "/operations/audio" -> """{"operation":{"status":"failed","attempt":3,"error":{"retryable":false}}}"""
+                else -> error("Unexpected request: $path")
+            }
+        }
+        withStory(http) { story ->
+            withContext(Dispatchers.Main.immediate) { story.openSession("session") }
+            val failed = withTimeout(5000) { story.state.first { it?.error != null } }!!
+            assertEquals(false, failed.canRetry)
+            assertEquals("Bông nghe tiếng chim.", failed.text)
+        }
+    }
+
     private suspend fun withStory(transport: AuthTransport, use: suspend (PilotStoryViewModel) -> Unit) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
         val store = AuthSessionStore(app.getSharedPreferences("story_view_model_test", Context.MODE_PRIVATE))

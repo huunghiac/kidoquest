@@ -6,9 +6,9 @@
 
 Phần E Android (KQ-019–KQ-028) đã triển khai và kiểm chứng trên Pixel_8 AVD. Bằng chứng playback nền/audio focus, tiếp tục đúng vị trí sau force-stop, thư viện và UI được ghi trong [checklist tích hợp](docs/integration-checks.md); trạng thái đầy đủ nằm ở [bảng task](TASKS_KidoQuest.md).
 
-Mở thư mục `android/` trong Android Studio để build ứng dụng Compose. Chạy backend riêng trong Terminal theo [hướng dẫn backend](backend/README.md). Cấu hình AI/TTS chỉ trong `backend/.env`; không đưa khóa vào APK hoặc Git. Khi thiếu khóa, dùng hướng dẫn kiểm thử fixture trong [bàn giao Android](docs/android-handoff.md), không xem fixture là kết quả sinh truyện hoặc giọng đọc thật.
+Mở thư mục `android/` trong Android Studio để build ứng dụng Compose. Chạy backend riêng trong Terminal theo [hướng dẫn backend](backend/README.md). Cấu hình AI/TTS chỉ trong `backend/.env`; không đưa khóa vào APK hoặc Git. Khi thiếu khóa, xem [ca kiểm thử bằng dữ liệu mẫu](docs/integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8); không xem fixture là kết quả sinh truyện hoặc giọng đọc thật.
 
-Các hạng mục nghiệm thu toàn sản phẩm, máy thật/LAN và đánh giá chi phí còn mở được liệt kê riêng trong [KQ-030–KQ-040](TASKS_KidoQuest.md).
+Các hạng mục nghiệm thu toàn sản phẩm, máy thật/LAN và đánh giá chi phí còn mở được liệt kê riêng trong [KQ-031–KQ-040](TASKS_KidoQuest.md).
 
 ## Tài liệu
 

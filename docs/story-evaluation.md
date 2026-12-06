@@ -165,4 +165,4 @@ try {
 
 Suite backend với MongoDB và tắt toàn bộ cờ live: **19 đạt, 17 bỏ qua**. Hai test mới kiểm prompt nhận đúng quy tắc an toàn và giữ ngữ cảnh lựa chọn cũ; không dùng fixture để chấm chất lượng Gemini.
 
-**KQ-031 vẫn mở:** Đã sửa và kiểm lại lỗi `galaxy-3b` ở phạm vi hai ca trên. Còn nghiệm thu KQ-030 trên app và xác nhận chi phí nếu có biểu giá/hóa đơn.
+**KQ-031 vẫn mở:** Đã sửa và kiểm lại lỗi `galaxy-3b` ở phạm vi hai ca trên. [KQ-030 đã đạt trên giả lập](integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8). Còn xác nhận chi phí thực tế bằng biểu giá hoặc hóa đơn.

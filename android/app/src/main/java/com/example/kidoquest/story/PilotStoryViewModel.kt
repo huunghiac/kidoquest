@@ -464,14 +464,14 @@ class PilotStoryViewModel internal constructor(
     private suspend fun watchSceneAudio(scene: JSONObject, initialAudioId: String? = null) {
         val audio = scene.getJSONObject("audio")
         if (audio.getString("status") == "ready") return
-        if (audio.getString("status") == "failed") {
-            showError("Chưa tạo được giọng đọc cho cảnh này.", retryable = false)
-            return
-        }
         val sceneId = scene.getString("id")
         val audioId = audio.optString("operationId").takeUnless { audio.isNull("operationId") || it.isBlank() }
             ?: initialAudioId
         if (audioId == null) {
+            if (audio.getString("status") == "failed") {
+                showError("Chưa tạo được giọng đọc cho cảnh này.", retryable = false)
+                return
+            }
             mutableState.value = mutableState.value?.copy(audioPending = false, textSavedAudioDeferred = true)
             return // Opening saved content is read-only, including old scenes without audio jobs.
         }
@@ -489,8 +489,21 @@ class PilotStoryViewModel internal constructor(
                     return
                 }
                 "failed", "interrupted" -> {
-                    showError(operation.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
-                        ?: "Chưa tạo được giọng đọc cho cảnh này.", retryable = false)
+                    val error = operation.optJSONObject("error")
+                    val retryable = error?.optBoolean("retryable") == true
+                    if (retryable) {
+                        val attempt = operation.getInt("attempt")
+                        val key = UUID.randomUUID().toString()
+                        next = {
+                            mutableState.value = mutableState.value?.copy(audioPending = true)
+                            val accepted = request("/api/v1/operations/$audioId/retry", JSONObject().put("attempt", attempt), key)
+                            val newId = accepted.getString("operationId")
+                            next = { pollAudio(sceneId, newId) }
+                            next()
+                        }
+                    }
+                    showError(error?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: "Chưa tạo được giọng đọc cho cảnh này.", retryable)
                     return
                 }
             }

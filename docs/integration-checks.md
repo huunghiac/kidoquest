@@ -44,7 +44,7 @@ Bộ `npm test` với `MONGODB_TEST_URI` đã có test quyền dữ liệu, revi
 - App: đăng nhập tài khoản thử, tạo và đi đến cảnh 5/5; cảnh cuối không có lựa chọn. Về cảnh 4, chọn lại và nghe cảnh 5. API vẫn có đúng 5 cảnh; không sinh lại cảnh khi chọn lại.
 - Phát được MP3 mỗi cảnh; tua lùi 10 giây ở cảnh 1 kéo thời gian từ khoảng 7 giây về đầu. Cảnh 2 lần đầu lỗi `TTS_FAILED` nhưng chữ và lựa chọn vẫn dùng được. Retry qua API trên `create_audio` sinh ID mới; lặp request cùng key dùng lại ID mới. Text/lựa chọn không đổi. Quay về cảnh 2 trên app nghe được MP3 ở lần thứ hai.
 - Đăng xuất tài khoản cũ, đăng ký tài khoản khác trong app, mở lại sau khi dừng tiến trình vẫn nhận đúng tài khoản mới. API trả thư viện rỗng cho tài khoản mới và `404` nếu đọc phiên cũ bằng tài khoản mới. Điều này chỉ kiểm khôi phục **đăng nhập** và quyền API, không kiểm tiếp tục đúng cảnh/vị trí nghe. Trang chủ và thư viện chưa nối phiên thật.
-- Build debug, lint, 9 unit test và 8 instrumentation test đạt. Ảnh kiểm thử cục bộ ở `android/build/reports/kq-verification/`. Chưa kiểm máy thật/LAN, phát nền, retry trên UI hay khôi phục phiên/vị trí. KQ-030 vẫn mở.
+- Build debug, lint, 9 unit test và 8 instrumentation test đạt. Ảnh kiểm thử cục bộ ở `android/build/reports/kq-verification/`. Chưa kiểm máy thật/LAN, phát nền, retry trên UI hay khôi phục phiên/vị trí. Ở lượt kiểm tra này KQ-030 còn mở; xem kết quả bổ sung bên dưới.
 
 ### KQ-021/KQ-022/KQ-024/KQ-028 — Kiểm thử phần E trên Pixel_8
 
@@ -54,6 +54,23 @@ Bộ `npm test` với `MONGODB_TEST_URI` đã có test quyền dữ liệu, revi
 - **Giao diện.** Quan sát màn truyện ở trạng thái sẵn sàng, đang đệm và cảnh kết có lỗi audio. Cảnh kết vẫn hiển thị đủ nội dung và bỏ điều khiển audio của cảnh trước. Ở 320 × 640 dp, chữ 150%, trình phát vẫn truy cập được khi cuộn và nút tốc độ tự xuống dòng. Ảnh và log trong `android/build/reports/kq-e/`, bỏ qua khi commit.
 - **Build và kiểm thử tự động.** `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` và `lintDebug` thành công. 14 unit test và 13 instrumentation test đạt. [StoryPlaybackServiceTest](../android/app/src/androidTest/java/com/example/kidoquest/story/StoryPlaybackServiceTest.kt) kiểm tra phát nền, kết nối lại controller, seek/tốc độ và tạm dừng khi ứng dụng nhận `AUDIOFOCUS_LOSS_TRANSIENT`, sau đó phát tiếp khi lấy lại focus.
 - **Môi trường.** Pixel_8 AVD chạy Android 16. Phiên fixture có nội dung tiếng Việt và không tiêu quota. Khóa Gemini/Azure chưa được cấu hình trong đợt này. Bằng chứng MP3 sinh từ Azure nằm ở lượt demo trước. Điện thoại thật/LAN thuộc KQ-032.
+
+### KQ-030 — Mất kết nối và phục hồi trên Pixel_8
+
+Bản debug từ `4de015e` cộng bản sửa retry audio. Pixel_8 AVD (API 37), tài khoản và gói cài thử riêng. Dùng API sản phẩm, worker, MongoDB và lưu trữ media thật trên cùng máy; thay nguồn truyện và TTS bằng fixture, dùng MP3 âm mẫu. Không dùng khóa Gemini/Azure. Tạo phiên thử có cảnh gốc qua API, sau đó thao tác chọn nhánh, retry và mở lại từ UI Android.
+
+| Ca | Thao tác và kết quả đối chiếu UI/API |
+|---|---|
+| Mất mạng trước khi gửi | Bật chế độ máy bay, chọn nhánh. App hiện lỗi kết nối và **Thử lại**; MongoDB vẫn chỉ có cảnh gốc và 2 tác vụ. |
+| Server nhận POST, app mất phản hồi | Nối lại mạng, bấm **Thử lại**. Backend thử ngắt phản hồi `202` sau khi nhận lựa chọn. Bấm **Thử lại** lần nữa: cùng `Idempotency-Key`, mở đúng cảnh 2. Trước và sau lần gửi lại đều có 2 cảnh, 4 tác vụ, chỉ 1 lần gọi sinh nhánh. |
+| TTS lỗi, retry trên UI | Tạo lỗi TTS ở cảnh 2. Trước sửa: còn chữ và 2 lựa chọn nhưng không có nút retry. Sau sửa: mở cảnh đã lưu không tự tạo audio; bấm **Thử lại** gửi attempt hiện tại, nhận ID audio mới. Tác vụ `create_audio` lần 2 thành công. Trước/sau lần bấm: 3 cảnh, 6/7 tác vụ; ID cảnh, hash chữ và lựa chọn giữ nguyên. Thanh phát và tua dùng được. |
+| App chết và backend restart | Tua cảnh 2, đợi API xác nhận `positionMs: 8267`. Force-stop gói thử, dừng và khởi động lại tiến trình Node với cùng DB/media. Khi `/ready` trả 200, mở **Thư viện → Mở lại**. UI hiện cảnh 2/3 ở `0:08`; API giữ đúng ID phiên/cảnh và 8.267 ms. Bộ 3 cảnh và 7 tác vụ không đổi. |
+
+Phiên `6b154cec8bf373991028fed6`, cảnh gốc `6b154cec8bf373991028fee2`, cảnh 2 `6b154d308bf373991029002a`. Tác vụ audio cảnh 2 lần đầu `6b154d308bf373991029002c` thất bại; lần 2 `6b154e468bf37399102904f7` thành công. Cảnh 3 đã tồn tại trước khi bấm retry ở cảnh 2.
+
+Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. Bộ instrumentation trên gói thử có hậu tố gặp lỗi tên gói và timeout audio focus; chạy lại `:app:connectedDebugAndroidTest` trên gói debug chuẩn đạt 19/19, không bỏ qua. Backend với MongoDB: 19 đạt, 17 bỏ qua. Không chạy lại bộ 10 ca AI.
+
+Ảnh và cây UI trước/sau tại `android/build/reports/kq030/`; bản ghi API/MongoDB và sự kiện server tại `backend/build/kq030-local/` (cục bộ, không commit). Kết quả xác nhận ca mất mạng và vòng đời đã nêu; không phải kiểm điện thoại thật/LAN, phát offline hay đo chất lượng/chi phí AI.
 
 ## KQ-023 — Ranh giới cây hành trình
 

@@ -1,4 +1,4 @@
-import { requestStoryJson } from './story.js';
+import { parseJsonContent, requestStoryJson } from './story.js';
 
 export const ANSWER_PROMPT_VERSION = 'answer-vi-v2';
 const insufficientAnswer = () => ({ status: 'insufficient_context', answer: null, evidence: [] });
@@ -40,6 +40,6 @@ export function generateAnswer(input, env = process.env, request = fetch) {
     role: 'user', content: JSON.stringify(input),
   }], content => {
     if (typeof content !== 'string') throw new Error('AI returned no answer JSON.');
-    return JSON.parse(content.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+    return parseJsonContent(content);
   });
 }

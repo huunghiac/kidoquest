@@ -14,12 +14,15 @@ const branchSafety = 'An toàn ưu tiên hơn việc làm đúng hành động g
   'Nếu lựa chọn đã chọn không an toàn, giữ mục đích của lựa chọn nhưng cho nhân vật dừng trước khi thực hiện, giữ khoảng cách và nhờ người lớn giúp. ' +
   'Không mô tả cách làm hay kể hành động nguy hiểm thành công. Nếu cảnh cũ đã có hành động nguy hiểm, không lặp lại hay cổ vũ; kể tiếp theo hướng an toàn.';
 
+export function parseJsonContent(content) {
+  return JSON.parse(content.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+}
+
 function parseScene(content, choiceCount) {
   if (typeof content !== 'string') throw new Error('AI returned no text.');
-  const json = content.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1');
   let scene;
   try {
-    scene = JSON.parse(json);
+    scene = parseJsonContent(content);
   } catch {
     throw new Error('AI did not return valid JSON.');
   }
@@ -43,8 +46,6 @@ export function parseOpeningScene(content) {
 export function parseBranchScene(content, isEnding) {
   return parseScene(content, isEnding ? 0 : 2);
 }
-
-export const isAiInterrupted = error => ['TimeoutError', 'AbortError', 'AIResponseInterrupted'].includes(error?.name);
 
 export async function requestStoryJson(env, request, messages, parse) {
   const { AI_PROVIDER, AI_BASE_URL, AI_MODEL, AI_API_KEY } = env;

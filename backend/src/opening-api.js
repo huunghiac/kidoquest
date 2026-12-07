@@ -2,29 +2,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
 import mongoose from 'mongoose';
 import { createStoryModels } from './story-models.js';
-import { trackUsage } from './ai-usage.js';
+import { createOnce } from './generation-operations.js';
+import { branchKind, createStoryWorker, limitError, maxAttempts, openingKind, sceneLimit } from './story-worker.js';
 import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
 import { createSceneMedia, textHash } from './scene-media.js';
 import { audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
 import { generateAnswer } from './ai/answer.js';
 import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
-import {
-  BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening, isAiInterrupted, parseBranchScene, parseOpeningScene,
-} from './ai/story.js';
+import { generateBranch, generatePilotOpening } from './ai/story.js';
 
 const themes = new Set(['forest', 'fantasy', 'galaxy']);
 const leaseMs = 120_000;
-const openingKind = 'create_session';
-const branchKind = 'choose_branch';
 const pendingStatuses = ['queued', 'running'];
-const sceneLimit = 15;
-const maxAttempts = 3;
 const canRetry = job => ['failed', 'interrupted'].includes(job.status) && job.error?.retryable === true;
-const limitError = { code: 'SCENE_LIMIT_REACHED', message: 'Phiên đã đạt giới hạn 15 cảnh.', retryable: false };
-const interrupted = { status: 'interrupted', error: {
-  code: 'STORY_INTERRUPTED', message: 'Tác vụ sinh truyện bị gián đoạn.', retryable: false,
-} };
 
 function sceneResponse({ id, parentSceneId, sourceChoiceId, depth, text, isEnding, choices, audio }) {
   const { status, url, voice, bytes, operationId } = audio;
@@ -42,6 +33,10 @@ function hasFields(req, ...fields) {
     Object.keys(data).length === fields.length && fields.every(field => Object.hasOwn(data, field));
 }
 
+function hasBody(req) {
+  return Boolean(req.get('Transfer-Encoding')) || Number(req.get('Content-Length')) > 0;
+}
+
 function isIdempotencyKey(key) {
   return /^[a-zA-Z0-9_-]{1,100}$/.test(key ?? '');
 }
@@ -50,9 +45,10 @@ export function createOpeningApi(connection, requireAuth,
   generate = input => generatePilotOpening(process.env, fetch, input), generateNext = generateBranch,
   { speak = synthesize, voice = speechVoice(), media = createSceneMedia(), autoAudio = true, answerQuestion = generateAnswer } = {}) {
   const models = createStoryModels(connection);
-  const { StorySession, StoryScene, GenerationOperation, SceneQuestion, AiUsage } = models;
+  const { StorySession, StoryScene, GenerationOperation, SceneQuestion } = models;
   const sceneAudio = createSceneAudio(models, { speak, voice, media });
   const sceneQuestions = createSceneQuestions(models, answerQuestion, maxAttempts);
+  const storyWorker = createStoryWorker(models, { generate, generateNext, sceneAudio, autoAudio });
   const router = express.Router();
   let timer;
   let initialized = false;
@@ -84,7 +80,7 @@ export function createOpeningApi(connection, requireAuth,
     const now = new Date();
     await sceneAudio.expire(now);
     await sceneQuestions.expire(now);
-    await recoverStories(now);
+    await storyWorker.expire(now);
     const leaseToken = randomUUID();
     const job = await GenerationOperation.findOneAndUpdate({ status: 'queued' }, {
       $set: { status: 'running', leaseToken, leaseUntil: new Date(Date.now() + leaseMs) },
@@ -94,144 +90,8 @@ export function createOpeningApi(connection, requireAuth,
     const claim = { _id: job._id, leaseToken, status: 'running' };
     if (job.kind === audioKind) await sceneAudio.work(job, claim);
     else if (job.kind === questionKind) await sceneQuestions.work(job, claim);
-    else if (job.kind === branchKind) await workBranch(job, claim);
-    else await workOpening(job, claim);
-  }
-
-  async function recoverStories(now) {
-    const expired = { kind: { $in: [openingKind, branchKind] }, status: 'running', leaseUntil: { $lte: now } };
-    for (const job of await GenerationOperation.find(expired).limit(20).lean()) {
-      const { ownerId, sessionId } = job;
-      const scene = await StoryScene.findOne({ ownerId, sessionId, parentSceneId: job.parentSceneId ?? null,
-        sourceChoiceId: job.sourceChoiceId ?? null });
-      const claim = { ...expired, _id: job._id, leaseToken: job.leaseToken };
-      if (scene) {
-        // Repair only persisted work. Normal worker finds text and skips provider.
-        await finishStory(claim, { status: 'queued' });
-      } else await finishStory(claim, interrupted);
-    }
-  }
-
-  async function queueInitialAudio(scene) {
-    if (!autoAudio || scene.audio.status !== 'pending') return;
-    try {
-      const job = await sceneAudio.enqueue(scene, 1, '@auto');
-      return job._id;
-    } catch (error) {
-      // Text is already saved. POST /audio can queue audio again if enqueue failed.
-      console.error('Queue scene audio:', scene.id, error.name);
-    }
-  }
-
-  async function workOpening(job, claim) {
-    const { ownerId, sessionId, openingInput } = job;
-    const owned = { ownerId, sessionId };
-    let scene;
-    try {
-      const session = await StorySession.findOne({ _id: sessionId, ownerId }) ??
-        await StorySession.create({
-          _id: sessionId, ownerId, ...openingInput, title: 'Chuyến phiêu lưu của ' + openingInput.characterName,
-        });
-      scene = await StoryScene.findOne({ ...owned, parentSceneId: null, sourceChoiceId: null });
-      if (!scene) {
-        const { output, result: story } = await trackUsage(AiUsage, job,
-          { kind: 'opening', promptVersion: STORY_PROMPT_VERSION }, () => generate(openingInput),
-          output => ({ result: parseOpeningScene(JSON.stringify(output.scene)) }));
-        if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
-        scene = await StoryScene.create({
-          ...owned, depth: 1, text: story.text, isEnding: false,
-          choices: story.choices.map(label => ({ id: randomUUID(), label })),
-          model: output.model, promptVersion: STORY_PROMPT_VERSION,
-        });
-      }
-      if (!session.rootSceneId) {
-        await StorySession.updateOne({ _id: sessionId, ownerId, rootSceneId: null }, {
-          $set: { rootSceneId: scene.id, 'progress.sceneId': scene.id },
-        });
-      }
-      const audioOperationId = await queueInitialAudio(scene);
-      await GenerationOperation.updateOne(claim, {
-        $set: { status: 'succeeded', 'result.sceneId': scene.id, ...(audioOperationId && { audioOperationId }) },
-        $unset: { leaseUntil: 1, leaseToken: 1 },
-      });
-    } catch (error) {
-      console.error('Opening generation:', job.id ?? job._id.toString(), error.name);
-      const result = scene ? { sceneId: scene.id } : undefined;
-      const failure = isAiInterrupted(error) ? interrupted : { status: 'failed', error: {
-        code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh đầu.', retryable: job.attempt < maxAttempts,
-      } };
-      await finishStory({ ...claim, leaseUntil: { $gt: new Date() } }, result ? { ...failure, result } : failure);
-    }
-  }
-
-  async function branchContext(session, parent, sourceChoiceId) {
-    const history = [];
-    let current = parent;
-    let choiceId = sourceChoiceId;
-    const owned = { ownerId: session.ownerId, sessionId: session.id };
-    while (current) {
-      const choice = current.choices.find(item => item.id === choiceId);
-      if (!choice || current.isEnding) break;
-      history.push({ depth: current.depth, text: current.text, selectedChoice: choice.label });
-      if (current.depth === 1) {
-        if (current.id === session.rootSceneId?.toString() && !current.parentSceneId) return history.reverse();
-        break;
-      }
-      if (!current.parentSceneId || !current.sourceChoiceId) break;
-      choiceId = current.sourceChoiceId;
-      current = await StoryScene.findOne({ ...owned, _id: current.parentSceneId, depth: current.depth - 1 });
-    }
-    throw new Error('Invalid branch ancestry.');
-  }
-
-  async function workBranch(job, claim) {
-    const { sessionId, ownerId, parentSceneId, sourceChoiceId } = job;
-    const owned = { sessionId, ownerId };
-    const edge = { ...owned, parentSceneId, sourceChoiceId };
-    try {
-      let scene = await StoryScene.findOne(edge);
-      if (!scene) {
-        const [session, parent] = await Promise.all([
-          StorySession.findOne({ _id: sessionId, ownerId }),
-          StoryScene.findOne({ ...owned, _id: parentSceneId }),
-        ]);
-        if (!session || !parent || parent.depth >= session.maxDepth) throw new Error('Invalid branch parent.');
-        if (await StoryScene.countDocuments(owned) >= sceneLimit) {
-          await finishStory(claim, { status: 'failed', error: limitError });
-          return;
-        }
-        const depth = parent.depth + 1;
-        const isEnding = depth === session.maxDepth;
-        const history = await branchContext(session, parent, sourceChoiceId);
-        const { characterName, themeId, goalId, maxDepth } = session;
-        const { output, result: story } = await trackUsage(AiUsage, job,
-          { kind: 'branch', promptVersion: BRANCH_PROMPT_VERSION },
-          () => generateNext({ characterName, themeId, goalId, maxDepth, depth, isEnding, history }),
-          output => ({ result: parseBranchScene(JSON.stringify(output.scene), isEnding) }));
-        if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
-        scene = await StoryScene.create({
-          ...edge, depth, isEnding, text: story.text,
-          choices: story.choices.map(label => ({ id: randomUUID(), label })),
-          model: output.model, promptVersion: BRANCH_PROMPT_VERSION,
-        });
-      }
-      const audioOperationId = await queueInitialAudio(scene);
-      await finishStory(claim, { status: 'succeeded', 'result.sceneId': scene.id,
-        ...(audioOperationId && { audioOperationId }) });
-    } catch (error) {
-      console.error('Branch generation:', job._id.toString(), error.name);
-      await finishStory({ ...claim, leaseUntil: { $gt: new Date() } }, isAiInterrupted(error) ? interrupted : {
-        status: 'failed', error: {
-          code: 'STORY_FAILED', message: 'Chưa hoàn tất cảnh tiếp theo.', retryable: job.attempt < maxAttempts,
-        },
-      });
-    }
-  }
-
-  function finishStory(claim, fields) {
-    return GenerationOperation.updateOne(claim, {
-      $set: fields, $unset: { leaseUntil: 1, leaseToken: 1 },
-    });
+    else if (job.kind === branchKind) await storyWorker.workBranch(job, claim);
+    else await storyWorker.workOpening(job, claim);
   }
 
   async function operationState(job) {
@@ -282,17 +142,9 @@ export function createOpeningApi(connection, requireAuth,
     const fingerprint = createHash('sha256').update(JSON.stringify(openingInput)).digest('hex');
     const selector = { ownerId, scopeKey: 'sessions', idempotencyKey };
 
-    let job;
-    try {
-      job = await GenerationOperation.create({
-        ...selector, fingerprint, openingInput, sessionId: new mongoose.Types.ObjectId(),
-        kind: openingKind, step: 'text',
-      });
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-      job = await GenerationOperation.findOne(selector);
-      if (!job) throw error;
-    }
+    const job = await createOnce(GenerationOperation, selector, {
+      fingerprint, openingInput, sessionId: new mongoose.Types.ObjectId(), kind: openingKind, step: 'text',
+    });
 
     if (job.fingerprint !== fingerprint) {
       return fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
@@ -305,8 +157,7 @@ export function createOpeningApi(connection, requireAuth,
     const { sessionId, sceneId, choiceId } = req.params;
     if (![sessionId, sceneId].every(id => mongoose.isObjectIdOrHexString(id))) return missing(req, res);
     const idempotencyKey = req.get('Idempotency-Key');
-    const hasBody = Boolean(req.get('Transfer-Encoding')) || Number(req.get('Content-Length')) > 0;
-    if (!isIdempotencyKey(idempotencyKey) || (hasBody && !req.is('application/json')) ||
+    if (!isIdempotencyKey(idempotencyKey) || (hasBody(req) && !req.is('application/json')) ||
         (req.body !== undefined && (!req.body || Array.isArray(req.body) || Object.keys(req.body).length))) {
       return fail(req, res, 400, 'INVALID_INPUT', 'Chỉ gửi đường dẫn lựa chọn và key hợp lệ.');
     }
@@ -368,15 +219,11 @@ export function createOpeningApi(connection, requireAuth,
     if (!scene) return missing(req, res);
     const selector = { ownerId: scene.ownerId, scopeKey: `question:${scene.sessionId}:${scene.id}`, idempotencyKey };
     const fingerprint = createHash('sha256').update(question).digest('hex');
-    let job;
-    try {
-      job = await GenerationOperation.create({ ...selector, sessionId: scene.sessionId, fingerprint,
-        kind: questionKind, step: 'answer', questionInput: { sceneId: scene._id, question } });
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-      job = await GenerationOperation.findOne(selector);
-      if (!job) throw error;
-    }
+    const job = await createOnce(GenerationOperation, selector, {
+      sessionId: scene.sessionId, fingerprint, kind: questionKind, step: 'answer',
+      questionInput: { sceneId: scene._id, question },
+    });
+
     if (job.fingerprint !== fingerprint) {
       return fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
     }
@@ -407,8 +254,7 @@ export function createOpeningApi(connection, requireAuth,
   router.post('/sessions/:sessionId/scenes/:sceneId/audio', async (req, res) => {
     const key = req.get('Idempotency-Key');
     const attempt = req.body?.attempt ?? 0;
-    const hasBody = Boolean(req.get('Transfer-Encoding')) || Number(req.get('Content-Length')) > 0;
-    if (!isIdempotencyKey(key) || (hasBody && !req.is('application/json')) ||
+    if (!isIdempotencyKey(key) || (hasBody(req) && !req.is('application/json')) ||
         (req.body !== undefined && (Array.isArray(req.body) || Object.keys(req.body).some(field => field !== 'attempt'))) ||
         (req.body?.attempt !== undefined && (!Number.isInteger(req.body.attempt) || attempt < 1 || attempt >= maxAudioAttempts))) {
       return fail(req, res, 400, 'INVALID_INPUT', 'Cần key hợp lệ và attempt hiện tại khi thử lại audio.');

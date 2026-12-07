@@ -1,6 +1,6 @@
 import { ANSWER_PROMPT_VERSION, validateAnswer } from './ai/answer.js';
-import { isAiInterrupted } from './ai/story.js';
-import { trackUsage } from './ai-usage.js';
+import { isAiInterrupted, trackUsage } from './ai-usage.js';
+import { activeClaim, finishOperation } from './generation-operations.js';
 
 export const questionKind = 'answer_question';
 
@@ -37,22 +37,19 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
   }
 
   const selector = job => ({ _id: job._id, ownerId: job.ownerId, sessionId: job.sessionId, sceneId: job.questionInput.sceneId });
-  function finish(claim, fields) {
-    return GenerationOperation.updateOne(claim, { $set: fields, $unset: { leaseUntil: 1, leaseToken: 1 } });
-  }
   const completed = questionId => ({ status: 'succeeded', 'result.questionId': questionId });
   const interrupted = { status: 'interrupted', error: {
     code: 'ANSWER_INTERRUPTED', message: 'Tác vụ hỏi đáp bị gián đoạn.', retryable: false,
   } };
 
   async function work(job, claim) {
-    const active = { ...claim, leaseUntil: { $gt: new Date() } };
+    const active = activeClaim(claim);
     const target = selector(job);
     try {
       if (!(await SceneQuestion.exists(target))) {
         const context = await contextFor(job);
         if (!context) {
-          await finish(active, { status: 'failed', error: {
+          await finishOperation(GenerationOperation, active, { status: 'failed', error: {
             code: 'ANSWER_CONTEXT_UNAVAILABLE', message: 'Không tìm thấy đường đi của cảnh.', retryable: false,
           } });
           return;
@@ -66,13 +63,13 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
               Array.isArray(output.value.evidence) && output.value.evidence.length === 0;
             return { result, outcome: result.status === 'answered' || declined ? 'ok' : 'rejected' };
           });
-        if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
+        if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
         await SceneQuestion.create({ ...target, question, ...value, model: output.model, promptVersion: ANSWER_PROMPT_VERSION });
       }
-      await finish(claim, completed(job._id));
+      await finishOperation(GenerationOperation, claim, completed(job._id));
     } catch (error) {
       console.error('Scene question:', job._id.toString(), error.name);
-      await finish({ ...claim, leaseUntil: { $gt: new Date() } }, isAiInterrupted(error) ? interrupted : {
+      await finishOperation(GenerationOperation, activeClaim(claim), isAiInterrupted(error) ? interrupted : {
         status: 'failed', error: { code: 'ANSWER_FAILED', message: 'Chưa trả lời được câu hỏi.', retryable: job.attempt < maxAttempts },
       });
     }
@@ -82,7 +79,7 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
     const filter = { kind: questionKind, status: 'running', leaseUntil: { $lte: now } };
     for (const job of await GenerationOperation.find(filter).limit(20).lean()) {
       const saved = await SceneQuestion.exists(selector(job));
-      await finish({ ...filter, _id: job._id, leaseToken: job.leaseToken }, saved ? completed(job._id) : interrupted);
+      await finishOperation(GenerationOperation, { ...filter, _id: job._id, leaseToken: job.leaseToken }, saved ? completed(job._id) : interrupted);
     }
   }
 

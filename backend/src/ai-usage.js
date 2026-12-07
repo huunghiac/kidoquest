@@ -9,6 +9,8 @@ export function providerFailure(error, outcome, metadata) {
   return failure;
 }
 
+export const isAiInterrupted = error => ['TimeoutError', 'AbortError', 'AIResponseInterrupted'].includes(error?.name);
+
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 const label = value => typeof value === 'string' ?
   value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 128) || null : null;
@@ -44,7 +46,7 @@ export async function trackUsage(AiUsage, job, fields, call, validate) {
   } catch (error) {
     if (!(error instanceof ProviderConfigurationError)) {
       const status = latencyMs !== undefined ? 'rejected' : error?.providerUsage?.outcome ??
-        (['TimeoutError', 'AbortError', 'AIResponseInterrupted'].includes(error?.name) ? 'interrupted' : 'failed');
+        (isAiInterrupted(error) ? 'interrupted' : 'failed');
       await recordUsage(AiUsage, job, fields, output ?? error?.providerUsage, latencyMs ?? elapsed(started), status);
     }
     throw error;

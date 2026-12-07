@@ -15,8 +15,13 @@ mongoose.set('bufferCommands', false);
 const auth = createAuth(mongoose.connection);
 const opening = createOpeningApi(mongoose.connection, auth.requireAuth);
 
+let initialized = false;
+let shuttingDown = false;
+let retryTimer;
+let startup;
+
 const app = createApp(async () => {
-  if (mongoose.connection.readyState !== 1) return false;
+  if (!initialized || mongoose.connection.readyState !== 1) return false;
   try {
     await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 2000 });
     return true;
@@ -29,21 +34,36 @@ const server = app.listen(port, host, () => {
   console.log(`KidoQuest listening at http://${host}:${port}`);
 });
 
-if (mongoUri) {
-  mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 })
-    .then(async () => {
+function connectDatabase() {
+  startup = (async () => {
+    try {
+      if (mongoose.connection.readyState !== 1) {
+        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 });
+      }
+      if (shuttingDown) return;
       await Promise.all([auth.initialize(), opening.initialize()]);
+      if (shuttingDown) return;
       opening.start();
+      initialized = true;
       console.log('MongoDB, auth and opening indexes ready.');
-    })
-    .catch(() => console.error('MongoDB connection failed. Check MONGODB_URI and restart backend.'));
-} else {
-  console.log('Set MONGODB_URI to enable database readiness.');
+    } catch {
+      if (shuttingDown) return;
+      console.error('MongoDB not ready. Retrying in 5 seconds.');
+      retryTimer = setTimeout(connectDatabase, 5000);
+    }
+  })();
 }
 
+if (mongoUri) connectDatabase();
+else console.log('Set MONGODB_URI to enable database readiness.');
+
 function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearTimeout(retryTimer);
   server.close(async () => {
     try {
+      await startup;
       await opening.stop();
       await mongoose.disconnect();
     } catch {

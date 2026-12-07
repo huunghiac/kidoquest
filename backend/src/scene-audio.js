@@ -1,5 +1,6 @@
 import { audioUrl, textHash } from './scene-media.js';
 import { trackUsage } from './ai-usage.js';
+import { activeClaim, finishOperation } from './generation-operations.js';
 
 export const audioKind = 'create_audio';
 export const maxAudioAttempts = 3;
@@ -42,7 +43,7 @@ export function createSceneAudio({ StoryScene, GenerationOperation, AiUsage }, {
 
   async function work(job, claim) {
     const selector = sceneSelector(job);
-    const active = { ...claim, leaseUntil: { $gt: new Date() } };
+    const active = activeClaim(claim);
     let step = 'tts';
     try {
       const scene = await StoryScene.findOne(selector);
@@ -59,7 +60,7 @@ export function createSceneAudio({ StoryScene, GenerationOperation, AiUsage }, {
       if (!updated.matchedCount) {
         const saved = await StoryScene.findOne(selector);
         if (saved?.audio.status !== 'ready') throw new Error('Audio attempt is no longer current.');
-        await finish(claim, { status: 'succeeded' });
+        await finishOperation(GenerationOperation, claim, { status: 'succeeded' });
         return;
       }
       step = 'upload';
@@ -74,28 +75,25 @@ export function createSceneAudio({ StoryScene, GenerationOperation, AiUsage }, {
             }
             return { result };
           });
-        if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
+        if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
         step = 'upload';
         await GenerationOperation.updateOne(claim, { $set: { step } });
         await media.save(scene.id, hash, desiredVoice, result.audio);
         bytes = await media.size(scene.id, hash, desiredVoice);
         if (!bytes) throw new Error('Published MP3 is missing.');
       }
-      if (!(await GenerationOperation.exists({ ...claim, leaseUntil: { $gt: new Date() } }))) return;
+      if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
       const published = await StoryScene.updateOne(claimedScene, { $set: { audio: {
         status: 'ready', url: audioUrl(job.sessionId, scene.id), voice: desiredVoice, contentHash: hash,
         bytes, attempt: job.audioAttempt, operationId: job._id,
       } } });
-      if (published.matchedCount) await finish(claim, { status: 'succeeded' });
+      if (published.matchedCount) await finishOperation(GenerationOperation, claim, { status: 'succeeded' });
     } catch (error) {
       console.error('Scene audio:', job._id.toString(), step, error.name);
-      await fail(job, { ...claim, leaseUntil: { $gt: new Date() } }, 'failed', step === 'upload' ? storageError : ttsError);
+      await fail(job, activeClaim(claim), 'failed', step === 'upload' ? storageError : ttsError);
     }
   }
 
-  function finish(claim, fields) {
-    return GenerationOperation.updateOne(claim, { $set: fields, $unset: { leaseUntil: 1, leaseToken: 1 } });
-  }
 
   async function fail(job, claim, status, error) {
     if (!(await GenerationOperation.exists(claim))) return;
@@ -103,7 +101,7 @@ export function createSceneAudio({ StoryScene, GenerationOperation, AiUsage }, {
       { 'audio.attempt': { $exists: false } }, { 'audio.attempt': { $lte: job.audioAttempt } },
     ] }, { $set: { audio: { status: 'failed', url: null, voice: job.audioVoice, attempt: job.audioAttempt, operationId: job._id } } });
     const ready = await StoryScene.exists({ ...sceneSelector(job), 'audio.status': 'ready', 'audio.attempt': job.audioAttempt });
-    await finish(claim, ready ? { status: 'succeeded' } : { status, error: jobError(job, error) });
+    await finishOperation(GenerationOperation, claim, ready ? { status: 'succeeded' } : { status, error: jobError(job, error) });
   }
 
   async function expire(now) {

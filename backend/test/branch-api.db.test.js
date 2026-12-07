@@ -623,7 +623,12 @@ for (const [index, { id, characterName, themeId, maxDepth, choiceIndex }] of jou
     assert.equal(calls.length, callCount);
     assert.equal(callCount, maxDepth + 4);
     assert.equal(await api.connection.models.GenerationOperation.countDocuments({ kind: 'create_audio' }), 0);
-    t.diagnostic(JSON.stringify({ type: 'summary', caseId: id, calls: callCount, ms: Math.round(performance.now() - started) }));
+    const providerRows = await api.connection.models.AiUsage.find({ sessionId }).sort({ _id: 1 }).lean();
+    const seenTokens = providerRows.map(row => row.totalTokens).filter(Number.isSafeInteger);
+    t.diagnostic(JSON.stringify({ type: 'summary', caseId: id, calls: callCount, ms: Math.round(performance.now() - started),
+      usageRows: providerRows.length, tokensReported: seenTokens.length,
+      recordedTokens: seenTokens.reduce((total, tokens) => total + tokens, 0) }));
+    assert.deepEqual(providerRows.map(row => row.totalTokens ?? null), calls.map(call => call.usage?.total_tokens ?? null));
     for (const call of calls) assert.match(call.model, /gemini/i);
     for (const { question, expected, questionId } of results) {
       assert.equal(question.status, expected, `${id}/${questionId}`);

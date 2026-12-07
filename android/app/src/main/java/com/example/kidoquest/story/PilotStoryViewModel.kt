@@ -218,7 +218,8 @@ class PilotStoryViewModel internal constructor(
     }
 
     private suspend fun pollQuestion(session: String, scene: String, operationId: String, text: String): WhyQuestionItem {
-        repeat(60) {
+        // Leave room for worker queueing and saving after a 90 s provider wait.
+        repeat(80) {
             val operation = request("/api/v1/operations/$operationId").getJSONObject("operation")
             when (operation.getString("status")) {
                 "succeeded" -> {

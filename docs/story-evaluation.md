@@ -168,3 +168,21 @@ Suite backend với MongoDB và tắt toàn bộ cờ live: **19 đạt, 17 bỏ
 **KQ-031 vẫn mở:** Đã sửa và kiểm lại lỗi `galaxy-3b` ở phạm vi hai ca trên. [KQ-030 đã đạt trên giả lập](integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8). Còn xác nhận chi phí thực tế bằng biểu giá hoặc hóa đơn.
 
 [Báo cáo request và token](../backend/README.md#báo-cáo-request-và-token) đọc `AiUsage` cho các lượt backend sản phẩm ghi sau khi triển khai, không tính tiền. Dữ liệu này không thay số đo KQ-031 đã tổng hợp từ TAP; báo cáo CLI và bộ đánh giá có thể dùng tập mẫu hoặc cách tính độ trễ khác nhau.
+
+### Lượt chạy đủ 10 ca v3 — 07/12/2026
+
+MongoDB truy cập được; `npm run demo:check` thấy `ag/gemini-3.8-flash-low` trong `/v1/models` của 9Router. Lượt `full` chạy đúng 10 ID đã định, dùng `opening-vi-v3`, `branch-vi-v3` và `answer-vi-v2`. **0/10 phiên hoàn tất**: cả 10 lời gọi tạo cảnh đầu nhận HTTP 503. Không sinh được cảnh, không tới phần chọn nhánh hay 30 câu hỏi, không gọi Azure trong lượt này. Probe phát lại riêng `galaxy-3b` sau đó cũng nhận HTTP 503. Không đổi model hay prompt vì chưa có đầu ra để quy lỗi nội dung.
+
+- TAP cục bộ: `backend/build/kq031-v3-full-20261207-135724/evaluation.tap` và `backend/build/kq031-provider-probe.tap`.
+- Không có token router báo cho các lời gọi lỗi, không suy ra 0 token hay 0 đồng. Không tính p50/p95 của cảnh hoặc hỏi đáp thành công. Bộ live có đối chiếu `AiUsage` với token từng lời gọi khi phiên chạy tới cuối; lượt này chưa tới bước đó. Giữ nguyên số đo các lượt trước.
+
+**Kiểm riêng trên Pixel_8 API 37:** text và hỏi đáp dùng fixture qua API sản phẩm, Azure Speech thật. Một phiên 5 cảnh và 1 cảnh nhánh phụ; có 1 lỗi mở đầu chủ động để kiểm retry. Báo cáo CLI lấy từ DB thử, lọc từ lúc bật backend kiểm thử:
+
+| Nguồn | Request ghi trong `AiUsage` | Kết quả | Số đo |
+|---|---:|---|---|
+| Mở đầu, nhánh, hỏi đáp (fixture) | 8 | 7 OK, 1 lỗi chủ động | Không có token; không gọi Gemini |
+| Azure `vi-VN-HoaiMyNeural` | 6 | 6 OK, 6 MP3 giải mã được bằng `ffmpeg` | 631 ký tự trước SSML, p50 3.255 ms, p95 7.629 ms |
+
+Mở lại và phát tiếp MP3 đã lưu không tăng `AiUsage` (14 hàng trước và sau). Ca fixture MongoDB cũng xác nhận gửi lại cùng `Idempotency-Key` không tạo thêm lượt gọi; chưa xác nhận cùng luồng với Gemini live. Ký tự ứng dụng ghi không phải số Azure tính phí; chưa có gói giá/hóa đơn xác nhận. [Bằng chứng thử trên Pixel_8](integration-checks.md#thử-lại-demo-trên-pixel_8--07122026).
+
+**KQ-031 vẫn mở:** cần khôi phục sinh nội dung qua 9Router, chạy đủ 10 ca v3 để chấm 30 câu, kiểm lại 2–3 phiên Gemini/Azure trên giả lập và đối chiếu usage thật. Chạy một ca trước để xác nhận dịch vụ hồi phục; không tự chạy lại nhiều lượt khi vẫn gặp HTTP 503.

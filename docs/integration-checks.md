@@ -1,6 +1,6 @@
 # Ca kiểm thử tích hợp và chuẩn bị nghiệm thu
 
-Dùng tài khoản, MongoDB và thư mục media thử. Không dùng dữ liệu thật, chia sẻ token hoặc commit `.env`. [Hợp đồng API](api.md) · [Bàn giao Android](android-handoff.md) · [Checklist task](../TASKS_KidoQuest.md).
+Dùng tài khoản, MongoDB và thư mục media thử. Không dùng dữ liệu thật, chia sẻ token hoặc commit `.env`. [Hợp đồng API](api.md) · [Demo Android Studio](../README.md#demo-trong-android-studio) · [Checklist task](../TASKS_KidoQuest.md).
 
 ## KQ-004/KQ-030 — Request mẫu và ca lỗi
 
@@ -75,6 +75,14 @@ Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. B�
 ## KQ-023 — Ranh giới cây hành trình
 
 `SavedJourneyScreen` nhận metadata và danh sách `JourneyScene` từ chi tiết phiên. Caller map `scenes`, truyền `rootSceneId` và ID cảnh thực sự đang xem. `onOpenScene(sceneId)` chỉ mở cảnh đã lưu; `onTryChoice(sceneId, choiceId)` nối action chọn nhánh. Bạn giữ màn truyện chốt điểm mở theo ID và cách cập nhật tiến độ. Thành phần cây không truyền player, token, HTTP hay trạng thái thư viện vào UI. Tại trần 15 cảnh, chỉ vô hiệu thử nhánh mới.
+
+### Thử lại demo trên Pixel_8 — 07/12/2026
+
+- Tắt MongoDB trước khi bật backend kiểm thử: `/ready` trả 503. Bật MongoDB sau đó: cùng tiến trình lên 200, không restart. Suite backend với MongoDB và tắt live: 22 đạt, 17 bỏ qua.
+- `gradlew.bat assembleDebug testDebugUnitTest lintDebug connectedDebugAndroidTest` đạt: 15 unit test, 21 test thiết bị. Ca audio focus dùng clip đủ dài và chủ động đọc tiến độ khi màn hình tắt, không dựa vào cập nhật từ Compose.
+- APK debug API 37: đăng nhập tài khoản thử, tạo phiên 5 cảnh. Cho tác vụ mở đầu lỗi một lần và bấm **Thử lại**; không tạo phiên thứ hai. Đi tới cảnh 5, thử nhánh còn lại từ hành trình, gửi một câu **Vì sao?** và thấy trích dẫn. Truyện và hỏi đáp dùng fixture; Azure tạo 6 MP3 thật.
+- Phát và tua cảnh ở nhánh phụ; MongoDB lưu vị trí 5.641 ms. Sau force-stop, **Thư viện → Mở lại** về đúng nhánh/cảnh; UI hiện `0:05`, bấm **Phát** và thời gian tiến lên. `usage:report` không đổi trước/sau mở lại. Ảnh `01-retry-opening.png` đến `08-resumed-azure.png` trong `android/build/reports/kq031/`. Bằng chứng cũ KQ-030 sao lưu tại `backend/build/kq030-backup/`.
+- Giữ KQ-031 mở. 9Router liệt kê alias nhưng trả HTTP 503 khi sinh nội dung; đây không phải demo Gemini/Azure hoàn chỉnh. Xem [lượt đánh giá v3](story-evaluation.md#lượt-chạy-đủ-10-ca-v3--07122026).
 
 ## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
 

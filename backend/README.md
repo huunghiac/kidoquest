@@ -8,7 +8,7 @@
 - **Đã triển khai KQ-011:** API có xác thực tạo phiên và lưu cảnh đầu vào MongoDB. Chạy bằng `npm start` với MongoDB và 9Router. Xem [hợp đồng](../docs/api.md#trạng-thái-triển-khai-kq-011).
 - **Đã triển khai KQ-012:** [API chọn nhánh](../docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) sinh cảnh con theo lựa chọn và trả ngay cảnh đã lưu khi chọn lại.
 - **Đã triển khai KQ-014:** Cảnh đầu và cảnh con mới tự tạo MP3 từ text đã lưu. API phát có xác thực và hỗ trợ seek. Xem [audio theo cảnh](../docs/api.md#audio-theo-cảnh-kq-014).
-- **Android:** App Compose đã nối API truyện, xác thực, thư viện/tiến độ và hỏi đáp; Media3 phát audio qua endpoint xác thực. Xem [bàn giao Android](../docs/android-handoff.md) và [bằng chứng tích hợp](../docs/integration-checks.md).
+- **Android:** App Compose đã nối API truyện, xác thực, thư viện/tiến độ và hỏi đáp; Media3 phát audio qua endpoint xác thực. Xem [hướng dẫn demo Android Studio](../README.md#demo-trong-android-studio) và [bằng chứng tích hợp](../docs/integration-checks.md).
 - **Giới hạn kiểm thử:** Fixture audio kiểm tra tích hợp và playback, không chứng minh pipeline Gemini/Azure. Cấu hình riêng khóa AI/TTS trong `.env` để chạy nội dung thật.
 
 ## Cài đặt và chạy backend
@@ -24,7 +24,8 @@ npm start
 Trước khi chạy `npm start`, nếu máy chưa có `.env`, sao chép `.env.example` thành `.env`. Không ghi đè cấu hình đang dùng. Điền `MONGODB_URI` trỏ đến MongoDB local hoặc database demo của nhóm, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` theo 9Router và `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` cho MP3. Dùng alias Gemini có trên router của nhóm; kiểm tra model thực tế trong kết quả test. Mặc định `HOST=127.0.0.1`, `PORT=3000`.
 
 - `GET http://127.0.0.1:3000/health` trả 200 khi Express đang chạy.
-- `GET http://127.0.0.1:3000/ready` trả 200 khi ping MongoDB thành công, 503 khi thiếu cấu hình hoặc mất kết nối.
+- `GET http://127.0.0.1:3000/ready` trả 200 sau khi khởi tạo index và ping MongoDB thành công; trả 503 nếu DB chưa sẵn sàng. Nếu đã cấu hình `MONGODB_URI` nhưng MongoDB chưa sẵn sàng lúc khởi động, backend thử lại sau mỗi lần lỗi 5 giây.
+- Chạy `npm run demo:check` trước demo để ping MongoDB, tìm `AI_MODEL` trong `/v1/models` của 9Router và thử Azure Speech `issueToken`. Lệnh trả mã thoát khác 0 nếu có lỗi và không in thông tin xác thực. Preflight không sinh truyện/MP3, không xác nhận quota hay gói F0/S0. Xem gói của tài nguyên Speech trong Azure Portal và thử một phiên thật trước demo.
 
 Nếu dùng Docker Desktop cho MongoDB local, chạy MongoDB trong terminal riêng:
 
@@ -42,7 +43,7 @@ Chạy từ thư mục backend với `MONGODB_URI` trỏ đúng database đang d
 
 ```powershell
 npm run usage:report
-npm run usage:report -- --since 2026-12-01
+npm.cmd run usage:report -- --since=2026-12-01
 npm run usage:report -- --session 507f1f77bcf86cd799439011 --json
 npm run --silent usage:report -- --json | Out-File -Encoding utf8 build/usage.json
 ```

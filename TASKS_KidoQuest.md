@@ -24,10 +24,10 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Hoàn thành phần E | KQ-019–KQ-028 | Tích hợp và UI Android đã kiểm chứng trên Pixel_8, gồm phát khi khóa màn hình, audio focus, khôi phục tiến độ, phân trang và ẩn/hiện phiên. |
 | Đang làm | KQ-001, KQ-006 | App mẫu và pilot đã chạy trên Pixel_8; còn Preview tổng thể (KQ-001), máy thật và LAN. |
 | Hoàn thành phía backend | KQ-015–KQ-018, KQ-029 | API thư viện/tiến độ, retry và hỏi đáp đã kiểm tra bằng MongoDB 8.0.38 và smoke test live. Không đồng nghĩa Android đã nối. |
-| Chờ xác nhận hợp đồng khi tích hợp | KQ-004 | Hợp đồng API đã có; bạn Android rà lại request/response và hành vi lỗi khi nối. `GET /story-options` vẫn là thiết kế. |
+| Đã tích hợp bản lõi | KQ-004 | Android dùng API đã chốt cho truyện, hỏi đáp, retry và tiến độ. Form dùng lựa chọn có sẵn; `GET /story-options` không làm trong bản lõi. |
 | Đạt trên giả lập | KQ-030 | [Ca mất kết nối và phục hồi](docs/integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8): chọn nhánh không trùng, retry audio từ UI, mở lại đúng cảnh/vị trí sau force-stop và restart backend. |
-| Chưa kiểm chứng toàn sản phẩm | KQ-032–KQ-035, KQ-040 | Còn kiểm tra máy thật/LAN và nghiệm thu bàn giao. |
-| Đánh giá AI còn mở | KQ-031 | [Đủ 10 ca v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2), 30/30 câu đạt kiểm tra và đối chiếu nội dung. [Kiểm riêng `galaxy-3b` với v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3): ca phát lại lỗi và phiên mới đều đạt. KQ-030 đạt trên giả lập; chưa xác nhận chi phí thực tế. |
+| Chưa kiểm chứng toàn sản phẩm | KQ-032–KQ-035, KQ-040 | Hoãn máy thật/LAN và nghiệm thu bàn giao. KQ-033 có lệnh preflight và hướng dẫn Pixel_8; còn xác nhận luồng AI/TTS đầy đủ. |
+| Đánh giá AI còn mở | KQ-031 | [Lượt đủ 10 ca v3](docs/story-evaluation.md#lượt-chạy-đủ-10-ca-v3--07122026) dừng ở cảnh đầu do 9Router HTTP 503; không có kết quả để chấm. Pixel_8 đạt một phiên dùng text/hỏi đáp fixture và Azure thật. Giữ [kết quả v2](docs/story-evaluation.md#kết-quả-đủ-10-ca-với-prompt-v2) và [kiểm riêng `galaxy-3b` v3](docs/story-evaluation.md#kiểm-lại-galaxy-3b-với-prompt-v3); chưa xác nhận chi phí. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 Điểm bắt đầu cho bạn Android: [hướng dẫn chạy trong Android Studio](README.md#demo-trong-android-studio). Phần E đã hoàn tất trên emulator; kiểm tra máy thật/LAN và các điều kiện nghiệm thu tại Phần F trước khi chốt bàn giao.
@@ -41,7 +41,7 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | [ ] | KQ-001 | Tạo project Android Studio Empty Activity tại `android/` | KQ-000 | Một module app Kotlin/Compose, wrapper và bộ Kotlin/Compose/AGP/JDK tương thích; Sync, Preview, build và Run trên thiết bị; không dùng template Views/XML |
 | [x] | KQ-002 | Khởi tạo backend KidoQuest tại `backend/` | KQ-000 | Express/MongoDB test chạy được; health, env mẫu và lệnh cài/chạy bằng Terminal riêng; phần lấy từ repo cũ có ghi nguồn |
 | [x] | KQ-003 | Thử Gemini, TTS và media storage bằng tài khoản nhóm | KQ-002 | Text và audio thật; ghi model/voice, latency, quota và cách theo dõi chi phí; không cần công bố secret |
-| [ ] | KQ-004 | Viết hợp đồng API và schema request/response | KQ-002 | `docs/api.md`, operation/lỗi/idempotency, retry chủ động và đọc lại hỏi đáp; phân biệt request lặp với lần thử lại; thống nhất giới hạn phiên |
+| [x] | KQ-004 | Viết hợp đồng API và schema request/response | KQ-002 | `docs/api.md`, operation/lỗi/idempotency, retry chủ động và đọc lại hỏi đáp; phân biệt request lặp với lần thử lại; thống nhất giới hạn phiên |
 | [x] | KQ-005 | Xây xác thực tối thiểu | KQ-002, KQ-004 | Signup/signin/refresh/logout; password hash, hết hạn/revoke phiên và test; không gửi mật khẩu qua email |
 | [ ] | KQ-006 | Chạy luồng thử AI → TTS → điện thoại | KQ-001, KQ-003, KQ-004 | Base URL cấu hình được cho emulator/USB/LAN; Internet permission và HTTP debug đúng; text/audio thật phát được, phân biệt pilot với phiên hoàn chỉnh |
 
@@ -49,7 +49,7 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 
 - **KQ-002:** [hướng dẫn chạy](backend/README.md), Express/Mongoose, file env mẫu và lockfile. Hai test đã qua. Server thật trả 200 ở `/health`; `/ready` trả 503 khi chưa cấu hình database và 200 sau khi ping MongoDB 8.0 qua Docker. Mã bootstrap viết mới.
 - **KQ-003:** Pilot AI → TTS → lưu và phục vụ MP3 qua HTTP cục bộ đã đạt. Người dùng chạy `gemini-3.8-flash-n` (16.974 ms) và `vi-VN-HoaiMyNeural` (2.186 ms, 155.376 byte). Kiểm tra URL trả 200 và trùng file gốc, yêu cầu Range trả 206. [Hướng dẫn phát thử, hạn mức và cách theo dõi chi phí](backend/README.md#kq-003--kết-quả-pilot). Lưu trữ media cloud theo từng cảnh tiếp tục ở KQ-014; phát trên Android tiếp tục ở KQ-006.
-- **KQ-004, đã duyệt luồng tạo cảnh đầu:** [hợp đồng API](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu cho Compose Preview](docs/fixtures/story-session.json). Form gửi tên và chủ đề, mặc định giúp đỡ và 3 cảnh. App hiện chữ trong lúc TTS tạo MP3. KQ-006 có thể chuẩn bị theo luồng này; KQ-004 vẫn mở cho các API còn lại.
+- **KQ-004, đã duyệt luồng tạo cảnh đầu:** [hợp đồng API](docs/api.md#luồng-tạo-cảnh-đầu-đã-duyệt) và [JSON mẫu cho Compose Preview](docs/fixtures/story-session.json). Form gửi tên và chủ đề, mặc định giúp đỡ và 3 cảnh. App hiện chữ trong lúc TTS tạo MP3. Hợp đồng hiện bao gồm chọn nhánh, audio, tiến độ, retry và hỏi đáp. Không triển khai `GET /story-options` trong bản lõi.
 
 - **KQ-006:** APK debug và unit test đã qua. Trên Pixel_8, đã mở app từ màn chào mừng, đi qua form đăng nhập thử, tạo cảnh Rừng và phát MP3 do Azure Speech tạo trực tiếp. Log Android xác nhận Media3 bắt đầu phát. Ảnh cục bộ tại `android/build/reports/pilot-demo/`. Thiết bị thật và LAN chưa kiểm chứng.
 

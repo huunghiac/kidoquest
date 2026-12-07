@@ -22,10 +22,10 @@ Các hạng mục nghiệm thu toàn sản phẩm, máy thật/LAN và đánh gi
 
 ## Demo trong Android Studio
 
-1. Khởi động MongoDB và 9Router. Cấu hình `backend/.env` theo [hướng dẫn backend](backend/README.md), gồm `MONGODB_URI`, Gemini và Azure Speech. Với 9Router đã kiểm chứng, dùng alias `ag/gemini-3.8-flash-low`; kiểm tra model thực tế vì alias có thể trả model khác. Trong `backend/`, chạy `npm ci` nếu chưa cài dependency, rồi `npm start`. Kiểm tra `http://127.0.0.1:3000/ready` trả 200.
+1. Khởi động MongoDB và 9Router. Cấu hình `backend/.env` theo [hướng dẫn backend](backend/README.md), gồm `MONGODB_URI`, Gemini và Azure Speech. Với 9Router đã kiểm chứng, dùng alias `ag/gemini-3.8-flash-low`; kiểm tra model thực tế vì alias có thể trả model khác. Trong `backend/`, chạy `npm ci` nếu chưa cài dependency, rồi `npm run demo:check`. Lệnh kiểm tra MongoDB, danh sách model 9Router và khóa Azure Speech, không sinh truyện hay MP3. Sau đó chạy `npm start` và kiểm tra `http://127.0.0.1:3000/ready` trả 200. Nếu demo báo `STORY_FAILED` dù preflight đạt, kiểm tra lỗi sinh nội dung và quota trong 9Router; danh sách model không chứng minh model đang phục vụ.
 2. Mở `android/` trong Android Studio, cài SDK 37 nếu được yêu cầu, chọn build `debug`, chọn Pixel_8 Emulator và bấm **Run**. App debug gọi API sản phẩm tại `http://10.0.2.2:3000`; không chạy `npm run pilot:api` cho demo này. `10.0.2.2` chỉ dùng trên emulator; máy thật qua LAN cần cấu hình địa chỉ backend và kết nối riêng.
-3. Đăng ký tài khoản thử hoặc đăng nhập. Tạo hành trình **Rừng xanh – Giúp đỡ bạn bè – 3 cảnh**. Đọc chữ trong lúc chờ giọng đọc; bấm **Phát** rồi thử tạm dừng/tua. Cuộn qua đoạn truyện để chọn hành động và tiếp tục đến cảnh 3.
-4. Mở **Thư viện** để tiếp tục một phiên đã lưu. Kiểm tra tiến độ sau khi force-stop theo [ca kiểm thử KQ-021/KQ-022](docs/integration-checks.md#kq-021kq-022kq-024kq-028--kiểm-thử-phần-e-trên-pixel_8). Demo AI/TTS thật cần cấu hình khóa riêng; các ca fixture chỉ xác minh tích hợp ứng dụng, player và API.
+3. Đăng ký tài khoản thử hoặc đăng nhập. Tạo hành trình **Rừng xanh – Giúp đỡ bạn bè – 5 cảnh**. Đọc chữ trong lúc chờ giọng đọc; bấm **Phát** rồi thử tạm dừng/tua. Chọn hành động đến cảnh 5, mở **Xem hành trình** để thử nhánh khác và hỏi **Vì sao?** trong cảnh đang xem.
+4. Mở **Thư viện** để tiếp tục một phiên đã lưu. Kiểm tra tiến độ sau khi force-stop theo [ca thử lại trên Pixel_8](docs/integration-checks.md#thử-lại-demo-trên-pixel_8--07122026). Nếu sinh truyện lỗi và có nút **Thử lại**, dùng nút đó. Nếu tác vụ bị gián đoạn, chọn nhánh khác hoặc tạo truyện mới. Demo AI/TTS thật cần cấu hình khóa riêng; không lấy kết quả fixture làm bằng chứng Gemini.
 
 [Hợp đồng API](docs/api.md) mô tả luồng sản phẩm và có dữ liệu mẫu cho Compose Preview.
 

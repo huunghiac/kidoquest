@@ -1,6 +1,6 @@
 # Hợp đồng API KidoQuest (KQ-004)
 
-**Đã triển khai trên backend và tích hợp Android:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. Xem [bàn giao Android](android-handoff.md) và [bằng chứng tích hợp](integration-checks.md). File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock, không dùng ID mẫu để gọi API thật.
+**Đã triển khai trên backend và tích hợp Android:** xác thực, tạo/đọc cảnh, chọn nhánh, MP3 theo cảnh, thư viện/tiến độ, retry tác vụ và hỏi đáp theo cảnh. Xem [hướng dẫn demo Android Studio](../README.md#demo-trong-android-studio) và [bằng chứng tích hợp](integration-checks.md). File [story-session.json](fixtures/story-session.json) dùng cho Compose Preview hoặc mock, không dùng ID mẫu để gọi API thật.
 
 ## Quy ước
 
@@ -17,8 +17,8 @@ Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}`
 
 - Tác vụ sinh cảnh bắt đầu với `step: text`. Sau khi lưu text, `result.sceneId` có ngay; nếu tạo được job audio, trạng thái theo dõi chuyển sang `tts` rồi `upload`. Xem [audio theo cảnh](#audio-theo-cảnh-kq-014).
 - Khi gửi lại cùng key và cùng dữ liệu, server trả cùng ID phiên/tác vụ. HTTP 202 nếu còn chờ hoặc đang chạy, HTTP 200 nếu tác vụ đã kết thúc. Cùng key với dữ liệu khác trả 409.
-- Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Backend đã có [API retry](#retry-tác-vụ-kq-015); Android chưa nối nút retry tác vụ sản phẩm.
-- Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signup/signin để gọi các ví dụ ở dưới. API pilot Android tiếp tục dùng đường dẫn riêng.
+- Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Android gọi [API retry](#retry-tác-vụ-kq-015) với `attempt` hiện tại nếu tác vụ sinh cảnh `failed` và `retryable: true`. Nếu mất phản hồi retry, app gửi lại cùng key. Với `STORY_INTERRUPTED` không retry: quay lại để tạo phiên mới hoặc chọn nhánh khác.
+- Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signup/signin để gọi các ví dụ ở dưới. App Android chỉ gọi API sản phẩm có xác thực; API pilot là công cụ kiểm thử độc lập ở backend.
 
 ### Tạo phiên
 

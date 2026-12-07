@@ -1,0 +1,276 @@
+package com.example.kidoquest.story
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.kidoquest.R
+import com.example.kidoquest.theme.KidoBlueDark
+import com.example.kidoquest.theme.KidoBlueLight
+import com.example.kidoquest.theme.KidoCream
+import com.example.kidoquest.theme.KidoError
+import com.example.kidoquest.theme.KidoErrorLight
+import com.example.kidoquest.theme.KidoGreen
+import com.example.kidoquest.theme.KidoInk
+import com.example.kidoquest.theme.KidoInkSoft
+import com.example.kidoquest.theme.KidoOrangeLight
+import com.example.kidoquest.theme.KidoQuestTheme
+
+enum class WhyAnswerStatus { IDLE, LOADING, ANSWERED, INSUFFICIENT_CONTEXT, ERROR }
+
+data class WhyQuestionItem(
+    val question: String,
+    val status: WhyAnswerStatus,
+    val answer: String? = null,
+    val evidenceSceneLabel: String? = null,
+    val evidenceQuote: String? = null,
+    val errorMessage: String? = null,
+)
+
+@Composable
+fun WhyQuestionSheetContent(
+    items: List<WhyQuestionItem>,
+    isSubmitting: Boolean,
+    onClose: () -> Unit,
+    onSubmitQuestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    Surface(
+        modifier = modifier.fillMaxWidth().imePadding(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = KidoCream,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.story_why_title),
+                        color = KidoInk,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        "Trả lời chỉ dựa trên các cảnh của nhánh hiện tại",
+                        color = KidoInkSoft,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.setup_close), color = KidoBlueDark)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items.forEach { item ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Hỏi: ${item.question}",
+                                color = KidoBlueDark,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            when (item.status) {
+                                WhyAnswerStatus.LOADING -> {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        Text("Đang tìm căn cứ trong truyện…", color = KidoInkSoft)
+                                    }
+                                }
+                                WhyAnswerStatus.ANSWERED -> {
+                                    Text(item.answer.orEmpty(), color = KidoInk, style = MaterialTheme.typography.bodyMedium)
+                                    if (!item.evidenceQuote.isNullOrBlank()) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = MaterialTheme.shapes.small,
+                                            color = KidoBlueLight,
+                                        ) {
+                                            Column(modifier = Modifier.padding(10.dp)) {
+                                                Text(
+                                                    text = item.evidenceSceneLabel ?: stringResource(R.string.story_why_evidence_label),
+                                                    color = KidoBlueDark,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                Text(
+                                                    text = "“${item.evidenceQuote}”",
+                                                    color = KidoInk,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontStyle = FontStyle.Italic,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                WhyAnswerStatus.INSUFFICIENT_CONTEXT -> {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.small,
+                                        color = KidoOrangeLight,
+                                    ) {
+                                        Text(
+                                            text = item.answer ?: stringResource(R.string.story_why_no_evidence),
+                                            modifier = Modifier.padding(10.dp),
+                                            color = KidoInk,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                                WhyAnswerStatus.ERROR -> {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.small,
+                                        color = KidoErrorLight,
+                                    ) {
+                                        Text(
+                                            text = item.errorMessage ?: "Không thể gửi câu hỏi. Bạn có thể hỏi lại.",
+                                            modifier = Modifier.padding(10.dp),
+                                            color = KidoError,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                                WhyAnswerStatus.IDLE -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(300) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(stringResource(R.string.story_why_question_hint)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                Button(
+                    onClick = { onSubmitQuestion(draft.trim()) },
+                    enabled = !isSubmitting && draft.isNotBlank(),
+                    modifier = Modifier.size(52.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KidoGreen, contentColor = Color.White),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = stringResource(R.string.story_why_ask),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Sheet Hỏi Vì sao? đủ trạng thái", showBackground = true)
+@Composable
+internal fun WhyQuestionSheetPreview() {
+    KidoQuestTheme {
+        WhyQuestionSheetContent(
+            items = listOf(
+                WhyQuestionItem(
+                    question = "Vì sao Thỏ Bông chưa qua cầu ngay?",
+                    status = WhyAnswerStatus.ANSWERED,
+                    answer = "Vì cây cầu gỗ vừa hẹp vừa trơn sau cơn mưa, Bông cần tìm cách an toàn để giúp bạn Sóc.",
+                    evidenceSceneLabel = "Trích từ Cảnh 1",
+                    evidenceQuote = "cây cầu gỗ bắc qua suối vừa hẹp vừa trơn sau cơn mưa rào.",
+                ),
+                WhyQuestionItem(
+                    question = "Trong giỏ của Sóc có mấy quả dâu?",
+                    status = WhyAnswerStatus.INSUFFICIENT_CONTEXT,
+                    answer = "Trong các cảnh đã đọc chưa nhắc đến giỏ dâu hay số lượng quả dâu.",
+                ),
+            ),
+            isSubmitting = false,
+            onClose = {},
+            onSubmitQuestion = {},
+        )
+    }
+}
+
+@Preview(name = "Sheet Hỏi Vì sao? (đang tìm & lỗi)", showBackground = true, fontScale = 1.5f)
+@Composable
+private fun WhyQuestionSheetLoadingErrorPreview() {
+    KidoQuestTheme {
+        WhyQuestionSheetContent(
+            items = listOf(
+                WhyQuestionItem(
+                    question = "Bác Nhím đang ở đâu trong rừng?",
+                    status = WhyAnswerStatus.LOADING,
+                ),
+                WhyQuestionItem(
+                    question = "Vì sao trời đổ mưa?",
+                    status = WhyAnswerStatus.ERROR,
+                    errorMessage = "Mất kết nối khi hỏi đáp. Bấm để thử lại.",
+                ),
+            ),
+            isSubmitting = true,
+            onClose = {},
+            onSubmitQuestion = {},
+        )
+    }
+}

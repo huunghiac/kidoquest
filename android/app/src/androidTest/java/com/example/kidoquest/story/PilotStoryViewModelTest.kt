@@ -162,6 +162,85 @@ class PilotStoryViewModelTest {
         }
     }
 
+    @Test
+    fun failedOpeningRetriesCurrentAttemptWithSameKeyAfterLostResponse() = runBlocking {
+        var created = 0
+        var ready = false
+        val posts = mutableListOf<Pair<String?, String?>>()
+        val http = object : AuthTransport {
+            override suspend fun request(url: String, method: String, bodyJson: String?, headers: Map<String, String>): ApiResponse {
+                val path = url.removePrefix("$baseUrl/api/v1")
+                val json = when (method to path) {
+                    "POST" to "/sessions" -> {
+                        created++
+                        """{"sessionId":"session","operationId":"opening"}"""
+                    }
+                    "GET" to "/operations/opening" -> if (!ready) {
+                        """{"operation":{"status":"failed","attempt":2,"error":{"code":"STORY_FAILED","retryable":true}}}"""
+                    } else {
+                        """{"operation":{"status":"succeeded","result":{"sceneId":"root"}}}"""
+                    }
+                    "POST" to "/operations/opening/retry" -> {
+                        posts += headers["Idempotency-Key"] to bodyJson
+                        ready = true
+                        if (posts.size == 1) throw java.io.IOException("lost response")
+                        """{"operationId":"opening"}"""
+                    }
+                    "GET" to "/sessions/session" -> session(audioReady = true)
+                    else -> error("Unexpected request: $method $path")
+                }
+                return ApiResponse(200, JSONObject(json))
+            }
+        }
+        withStory(http) { story ->
+            withContext(Dispatchers.Main.immediate) { story.create("Bông", "forest") }
+            val failed = withTimeout(5000) { story.state.first { it?.error != null } }!!
+            assertTrue(failed.canRetry)
+            withContext(Dispatchers.Main.immediate) { story.retry() }
+            val lostResponse = withTimeout(5000) { story.state.first { it?.error != null && it.error != failed.error } }!!
+            assertTrue(lostResponse.canRetry)
+            withContext(Dispatchers.Main.immediate) { story.retry() }
+            val saved = withTimeout(5000) { story.state.first { it?.sceneId == "root" } }!!
+            assertEquals("session", saved.sessionId)
+            assertEquals(1, created)
+            assertEquals(2, posts.size)
+            assertTrue(!posts.first().first.isNullOrBlank())
+            assertEquals(2, JSONObject(posts.first().second!!).getInt("attempt"))
+            assertEquals(posts.first(), posts.last())
+        }
+    }
+
+    @Test
+    fun interruptedBranchKeepsParentAndAllowsDifferentChoiceWithoutRetry() = runBlocking {
+        val http = transport { path, method ->
+            when (method to path) {
+                "GET" to "/sessions/session" -> session(audioReady = true).replaceFirst(
+                    "\"choices\":[]", """"choices":[{"id":"first","label":"Gọi bạn"},{"id":"other","label":"Tìm cô giáo"}]""",
+                )
+                "POST" to "/sessions/session/scenes/root/choices/first" -> """{"operationId":"branch"}"""
+                "GET" to "/operations/branch" ->
+                    """{"operation":{"status":"interrupted","attempt":1,"error":{"code":"STORY_INTERRUPTED","retryable":false}}}"""
+                "POST" to "/sessions/session/scenes/root/choices/other" -> """{"scene":{"id":"child"}}"""
+                else -> error("Unexpected request: $method $path")
+            }
+        }
+        withStory(http) { story ->
+            withContext(Dispatchers.Main.immediate) { story.openSession("session") }
+            withTimeout(5000) { story.state.first { it?.sceneId == "root" } }
+            withContext(Dispatchers.Main.immediate) { story.choose("first") }
+            val interrupted = withTimeout(5000) { story.state.first { it?.error != null } }!!
+            assertEquals("root", interrupted.sceneId)
+            assertEquals(false, interrupted.canRetry)
+            assertEquals(false, interrupted.choicePending)
+            assertTrue(interrupted.error!!.contains("Chọn nhánh khác"))
+            withContext(Dispatchers.Main.immediate) {
+                story.retry()
+                story.choose("other")
+            }
+            withTimeout(5000) { story.state.first { it?.sceneId == "child" } }
+        }
+    }
+
     private suspend fun withStory(transport: AuthTransport, use: suspend (PilotStoryViewModel) -> Unit) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
         val store = AuthSessionStore(app.getSharedPreferences("story_view_model_test", Context.MODE_PRIVATE))

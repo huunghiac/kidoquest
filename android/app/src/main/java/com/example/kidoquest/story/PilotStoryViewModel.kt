@@ -7,19 +7,15 @@ import com.example.kidoquest.BuildConfig
 import com.example.kidoquest.auth.ApiResponse
 import com.example.kidoquest.auth.AuthRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.UUID
 
 data class StoryChoice(val id: String, val label: String)
@@ -83,19 +79,20 @@ class PilotStoryViewModel internal constructor(
             maxDepth = maxDepth,
             usesAccount = useAccountApi,
         )
+        if (!useAccountApi) {
+            showError("Phiên đăng nhập đã hết hạn.", retryable = false, unauthorized = true)
+            return
+        }
+        retryOpensScene = true
         val key = UUID.randomUUID().toString()
         val input = JSONObject()
             .put("characterName", name)
             .put("themeId", theme)
-            .apply {
-                if (useAccountApi) {
-                    put("goalId", "help")
-                    put("maxDepth", maxDepth)
-                }
-            }
+            .put("goalId", "help")
+            .put("maxDepth", maxDepth)
         next = {
             val accepted = request(
-                path = if (useAccountApi) "/api/v1/sessions" else "/pilot/sessions",
+                path = "/api/v1/sessions",
                 body = input,
                 key = key,
             )
@@ -111,20 +108,8 @@ class PilotStoryViewModel internal constructor(
     fun choose(choiceId: String) {
         val current = mutableState.value ?: return
         val parent = current.sceneId ?: return
-        val session = sessionId ?: return
-        if (!useAccountApi || current.choicePending || current.isEnding || current.choices.none { it.id == choiceId }) return
-        val key = UUID.randomUUID().toString()
-        openChoice {
-            val response = request("/api/v1/sessions/$session/scenes/$parent/choices/$choiceId", JSONObject(), key)
-            val saved = response.optJSONObject("scene")
-            if (saved != null) {
-                openAcceptedScene(session, saved.getString("id"))
-            } else {
-                operationId = response.getString("operationId")
-                next = { poll() }
-                poll()
-            }
-        }
+        if (current.isEnding || current.choices.none { it.id == choiceId }) return
+        tryAlternative(parent, choiceId)
     }
 
     fun openParent() {
@@ -341,52 +326,50 @@ class PilotStoryViewModel internal constructor(
     private suspend fun poll() {
         val id = requireNotNull(operationId)
         val session = requireNotNull(sessionId)
-        val prefix = if (useAccountApi) "/api/v1/operations/" else "/pilot/operations/"
+        val path = "/api/v1/operations/$id"
         repeat(60) {
-            val operation = request("$prefix$id").getJSONObject("operation")
+            val operation = request(path).getJSONObject("operation")
             val status = operation.getString("status")
             val result = operation.optJSONObject("result")
             val sceneId = result?.optString("sceneId")?.takeIf { it.isNotBlank() }
             val unsuccessful = status == "failed" || status == "interrupted"
-            val terminal = status == "succeeded" || unsuccessful
-            if (sceneId != null && (useAccountApi || mutableState.value?.sceneId != sceneId || terminal)) {
+            if (sceneId != null) {
                 val scene = readScene(session, sceneId)
-                if (useAccountApi) {
-                    watchSceneAudio(scene, result.optString("audioOperationId").takeIf { it.isNotBlank() })
-                    return
-                }
+                watchSceneAudio(scene, result.optString("audioOperationId").takeIf { it.isNotBlank() })
+                return
             }
             if (unsuccessful) {
                 val error = operation.optJSONObject("error")
-                val retryable = !useAccountApi && error?.optBoolean("retryable") == true
+                val retryable = status == "failed" && error?.optBoolean("retryable") == true
                 if (retryable) {
                     val key = UUID.randomUUID().toString()
                     val failedAttempt = operation.getInt("attempt")
                     next = {
-                        request("$prefix$id/retry", JSONObject().put("attempt", failedAttempt), key)
+                        request("$path/retry", JSONObject().put("attempt", failedAttempt), key)
                         next = { poll() }
                         poll()
                     }
                 }
-                showError(error?.optString("message")?.takeIf { it.isNotBlank() }
-                    ?: "Chưa hoàn tất tạo truyện.", retryable)
+                val message = error?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: "Chưa hoàn tất tạo truyện."
+                val recovery = if (mutableState.value?.sceneId == null) "Quay lại để tạo truyện mới."
+                    else "Chọn nhánh khác để tiếp tục."
+                showError(if (status == "interrupted") "$message $recovery" else message, retryable)
                 return
             }
-            if (terminal) return
+            if (status == "succeeded") return
             delay(if (it < 4) 1000L else 2000L)
         }
         throw StoryApiError("Truyện vẫn đang được xử lý. Bấm để kiểm tra lại.", retryable = true)
     }
 
     private suspend fun readScene(session: String, sceneId: String, savedPayload: JSONObject? = null): JSONObject {
-        val prefix = if (useAccountApi) "/api/v1/sessions/" else "/pilot/sessions/"
-        val payload = savedPayload ?: request("$prefix$session")
+        val payload = savedPayload ?: request("/api/v1/sessions/$session")
         val scenes = payload.getJSONArray("scenes")
         val scene = (0 until scenes.length()).asSequence().map(scenes::getJSONObject)
             .firstOrNull { it.getString("id") == sceneId }
             ?: throw StoryApiError("Cảnh chưa sẵn sàng. Bấm để kiểm tra lại.", retryable = true)
         val journeyScenes = (0 until scenes.length()).map { scenes.getJSONObject(it) }.map { item ->
-            val choicesJson = item.optJSONArray("choices") ?: org.json.JSONArray()
             JourneyScene(
                 id = item.getString("id"),
                 parentSceneId = item.optString("parentSceneId").takeUnless { item.isNull("parentSceneId") },
@@ -394,10 +377,7 @@ class PilotStoryViewModel internal constructor(
                 depth = item.optInt("depth", 1),
                 text = item.optString("text"),
                 isEnding = item.optBoolean("isEnding"),
-                choices = (0 until choicesJson.length()).map { index ->
-                    val choice = choicesJson.getJSONObject(index)
-                    StoryChoice(choice.getString("id"), choice.getString("label"))
-                },
+                choices = item.storyChoices(),
             )
         }
         showScene(scene, payload.optJSONObject("session"), journeyScenes)
@@ -407,18 +387,11 @@ class PilotStoryViewModel internal constructor(
     private fun showScene(scene: JSONObject, session: JSONObject?, journeyScenes: List<JourneyScene>) {
         val current = mutableState.value ?: return
         val sceneId = scene.getString("id")
-        val choices = scene.getJSONArray("choices")
         val audio = scene.getJSONObject("audio")
         val audioStatus = audio.getString("status")
         val relativeUrl = audio.optString("url").takeIf { audioStatus == "ready" && it.isNotBlank() }
-        val audioUrl = when {
-            relativeUrl == null -> null
-            useAccountApi -> {
-                val path = "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3"
-                (BuildConfig.API_URL + path).takeIf { relativeUrl == path }
-            }
-            else -> BuildConfig.PILOT_URL + relativeUrl
-        }
+        val audioPath = "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3"
+        val audioUrl = (BuildConfig.API_URL + audioPath).takeIf { relativeUrl == audioPath }
         mutableState.value = current.copy(
             title = session?.optString("title")?.takeIf { it.isNotBlank() } ?: current.title,
             maxDepth = session?.optInt("maxDepth", current.maxDepth) ?: current.maxDepth,
@@ -432,10 +405,7 @@ class PilotStoryViewModel internal constructor(
             depth = scene.optInt("depth", 1),
             isEnding = scene.optBoolean("isEnding"),
             text = scene.getString("text"),
-            choices = (0 until choices.length()).map {
-                val choice = choices.getJSONObject(it)
-                StoryChoice(choice.getString("id"), choice.getString("label"))
-            },
+            choices = scene.storyChoices(),
             choicePending = false,
             audioUrl = audioUrl,
             audioPending = audioStatus == "pending",
@@ -458,6 +428,14 @@ class PilotStoryViewModel internal constructor(
             questionHistoryWork = null
             mutableQuestionSubmitting.value = false
             mutableQuestions.value = emptyList()
+        }
+    }
+
+    private fun JSONObject.storyChoices(): List<StoryChoice> {
+        val choices = optJSONArray("choices") ?: return emptyList()
+        return List(choices.length()) { index ->
+            val choice = choices.getJSONObject(index)
+            StoryChoice(choice.getString("id"), choice.getString("label"))
         }
     }
 
@@ -515,64 +493,30 @@ class PilotStoryViewModel internal constructor(
     private fun playbackSession() = authRepository.currentSession()?.takeIf { it.userId == accountId }
 
     private suspend fun request(path: String, body: JSONObject? = null, key: String? = null): JSONObject {
-        if (useAccountApi) {
-            if (playbackSession() == null) throw StoryApiError("Phiên đăng nhập đã hết hạn.", false, unauthorized = true)
-            val headers = if (key != null) mapOf("Idempotency-Key" to key) else emptyMap()
-            val response: ApiResponse = authRepository.authorizedRequest(
-                path = path,
-                method = if (body != null) "POST" else "GET",
-                bodyJson = body?.toString(),
-                extraHeaders = headers,
-                expectedUserId = accountId,
+        if (playbackSession() == null) throw StoryApiError("Phiên đăng nhập đã hết hạn.", false, unauthorized = true)
+        val headers = if (key != null) mapOf("Idempotency-Key" to key) else emptyMap()
+        val response: ApiResponse = authRepository.authorizedRequest(
+            path = path,
+            method = if (body != null) "POST" else "GET",
+            bodyJson = body?.toString(),
+            extraHeaders = headers,
+            expectedUserId = accountId,
+        )
+        if (response.code == 401) {
+            throw StoryApiError(
+                response.errorMessage ?: "Phiên đăng nhập đã hết hạn.",
+                retryable = false,
+                unauthorized = true,
             )
-            if (response.code == 401) {
-                throw StoryApiError(
-                    response.errorMessage ?: "Phiên đăng nhập đã hết hạn.",
-                    retryable = false,
-                    unauthorized = true,
-                )
-            }
-            val json = response.json ?: throw StoryApiError("Không nhận được phản hồi hợp lệ.", retryable = true)
-            if (response.code !in 200..299) {
-                throw StoryApiError(
-                    response.errorMessage ?: "Máy chủ báo lỗi.",
-                    retryable = response.retryable,
-                )
-            }
-            return json
         }
-
-        return withContext(Dispatchers.IO) {
-            val base = BuildConfig.PILOT_URL
-            if (base.isBlank()) throw StoryApiError("API thử chỉ có trong bản debug.", retryable = false)
-            val connection = URL(base + path).openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 5000
-                connection.readTimeout = 8000
-                connection.instanceFollowRedirects = false
-                if (body != null) {
-                    connection.requestMethod = "POST"
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    connection.setRequestProperty("Idempotency-Key", requireNotNull(key))
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                }
-                val code = connection.responseCode
-                val result = if (code in 200..299) connection.inputStream else connection.errorStream
-                val json = result?.bufferedReader(Charsets.UTF_8)?.use { JSONObject(it.readText()) }
-                    ?: throw IOException("No response")
-                if (code !in 200..299) {
-                    val error = json.optJSONObject("error")
-                    throw StoryApiError(
-                        error?.optString("message") ?: "Máy chủ báo lỗi.",
-                        retryable = error?.optBoolean("retryable") == true,
-                    )
-                }
-                json
-            } finally {
-                connection.disconnect()
-            }
+        val json = response.json ?: throw StoryApiError("Không nhận được phản hồi hợp lệ.", retryable = true)
+        if (response.code !in 200..299) {
+            throw StoryApiError(
+                response.errorMessage ?: "Máy chủ báo lỗi.",
+                retryable = response.retryable,
+            )
         }
+        return json
     }
 
     private class StoryApiError(

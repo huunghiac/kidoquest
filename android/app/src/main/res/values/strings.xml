@@ -142,8 +142,8 @@
 <string name="story_goal_prompt">3. Chọn mục tiêu</string>
 <string name="story_goal_help_friends">Giúp đỡ bạn bè</string>
 <string name="story_goal_courage">Dũng cảm nhận lỗi</string>
-<string name="pilot_api_not_configured">Máy chủ truyện chưa được cấu hình trong bản ứng dụng này.</string>
-<string name="pilot_setup_not_supported">Hiện chỉ hỗ trợ mục tiêu Giúp đỡ bạn bè khi tạo truyện.</string>
+<string name="story_api_not_configured">Máy chủ truyện chưa được cấu hình trong bản ứng dụng này.</string>
+<string name="story_setup_not_supported">Hiện chỉ hỗ trợ mục tiêu Giúp đỡ bạn bè khi tạo truyện.</string>
 <string name="story_text_saved_audio_pending">Cảnh đầu đã được lưu vào tài khoản. Giọng đọc theo cảnh sẽ nối ở bước tiếp theo.</string>
 <string name="story_length_prompt">4. Độ dài hành trình</string>
 <string name="story_length_short">3 cảnh · Nhanh</string>

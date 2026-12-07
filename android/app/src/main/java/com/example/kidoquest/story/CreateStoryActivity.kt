@@ -101,17 +101,15 @@ class CreateStoryActivity : ComponentActivity() {
                                 R.string.topic_galaxy, R.string.topic_space -> "galaxy"
                                 else -> null
                             }
-                            val hasSession = AuthSessionStore(this@CreateStoryActivity).read() != null
-                            val apiReady = hasSession && BuildConfig.API_URL.isNotBlank()
-                            val pilotReady = !hasSession && BuildConfig.PILOT_URL.isNotBlank() &&
-                                (theme == "forest" || theme == "galaxy")
                             when {
-                                theme != null && goal == R.string.story_goal_help_friends && (apiReady || pilotReady) ->
+                                BuildConfig.API_URL.isBlank() ->
+                                    Toast.makeText(this, R.string.story_api_not_configured, Toast.LENGTH_LONG).show()
+                                AuthSessionStore(this).read() == null ->
+                                    AuthActions.openLogin(this, sessionExpired = true)
+                                theme != null && goal == R.string.story_goal_help_friends ->
                                     story.create(name, theme, maxDepth = length)
-                                !apiReady && BuildConfig.PILOT_URL.isBlank() ->
-                                    Toast.makeText(this, R.string.pilot_api_not_configured, Toast.LENGTH_LONG).show()
                                 else ->
-                                    Toast.makeText(this, R.string.pilot_setup_not_supported, Toast.LENGTH_LONG).show()
+                                    Toast.makeText(this, R.string.story_setup_not_supported, Toast.LENGTH_LONG).show()
                             }
                         },
                         onLibrary = {

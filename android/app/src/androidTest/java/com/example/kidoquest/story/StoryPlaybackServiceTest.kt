@@ -76,7 +76,15 @@ class StoryPlaybackServiceTest {
             screenOff = true
             delay(1_000L)
             withTimeout(CONNECTION_TIMEOUT_MS) {
-                client.snapshot.first { it.isPlaying && it.positionMs > 0L }
+                // No Compose clock is polling the controller while the screen is off.
+                do {
+                    val playback = withContext(Dispatchers.Main.immediate) {
+                        client.refreshSnapshot()
+                        client.snapshot.value
+                    }
+                    if (playback.isPlaying && playback.positionMs > 0L) break
+                    delay(100L)
+                } while (true)
             }
             assertTrue(
                 "The media-session notification should remain available with the screen off",
@@ -271,6 +279,7 @@ private class FixtureAudioServer : Closeable {
     }
 
     private companion object {
-        const val AUDIO_SECONDS = 5
+        // Keep the source alive while the emulator turns the screen off and changes audio focus.
+        const val AUDIO_SECONDS = 45
     }
 }

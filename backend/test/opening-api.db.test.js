@@ -6,11 +6,14 @@ import test from 'node:test';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
+import { AI_TIMEOUT_MS } from '../src/ai/story.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { summarizeUsage, usageProjection, usageReportOptions } from '../src/usage-report.js';
 
+const operationTimeoutMs = AI_TIMEOUT_MS + 10_000;
+
 test('opening API claims a repeated request once and persists a private first scene',
-  { skip: !process.env.MONGODB_TEST_URI, timeout: 65_000 }, async () => {
+  { skip: !process.env.MONGODB_TEST_URI, timeout: operationTimeoutMs + 10_000 }, async () => {
     const connection = mongoose.createConnection(process.env.MONGODB_TEST_URI, {
       dbName: 'kidoquest_opening_test_' + randomUUID().replaceAll('-', ''),
       serverSelectionTimeoutMS: 5000,
@@ -59,12 +62,13 @@ test('opening API claims a repeated request once and persists a private first sc
       const job = '/operations/' + first.operationId;
       const path = '/sessions/' + first.sessionId;
       let operation;
-      for (let index = 0; index < 240; index++) {
+      const deadline = Date.now() + operationTimeoutMs;
+      while (Date.now() < deadline) {
         ({ operation } = await (await request(job, { token })).json());
         if (['succeeded', 'failed', 'interrupted'].includes(operation.status)) break;
         await delay(200);
       }
-      assert.equal(operation.status, 'succeeded', JSON.stringify(operation.error));
+      assert.equal(operation?.status, 'succeeded', JSON.stringify(operation?.error));
       const result = await (await request(path, { token })).json();
       assert.equal(result.session.rootSceneId, operation.result.sceneId);
       assert.equal(result.session.progress.sceneId, operation.result.sceneId);

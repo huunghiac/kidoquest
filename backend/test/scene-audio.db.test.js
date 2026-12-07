@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import mongoose from 'mongoose';
 import { speechVoice, synthesize } from '../src/ai/speech.js';
-import { BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { AI_TIMEOUT_MS, BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
 import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
@@ -91,7 +91,7 @@ async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, 
     characterName: 'Thỏ Bông', themeId: 'forest', maxDepth,
   });
   async function poll(id, token, until = operation => !['queued', 'running'].includes(operation.status)) {
-    const deadline = Date.now() + (generate ? 85_000 : 40_000);
+    const deadline = Date.now() + (generate ? AI_TIMEOUT_MS + 10_000 : 40_000);
     while (Date.now() < deadline) {
       const response = await request(`/operations/${id}`, { token });
       assert.equal(response.status, 200);
@@ -317,7 +317,7 @@ test('live Azure Speech returns MP3 through the product API', {
 for (const maxDepth of [3, 5]) {
   test(`live Gemini + Azure product journey: ${maxDepth} scenes`, {
     skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_JOURNEY_LIVE !== String(maxDepth),
-    timeout: maxDepth * 90_000,
+    timeout: maxDepth * (AI_TIMEOUT_MS + 45_000),
   }, async t => {
     const runtimeVoice = speechVoice();
     const api = await setup(t, {

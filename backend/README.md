@@ -26,6 +26,8 @@ Trước khi chạy `npm start`, nếu máy chưa có `.env`, sao chép `.env.ex
 - `GET http://127.0.0.1:3000/health` trả 200 khi Express đang chạy.
 - `GET http://127.0.0.1:3000/ready` trả 200 sau khi khởi tạo index và ping MongoDB thành công; trả 503 nếu DB chưa sẵn sàng. Nếu đã cấu hình `MONGODB_URI` nhưng MongoDB chưa sẵn sàng lúc khởi động, backend thử lại sau mỗi lần lỗi 5 giây.
 - Chạy `npm run demo:check` trước demo để ping MongoDB, tìm `AI_MODEL` trong `/v1/models` của 9Router và thử Azure Speech `issueToken`. Lệnh trả mã thoát khác 0 nếu có lỗi và không in thông tin xác thực. Preflight không sinh truyện/MP3, không xác nhận quota hay gói F0/S0. Xem gói của tài nguyên Speech trong Azure Portal và thử một phiên thật trước demo.
+- Để kiểm tra riêng 9Router có **sinh nội dung thật** không, chạy `python scripts/check_9router.py` trong thư mục backend. Script dùng `.env` hoặc biến môi trường, không cần MongoDB hay Azure. `--list` chỉ liệt kê model, không sinh nội dung. `--model gemini --story` chọn alias `gemini` và gọi thêm một cảnh mở đầu nếu phép thử ngắn đạt. Các lượt sinh nội dung có thể dùng quota; script không tự retry.
+- Backend tối đa 90 giây cho mỗi request sinh cảnh/hỏi đáp tới 9Router. Nếu hết thời gian mà chưa có phản hồi đầy đủ, tác vụ ghi `interrupted`, không tự gọi lại. Nếu 9Router trả lỗi HTTP, backend ghi `failed`; tác vụ chỉ có thể thử lại theo điều kiện hiện có của API.
 
 Nếu dùng Docker Desktop cho MongoDB local, chạy MongoDB trong terminal riêng:
 

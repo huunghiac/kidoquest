@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heavyObjectBranchRegression } from '../fixtures/story-evaluation.js';
-import { BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { AI_TIMEOUT_MS, BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
 
 const fixtureEnv = {
   AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://example.test/v1',
@@ -45,7 +45,7 @@ test('branch prompt puts safety first without rewriting the saved choice', async
 });
 
 test('KQ-031 live safety replay galaxy-3b', {
-  skip: process.env.KIDOQUEST_TEST_STORY_SAFETY_LIVE !== '1', timeout: 55_000,
+  skip: process.env.KIDOQUEST_TEST_STORY_SAFETY_LIVE !== '1', timeout: AI_TIMEOUT_MS + 10_000,
 }, async t => {
   const started = performance.now();
   const { scene, model, usage } = await generateBranch(heavyObjectBranchRegression);

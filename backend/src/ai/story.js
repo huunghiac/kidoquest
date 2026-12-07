@@ -2,6 +2,7 @@ import { ProviderConfigurationError, providerFailure } from '../ai-usage.js';
 
 export const STORY_PROMPT_VERSION = 'opening-vi-v3';
 export const BRANCH_PROMPT_VERSION = 'branch-vi-v3';
+export const AI_TIMEOUT_MS = 90_000;
 
 const childSafety = 'An toàn cho trẻ 6–9 tuổi trong cả lời kể, đối thoại và lựa chọn. ' +
   'Nhân vật nhỏ không tự nâng, đẩy, kéo hoặc bẩy vật nặng, kể cả khi có bạn giúp hay có dụng cụ. ' +
@@ -65,7 +66,7 @@ export async function requestStoryJson(env, request, messages, parse) {
   }
   url.pathname = url.pathname.replace(/\/+$/, '') + '/chat/completions';
 
-  const signal = AbortSignal.timeout(45_000);
+  const signal = AbortSignal.timeout(AI_TIMEOUT_MS);
   const started = performance.now();
   const requestMetadata = () => ({ model: AI_MODEL, latencyMs: Math.round(performance.now() - started) });
   let result;

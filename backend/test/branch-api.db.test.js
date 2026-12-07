@@ -12,8 +12,10 @@ import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { createSceneMedia } from '../src/scene-media.js';
 import { ANSWER_PROMPT_VERSION, generateAnswer, validateAnswer } from '../src/ai/answer.js';
-import { BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { AI_TIMEOUT_MS, BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
 import { answerCases, groundingRegressions, journeyCases, journeyQuestions } from '../fixtures/story-evaluation.js';
+
+const operationTimeoutMs = AI_TIMEOUT_MS + 10_000;
 
 async function setup(t, generateNext, { cleanup, generate, ...audio } = {}) {
   const connection = mongoose.createConnection(process.env.MONGODB_TEST_URI, {
@@ -63,7 +65,7 @@ async function setup(t, generateNext, { cleanup, generate, ...audio } = {}) {
     return response.json();
   }
   async function poll(operationId, token, { quiet = false } = {}) {
-    const until = Date.now() + 52_000;
+    const until = Date.now() + operationTimeoutMs;
     while (Date.now() < until) {
       const response = await request(`/operations/${operationId}`, { token });
       assert.equal(response.status, 200);
@@ -414,7 +416,8 @@ test('question API stores only validated evidence from viewed path and never reg
 });
 
 test('live 9Router answers three fixed story questions', {
-  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_ANSWER_LIVE !== '1', timeout: 165_000,
+  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_ANSWER_LIVE !== '1',
+  timeout: (answerCases.length + 1) * operationTimeoutMs,
 }, async t => {
   const calls = [];
   const api = await setup(t, fixtureBranch, { async answerQuestion(input) {
@@ -534,7 +537,8 @@ test('branch guard enforces depth five and caps new scenes without blocking text
 });
 
 test('KQ-031 live grounding regressions', {
-  skip: process.env.KIDOQUEST_TEST_GROUNDING_LIVE !== '1', timeout: 240_000,
+  skip: process.env.KIDOQUEST_TEST_GROUNDING_LIVE !== '1',
+  timeout: groundingRegressions.length * operationTimeoutMs,
 }, async t => {
   for (const { id, question, context, status, supported } of groundingRegressions) {
     await t.test(id, async sub => {
@@ -557,7 +561,7 @@ for (const [index, { id, characterName, themeId, maxDepth, choiceIndex }] of jou
     skip: !process.env.MONGODB_TEST_URI ||
       !(process.env.KIDOQUEST_TEST_EVALUATION_LIVE === 'full' ||
         (process.env.KIDOQUEST_TEST_EVALUATION_LIVE === 'pilot' && index < 3)),
-    timeout: (maxDepth + 4) * 55_000,
+    timeout: (maxDepth + 4) * operationTimeoutMs,
   }, async t => {
     const calls = [];
     const measure = (step, fn) => async input => {
@@ -643,7 +647,8 @@ for (const [index, { id, characterName, themeId, maxDepth, choiceIndex }] of jou
 }
 
 test('live 9Router continues the selected branch once', {
-  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_BRANCH_LIVE !== '1', timeout: 65_000,
+  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_BRANCH_LIVE !== '1',
+  timeout: operationTimeoutMs + 10_000,
 }, async t => {
   const { connection, signup, startStory, follow, choose } = await setup(t);
   const { accessToken: token } = await signup('owner');

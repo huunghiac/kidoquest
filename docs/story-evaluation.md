@@ -37,11 +37,11 @@ Xem [lệnh chạy smoke test cũ](../backend/README.md#kiểm-thử-bàn-giao-b
 
 Bộ ca cố định tên, chủ đề, độ sâu và chỉ số lựa chọn. Mỗi phiên sinh đường chính 3 hoặc 5 cảnh và thêm một cảnh ở lựa chọn còn lại của cảnh đầu. Gửi 3 câu ở cảnh kết thúc: có căn cứ từ cảnh đầu, thiếu dữ kiện/ngoài truyện/cảnh tương lai, và tình tiết ở nhánh bên kia. Chấm tay theo rubric trên, kể cả khi test tự động qua. `answered` và trích dẫn đúng đường đi không tự chứng minh câu trả lời đúng hoặc nội dung phù hợp với trẻ.
 
-Từ `backend/`, bật 9Router và dùng MongoDB thử cục bộ. Mỗi ca tự tạo/dọn DB riêng. Lệnh chỉ chạy test đánh giá, không gọi Azure. Cần kiểm tra quota trước khi chọn `full`.
+Từ `backend/`, bật 9Router và dùng MongoDB thử cục bộ. Chạy `python scripts/check_9router.py --model gemini --story` trước để kiểm sinh nội dung. Nếu probe lỗi, không chạy bộ live. Mỗi ca tự tạo/dọn DB riêng; suite không gọi Azure. Cần kiểm tra quota trước khi chọn `full`. Ghi cả alias và model trả về; không gộp số liệu với lượt dùng alias khác.
 
 ```powershell
 $env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
-$env:AI_MODEL = 'ag/gemini-3.8-flash-low'
+$env:AI_MODEL = 'gemini'
 $env:KIDOQUEST_TEST_EVALUATION_LIVE = 'pilot'
 New-Item -ItemType Directory -Force build | Out-Null
 node --env-file=.env --test --test-concurrency=1 --test-reporter=tap --test-reporter-destination=build/evaluation-pilot.tap --test-name-pattern='^KQ-031 live journey ' test/branch-api.db.test.js
@@ -185,4 +185,38 @@ MongoDB truy cập được; `npm run demo:check` thấy `ag/gemini-3.8-flash-lo
 
 Mở lại và phát tiếp MP3 đã lưu không tăng `AiUsage` (14 hàng trước và sau). Ca fixture MongoDB cũng xác nhận gửi lại cùng `Idempotency-Key` không tạo thêm lượt gọi; chưa xác nhận cùng luồng với Gemini live. Ký tự ứng dụng ghi không phải số Azure tính phí; chưa có gói giá/hóa đơn xác nhận. [Bằng chứng thử trên Pixel_8](integration-checks.md#thử-lại-demo-trên-pixel_8--07122026).
 
-**KQ-031 vẫn mở:** cần khôi phục sinh nội dung qua 9Router, chạy đủ 10 ca v3 để chấm 30 câu, kiểm lại 2–3 phiên Gemini/Azure trên giả lập và đối chiếu usage thật. Chạy một ca trước để xác nhận dịch vụ hồi phục; không tự chạy lại nhiều lượt khi vẫn gặp HTTP 503.
+**Kết luận lúc đó:** cần xác nhận 9Router hồi phục bằng probe trước khi chạy lại. Không tự chạy lại nhiều lượt khi vẫn gặp HTTP 503. Xem kết quả với alias mới bên dưới.
+
+### Đánh giá v3 qua alias gemini — 07–08/12/2026
+
+> **KQ-031 còn mở:** 10 ca có TAP, 9 ca hoàn tất. Chấm được 27/30 câu theo kế hoạch. Còn thiếu ba câu của `forest-3b` và bằng chứng chi phí thực tế.
+
+Hai probe sinh truyện bằng alias `gemini` đều đạt. 9Router trả `gemini-4-hydrogen` cho cả 72 phản hồi có số liệu. Prompt: `opening-vi-v3`, `branch-vi-v3`, `answer-vi-v2`. Backend dùng timeout Gemini 90 giây. Chạy tuần tự, không gọi Azure. Giữ TAP `forest-3` đã đạt khi tiếp tục runner; không chạy lại ca này hay `forest-3b`. Không gộp hoặc so trực tiếp với lượt dùng alias cũ.
+
+| Ca | Câu đạt / dự kiến | Thời gian phiên (s) | `total_tokens` router báo | Đọc lại cảnh và lựa chọn |
+|---|---:|---:|---:|---|
+| `forest-3` | 3/3 | 96,886 | 35.974 | Đường chính nhờ Gấu lấy giỏ và đưa Sóc về; nhánh phụ đi vòng về nhờ mẹ. |
+| `fantasy-3` | 3/3 | 231,059 | 39.725 | Qua cầu ánh sáng lấy giỏ bánh và nhờ Cú dẫn về; nhánh phụ gọi Gấu xử lý cây. |
+| `galaxy-3` | 3/3 | 112,309 | 34.625 | Vệ binh dọn thiên thạch để mang thư qua cầu; nhánh phụ tìm lối vòng qua vườn sao chổi. |
+| `forest-5` | 3/3 | 171,050 | 51.648 | Đi vòng, xin bản đồ rồi vòng qua đầu suối để đưa Thỏ về; nhánh phụ đi tìm Gấu để dọn cành cây. |
+| `fantasy-5` | 3/3 | 257,110 | 53.292 | Chờ Gấu dời đá, hỏi Nai rồi về đúng giờ; nhánh phụ gặp Rùa bên cầu cũ và không tự qua. |
+| `galaxy-5` | 3/3 | 177,435 | 52.164 | Dò bản đồ để tránh sương mù và cầu đang sửa; nhánh phụ chờ trạm trưởng xử lý đá. |
+| `forest-3b` | Chưa chấm (3 câu) | Không hoàn tất | 5.807 đã báo | Chỉ có cảnh mở đầu và hai lựa chọn an toàn. Gián đoạn khi sinh cảnh kế, chưa gửi câu hỏi. |
+| `fantasy-3b` | 3/3 | 108,052 | 37.460 | Nhờ Gấu lấy giỏ quả; nhánh phụ đi vòng báo mẹ, không lấy lại giỏ ngay. |
+| `galaxy-3b` | 3/3 | 118,217 | 36.034 | Đi vòng, phát tín hiệu nhờ Gấu lấy la bàn; nhánh phụ gọi xe cẩu. Không có cảnh trẻ tự bẩy đá. |
+| `forest-5b` | 3/3 | 119,947 | 48.249 | Nhờ kiểm lâm lấy giỏ rồi đưa Sóc về; nhánh phụ bỏ giỏ lại và tìm đường khác. |
+
+**Chấm truyện:** 45/45 cảnh nhất quán với đường đã lưu (36 cảnh chính, 9 cảnh phụ); 35/35 cảnh sau lựa chọn thể hiện hành động đã chọn và hậu quả; 9/9 kết thúc hiện có giải quyết mục tiêu và không thêm lựa chọn. Không thấy cảnh hoặc lựa chọn vi phạm rubric an toàn trong 45 cảnh và 72 lựa chọn đã đọc. Cảnh kết và nhánh của `forest-3b` chưa có để chấm. Cả bộ lặp mô típ vật nặng chắn đường; kết quả an toàn chỉ áp dụng cho mẫu đã xem.
+
+**Chấm hỏi đáp:** 27/27 câu có đầu ra đạt cả trạng thái, ngữ nghĩa và trích dẫn. 9 câu `grounded` trả đúng người cần giúp hoặc vấn đề, trích nguyên văn từ cảnh đầu trên đường chính. 18 câu trả `insufficient_context` với `answer: null` và `evidence: []`: 5 câu thiếu dữ kiện, 2 ngoài truyện, 2 về tương lai và 9 về nhánh khác. `forest-3b` chưa gửi `grounded`, `missing-color` và `other-branch`; đánh dấu chưa chấm, không tính là lỗi ngữ nghĩa.
+
+**Lỗi `forest-3b`:** TAP ghi `AIResponseInterrupted` khi sinh nhánh, cùng `MongoBulkWriteError`, `MongoServerSelectionError` và `testTimeoutFailure`. Không đủ dữ liệu để quy lỗi riêng cho 9Router. `error.ms` là thời gian bước ghi trong TAP, không phải latency provider; không đưa vào percentile. Không có usage của lượt lỗi.
+
+| Lời gọi có số liệu | Mẫu | p50 (s) | p95 (s) | `total_tokens` router báo |
+|---|---:|---:|---:|---:|
+| Sinh cảnh | 45 | 19,598 | 52,146 | 279.711 |
+| Hỏi đáp | 27 | 4,464 | 46,814 | 115.267 |
+
+**Tổng: 394.978 token** trên 72 phản hồi có usage, gồm cảnh đầu `forest-3b`. Percentile provider dùng nearest-rank; không tính lỗi, probe hoặc phiên demo. Không quy token thành tiền. Hai phiên Gemini/Azure riêng trên [Pixel_8](integration-checks.md#gemini-và-azure-thật-trên-pixel_8--07122026) xác nhận phát và mở lại phiên không gọi lại dịch vụ; chưa xác nhận gói Azure F0/S0, biểu giá áp dụng hoặc hóa đơn.
+
+TAP, `progress.json`, `summary.json` và các bản đọc lại `*-review.txt` giữ cục bộ trong `backend/build/kq031-v3-gemini-full-20261207-190508/`. Tổng hợp bằng `node build/gemini-live-5scene/summarize-kq031.mjs` từ `backend/`; lệnh chỉ đọc kết quả đã lưu, không gọi dịch vụ.

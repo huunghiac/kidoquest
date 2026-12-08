@@ -82,7 +82,16 @@ Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. B�
 - `gradlew.bat assembleDebug testDebugUnitTest lintDebug connectedDebugAndroidTest` đạt: 15 unit test, 21 test thiết bị. Ca audio focus dùng clip đủ dài và chủ động đọc tiến độ khi màn hình tắt, không dựa vào cập nhật từ Compose.
 - APK debug API 37: đăng nhập tài khoản thử, tạo phiên 5 cảnh. Cho tác vụ mở đầu lỗi một lần và bấm **Thử lại**; không tạo phiên thứ hai. Đi tới cảnh 5, thử nhánh còn lại từ hành trình, gửi một câu **Vì sao?** và thấy trích dẫn. Truyện và hỏi đáp dùng fixture; Azure tạo 6 MP3 thật.
 - Phát và tua cảnh ở nhánh phụ; MongoDB lưu vị trí 5.641 ms. Sau force-stop, **Thư viện → Mở lại** về đúng nhánh/cảnh; UI hiện `0:05`, bấm **Phát** và thời gian tiến lên. `usage:report` không đổi trước/sau mở lại. Ảnh `01-retry-opening.png` đến `08-resumed-azure.png` trong `android/build/reports/kq031/`. Bằng chứng cũ KQ-030 sao lưu tại `backend/build/kq030-backup/`.
-- Giữ KQ-031 mở. 9Router liệt kê alias nhưng trả HTTP 503 khi sinh nội dung; đây không phải demo Gemini/Azure hoàn chỉnh. Xem [lượt đánh giá v3](story-evaluation.md#lượt-chạy-đủ-10-ca-v3--07122026).
+- Lượt fixture này không phải demo Gemini/Azure hoàn chỉnh. Ở lượt đánh giá dùng alias cũ, 9Router liệt kê alias nhưng trả HTTP 503 khi sinh nội dung. Xem [lượt đánh giá v3](story-evaluation.md#lượt-chạy-đủ-10-ca-v3--07122026).
+
+### Gemini và Azure thật trên Pixel_8 — 07/12/2026
+
+- **Phiên 3 cảnh, không fixture:** alias `gemini` trả model `gemini-4-hydrogen`; cảnh đầu mất 38.387 ms ở provider. Đến cảnh kết, cả 3 MP3 Azure `vi-VN-HoaiMyNeural` giải mã được và đã kiểm phát trên app. **Vì sao?** trả hai câu trích nguyên văn. Force-stop rồi **Thư viện → Mở lại** khôi phục cảnh 3 ở 6.589 ms; `AiUsage` giữ 7 dòng, không gọi lại Gemini/Azure.
+- Phiên 3 cảnh ghi 22.074 token từ 4 phản hồi Gemini, 1.237 ký tự trước SSML từ 3 lượt Azure. Ảnh/log cục bộ trong `android/build/reports/gemini-live-smoke/` và `backend/build/gemini-live-smoke/`.
+- **Phiên 5 cảnh, không fixture:** trên backend có timeout Gemini 90 giây, tạo phiên Rừng xanh, tới cảnh 5, rồi chọn nhánh còn lại của cảnh đầu từ **Xem hành trình**. Phiên giữ đủ 5 cảnh đường chính và 1 cảnh nhánh phụ. **Vì sao?** trên nhánh phụ trả đúng lý do lối về bị chặn, với một đoạn trích nguyên văn từ cảnh đầu. Cả 6 MP3 Azure giải mã được bằng `ffmpeg`; xác nhận phát trên cảnh gốc và nhánh phụ.
+- **Mở lại phiên 5 cảnh:** tạm dừng ở nhánh phụ, force-stop, rồi **Thư viện → Mở lại** về đúng cảnh nhánh ở 5.973 ms (UI `0:05`). `AiUsage` giữ nguyên cả 13 ID và `usage:report` không đổi. 7 lời gọi Gemini (`gemini-4-hydrogen`) báo 42.887 token; cảnh đầu 19.459 ms, nhánh chậm nhất 55.591 ms, hỏi đáp 30.084 ms. 6 lượt Azure ghi 2.503 ký tự trước SSML. Ảnh/log cục bộ trong `android/build/reports/gemini-live-5scene/` và `backend/build/gemini-live-5scene/`.
+- Sau đổi timeout: backend với MongoDB đạt 22 test, 17 ca live tắt; Android `assembleDebug testDebugUnitTest lintDebug` đạt, 15 unit test và 0 lỗi lint. Bộ 21 test thiết bị đạt ở lượt trước, chưa chạy lại sau đổi timeout. Chưa xác nhận gói Azure F0/S0 hay hóa đơn; token và ký tự không phải chi phí.
+- Hai phiên trên là bằng chứng tích hợp app, không tính vào [bộ đánh giá KQ-031 qua alias `gemini`](story-evaluation.md#đánh-giá-v3-qua-alias-gemini--0708122026).
 
 ## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
 

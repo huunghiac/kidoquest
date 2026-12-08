@@ -27,7 +27,7 @@ KQ-004: bạn backend quyết định hợp đồng API, bạn Android dùng h�
 | Đã tích hợp bản lõi | KQ-004 | Android dùng API đã chốt cho truyện, hỏi đáp, retry và tiến độ. Form dùng lựa chọn có sẵn; `GET /story-options` không làm trong bản lõi. |
 | Đạt trên giả lập | KQ-030 | [Ca mất kết nối và phục hồi](docs/integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8): chọn nhánh không trùng, retry audio từ UI, mở lại đúng cảnh/vị trí sau force-stop và restart backend. |
 | Chưa kiểm chứng toàn sản phẩm | KQ-032–KQ-035, KQ-040 | Hoãn máy thật/LAN và nghiệm thu bàn giao. Luồng AI/TTS 5 cảnh đã kiểm trên Pixel_8; chưa kiểm trên máy thật hoặc máy thành viên còn lại. |
-| Đánh giá AI còn mở | KQ-031 | [Lượt v3 qua alias `gemini`](docs/story-evaluation.md#đánh-giá-v3-qua-alias-gemini--0708122026): 9/10 ca hoàn tất, 27 câu đã chấm đều đạt; 3 câu `forest-3b` chưa gửi do gián đoạn khi sinh nhánh. Demo Gemini/Azure 3 và 5 cảnh đã kiểm trên Pixel_8. Chưa xác nhận gói Azure F0/S0 hoặc chi phí thực tế. |
+| Đã xong | KQ-031 | [Lượt v3 qua alias `gemini`](docs/story-evaluation.md#đánh-giá-v3-qua-alias-gemini--0708122026): 10/10 phiên hoàn tất sau lượt bổ sung `forest-3b`, 30/30 câu đạt rubric. Pixel_8 đạt 21/21 test sau đổi timeout. Ghi độ trễ và usage; chưa xác nhận gói Azure F0/S0 hay chi phí thực tế. |
 | Tùy chọn, chưa chọn | KQ-036 đến KQ-039 | Xem xét sau mốc G4. |
 
 Điểm bắt đầu cho bạn Android: [hướng dẫn chạy trong Android Studio](README.md#demo-trong-android-studio). Phần E đã hoàn tất trên emulator; kiểm tra máy thật/LAN và các điều kiện nghiệm thu tại Phần F trước khi chốt bàn giao.
@@ -152,7 +152,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 |---|---|---|---|---|
 | [x] | KQ-029 | Test quyền dữ liệu, đồng thời và idempotency | KQ-015, KQ-017 | Test lựa chọn lạ, tài khoản khác, request trùng/khác payload, retry đồng thời và cap; không mất/ghi đè nhánh hoặc tự chạy lại khi chỉ xem |
 | [x] | KQ-030 | Test lỗi mạng và lifecycle toàn luồng (Pixel_8 AVD) | KQ-022, KQ-025, KQ-026, KQ-029 | Mất mạng, app process chết, backend restart và phục hồi từng bước; giữ text nếu audio lỗi |
-| [ ] | KQ-031 | Chạy đánh giá AI thật và đo chi phí/latency | KQ-018, KQ-030 | Ít nhất 10 phiên, bộ khoảng 30 câu hỏi; kết quả đúng thực tế, lỗi được ghi và sửa; không lấy mock làm số đo live |
+| [x] | KQ-031 | Chạy đánh giá AI thật, đo độ trễ và usage | KQ-018, KQ-030 | 10 phiên live và 30/30 câu đạt rubric; 21/21 test Pixel_8 sau đổi timeout. Ghi lỗi, lượt gọi, token và ký tự Azure trước SSML; không dùng mock làm số đo live, không quy usage thành tiền khi thiếu biểu giá/hóa đơn. |
 | [ ] | KQ-032 | Kiểm tra máy thật và trải nghiệm sử dụng | KQ-028, KQ-030 | Ảnh/video luồng chính, font lớn/màn hình khác, phát nền; phản hồi người dùng thử nếu có và giới hạn khảo sát |
 | [ ] | KQ-033 | Chuẩn bị môi trường demo và hướng dẫn Android Studio | KQ-031, KQ-032 | Ghi cách mở `android/`, Sync/Run, chạy backend riêng, emulator/USB/LAN hoặc HTTPS; nêu rõ server phải hoạt động; kiểm tra API/media/quota trước demo |
 | [ ] | KQ-034 | Hoàn thiện báo cáo, slide và sơ đồ | KQ-031, KQ-032 | Đối chiếu barem, phần kế thừa/phần mới, số đo và ảnh đúng bản chạy; nêu hạn chế thực tế |

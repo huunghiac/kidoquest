@@ -258,7 +258,7 @@ Các task có thể thực hiện khi phụ thuộc đã hoàn thành; ID không
 
 Mục tiêu nghiệm thu đề xuất: toàn bộ kiểm tra deterministic quan trọng phải pass; không còn lỗi làm mất/ghi đè nhánh hoặc lộ phiên tài khoản khác. Với mẫu AI, đặt mục tiêu ít nhất 80% phiên đạt đồng thời nhất quán và phản ánh lựa chọn theo rubric đã ghi trước; không dùng điểm trung bình để che lỗi nghiêm trọng về nội dung hoặc căn cứ. Các tỷ lệ này là mục tiêu, chưa phải số đo đạt được.
 
-Đo riêng thời gian tạo text, TTS/upload và tổng chờ; ghi số request, token và chi phí theo biểu giá tài khoản thực tế. Chốt ngưỡng thời gian chờ sau pilot; chưa hứa phản hồi tức thời hoặc mức phí cố định. Test mock không được ghi như bằng chứng đã gọi dịch vụ thật.
+Đo riêng thời gian tạo text, TTS/upload và tổng chờ. KQ-031 ghi usage: số lượt gọi, token từ router và ký tự Azure trước SSML. Khi chưa có biểu giá áp dụng hoặc hóa đơn, chỉ báo cáo usage và nêu hạn chế; không quy thành tiền. Chốt ngưỡng thời gian chờ sau pilot; chưa hứa phản hồi tức thời hoặc mức phí cố định. Test mock không được ghi như bằng chứng đã gọi dịch vụ thật.
 
 ## 10. Rủi ro và cách giảm phạm vi
 

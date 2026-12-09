@@ -120,7 +120,11 @@ Mỗi lần chạy thành công gọi Gemini và Azure đúng một lần cho m�
 
 ## Audio sản phẩm (KQ-014)
 
-Điền `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` và tùy chọn `AZURE_SPEECH_VOICE` (mặc định `vi-VN-HoaiMyNeural`) trong `.env`, sau đó chạy `npm start`. Thiếu cấu hình Azure không chặn lưu text; operation audio báo lỗi. Backend ghi MP3 vào `STORY_MEDIA_DIR` (mặc định `build/story-audio` tính từ thư mục chạy). Dùng thư mục ghi được trên ổ NTFS hoặc filesystem hỗ trợ hard link; giữ thư mục khi restart/triển khai lại. MongoDB/Atlas không chứa byte MP3. Khi chạy nhiều instance, cần lưu trữ dùng chung; local hiện chỉ dùng cho một backend. Chưa cấu hình Cloudinary.
+Điền `AZURE_SPEECH_REGION` và `AZURE_SPEECH_KEY` trong `.env`, sau đó chạy `npm start`. Mặc định backend dùng `vi-VN-Harper:MAI-Voice-2.1` với style `audiobook`. Nếu `.env` đang đặt giọng cũ, xóa dòng `AZURE_SPEECH_VOICE` hoặc đặt `AZURE_SPEECH_VOICE=vi-VN-Harper:MAI-Voice-2.1`, rồi khởi động lại backend.
+
+[MAI-Voice](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-voices) đang public preview. Nếu tài nguyên Azure không dùng được Harper, đặt `AZURE_SPEECH_VOICE=vi-VN-HoaiMyNeural` và khởi động lại để dùng giọng cũ cho tác vụ audio mới. MP3 đã tạo và tác vụ đã lưu giữ nguyên giọng; backend không tự tạo lại audio hay tự đổi giọng khi retry. Thiếu cấu hình Azure không chặn lưu text; operation audio báo lỗi.
+
+Backend ghi MP3 vào `STORY_MEDIA_DIR` (mặc định `build/story-audio` tính từ thư mục chạy). Dùng thư mục ghi được trên ổ NTFS hoặc filesystem hỗ trợ hard link; giữ thư mục khi restart/triển khai lại. MongoDB/Atlas không chứa byte MP3. Khi chạy nhiều instance, cần lưu trữ dùng chung; local hiện chỉ dùng cho một backend. Chưa cấu hình Cloudinary.
 
 Để nghe thử qua API, lấy `audio.url` từ cảnh `ready` và tải bằng token của chủ phiên:
 

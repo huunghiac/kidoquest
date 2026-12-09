@@ -98,6 +98,8 @@ KQ-013: [Kiểm thử toàn luồng API](backend/README.md#kiểm-thử-toàn-lu
 
 KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm tra trên MongoDB 8.0.38. Fixture kiểm tra text có trước TTS, đọc MP3/Range đúng cảnh và đúng chủ sở hữu, mở lại sau restart, retry audio không sinh text và dùng lại file đã lưu. Test Azure Speech thật với text fixture trả 24.336 byte MP3 qua API sản phẩm. MP3 lưu tại backend; còn tích hợp Bearer token khi phát trên Android.
 
+Giọng mặc định KQ-014 đã đổi sang Harper `audiobook` cho audio mới, không đổi MP3 đã lưu. [Bằng chứng Azure live](docs/integration-checks.md#đổi-giọng-mặc-định-sang-harper-audiobook--10122026). KQ-038 vẫn mở vì chưa có tính năng chọn giọng trên app.
+
 ## D. Hỏi đáp và đánh giá AI — P0
 
 | Xong | ID | Task | Phụ thuộc | Đầu ra/tiêu chí hoàn thành |

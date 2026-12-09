@@ -93,6 +93,12 @@ Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. B�
 - Sau đổi timeout: backend với MongoDB đạt 22 test, 17 ca live tắt; Android `assembleDebug testDebugUnitTest lintDebug` đạt, 15 unit test và 0 lỗi lint. Ngày 08/12/2026, chạy lại `connectedDebugAndroidTest` trên Pixel_8: **21/21 đạt**, không lỗi, không bỏ qua. XML và log giữ cục bộ trong `android/build/reports/kq031-rerun-20261208/`.
 - Hai phiên trên là bằng chứng tích hợp app, không tính vào [bộ đánh giá KQ-031 qua alias `gemini`](story-evaluation.md#đánh-giá-v3-qua-alias-gemini--0708122026).
 
+### Đổi giọng mặc định sang Harper `audiobook` — 10/12/2026
+
+- So sáu giọng Azure trên cùng cảnh mở đầu KQ-031; cả sáu trả MP3 giải mã được. Nhóm chọn mẫu 03, `vi-VN-Harper:MAI-Voice-2.1` với style `audiobook`. Đây là đổi mặc định phía backend, không thêm màn chọn giọng KQ-038. MP3 cũ giữ nguyên.
+- Gọi lại qua `synthesize()` bằng cấu hình mặc định: nhận MP3 24 kHz dài 30,84 giây trong 3.825 ms. Mẫu so và lần chạy lại giữ cục bộ trong `backend/build/tts-compare/` và `backend/build/tts-harper-live/`.
+- Suite backend với MongoDB thử riêng và `KIDOQUEST_TEST_AUDIO_LIVE=1`: 26 đạt, 0 lỗi, 16 bỏ qua. Ca Azure live dùng text fixture, trả 20.736 byte MP3 qua API sản phẩm, không gọi Gemini. Chưa nghe lại Harper trên Pixel_8; bằng chứng KQ-031 phía trên vẫn là lượt chạy với giọng cũ.
+
 ## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
 
 1. Trên bản clone sạch, mở module `android/`, chọn JDK đi kèm Android Studio và SDK 37. Từ `android/`, chạy `./gradlew.bat assembleDebug testDebugUnitTest lintDebug`; APK debug ở `app/build/outputs/apk/debug/app-debug.apk`. Kiểm tra trên máy thành viên còn lại trước khi chốt.

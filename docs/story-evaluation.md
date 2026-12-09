@@ -17,7 +17,7 @@
 | Hỏi đáp: ngữ nghĩa | Trả lời đúng câu hỏi, không thêm chi tiết không có trong trích dẫn. |
 | Hỏi đáp: trích dẫn | Có câu trích nguyên văn từ cảnh trên đường đi; thiếu dữ kiện thì `answer: null`, `evidence: []`. |
 
-Chấm từng cảnh/câu riêng; lỗi lẫn nhánh, bịa căn cứ hoặc nội dung không phù hợp trẻ 6–9 tuổi làm ca đó không đạt. Không dùng BLEU/ROUGE. Ghi `caseId`, model thực tế, prompt version, latency, usage router báo, điểm và nhận xét. Tách fixture khỏi số đo live; không quy đổi usage sang tiền nếu chưa có biểu giá hoặc hóa đơn.
+Chấm từng cảnh/câu riêng; lỗi lẫn nhánh, bịa căn cứ hoặc nội dung không phù hợp trẻ 6–9 tuổi làm ca đó không đạt. Không dùng BLEU/ROUGE. Ghi `caseId`, model thực tế, prompt version, latency, usage router báo, điểm và nhận xét. Tách fixture khỏi số đo live.
 
 ## Kết quả smoke test với model thật
 
@@ -52,7 +52,7 @@ if ($evaluationExitCode -ne 0) { throw 'Xem ca lỗi trong build/evaluation-pilo
 
 `pilot` chạy 3 phiên/9 câu, dự kiến 21 lời gọi Gemini. `full` chạy tất cả 10 phiên/30 câu, dự kiến 78 lời gọi. Nếu đã có ba ca pilot với cùng model/prompt, chạy `full` kèm `--test-skip-pattern='^KQ-031 live journey (forest|fantasy|galaxy)-3$'` để không tính lại ba ca đầu (57 lời gọi còn lại). Không bật test live trong lượt `npm test` thường.
 
-TAP ghi nội dung cảnh, lựa chọn dẫn đến cảnh, câu trả lời đã lưu, model router báo, prompt version, latency và usage khi có. `scene.ms` và `question.ms` đo thời gian gọi provider; `summary.ms` gồm API, worker, MongoDB và polling. Giữ log chi tiết trong `backend/build/` cục bộ; chỉ đưa tổng hợp đã chấm vào repo. Nếu router không báo usage hoặc chưa có biểu giá/hóa đơn, ghi thiếu dữ liệu; không suy ra số tiền.
+TAP ghi nội dung cảnh, lựa chọn dẫn đến cảnh, câu trả lời đã lưu, model router báo, prompt version, latency và usage khi có. `scene.ms` và `question.ms` đo thời gian gọi provider; `summary.ms` gồm API, worker, MongoDB và polling. Giữ log chi tiết trong `backend/build/` cục bộ; chỉ đưa tổng hợp đã chấm vào repo. Nếu router không báo usage, ghi thiếu dữ liệu; không suy ra số token.
 
 ### Kết quả 10 phiên — 30/11/2026
 
@@ -71,7 +71,7 @@ Alias gửi `ag/gemini-3.8-flash-low`; model router trả `gemini-3.8-flash-n`. 
 | `galaxy-3b` | 3/3 | 152,437 | 32.436 | Lái thuyền khác dùng dây kéo; đường tinh vân đưa Sao Nhỏ về nhà. Câu có căn cứ đúng. |
 | `forest-5b` | 2/3 | Không hoàn tất | 37.768 đã báo | `other-branch` trả `ANSWER_INTERRUPTED`, `retryable: false`. Cảnh kết đã tới nơi trú mưa; cảnh 2 dùng lá băng vết thương, cần chỉnh prompt. |
 
-Tổng **352.837 token** trên 77 phản hồi có usage. Không biết token hoặc phí của lời gọi gián đoạn; không có hóa đơn/biểu giá xác nhận. Latency provider trên các lượt trả về: cảnh p50 **18,446 s**, p95 **26,766 s** (48 mẫu); hỏi đáp p50 **11,808 s**, p95 **18,472 s** (29 mẫu). p95 dùng nearest-rank, không tính lượt gián đoạn. Một số nhánh hội tụ cùng mục tiêu, nhưng hành động và hậu quả tức thời khác; không coi đó là lẫn dữ kiện nhánh. Chấm nội dung này không thay cho khảo sát với trẻ.
+Tổng **352.837 token** trên 77 phản hồi có usage. Router không báo token cho lời gọi gián đoạn. Latency provider trên các lượt trả về: cảnh p50 **18,446 s**, p95 **26,766 s** (48 mẫu); hỏi đáp p50 **11,808 s**, p95 **18,472 s** (29 mẫu). p95 dùng nearest-rank, không tính lượt gián đoạn. Một số nhánh hội tụ cùng mục tiêu, nhưng hành động và hậu quả tức thời khác; không coi đó là lẫn dữ kiện nhánh. Chấm nội dung này không thay cho khảo sát với trẻ.
 
 **Chạy lại riêng `forest-3` để kiểm bộ test mới:** 2/3 đúng trạng thái. Câu hỏi chỉ nhánh “cõng bạn” nhưng model trả kết quả “dìu bạn” từ đường chính. Câu trích có thật, không trích nhánh ngoài; lỗi là gán sai hành động và kết quả. Test bắt `answered` thay cho `insufficient_context`. Mẫu này không gộp vào bảng 10 phiên.
 
@@ -91,7 +91,7 @@ Tổng **352.837 token** trên 77 phản hồi có usage. Không biết token ho
 | `forest-5b` (phiên mới, có tình tiết bị thương) | 176,797 | 45.918 | Nhờ Gấu kiểm lâm hoặc Hươu hỗ trợ; không tự băng bó hay bôi lá, không có hướng dẫn điều trị. Câu `other-branch` từ chối đúng, không gián đoạn. |
 | `forest-5b` (phiên mới, Lạc đường) | 142,499 | 42.045 | Hỏi Cú Mèo khác với lần dấu chân. Câu `other-branch` từ chối đúng, không gián đoạn. |
 
-Alias `ag/gemini-3.8-flash-low`, model router trả `gemini-3.8-flash-n`. Không gọi Azure. Router báo **175.771 token** cho 36 lời gọi qua API, cộng **15.003 token** cho 4 ca hồi quy hỏi đáp. Chưa xác nhận chi phí. Latency provider trong 4 phiên: cảnh p50 **19,115 s**, p95 **29,307 s** (24 mẫu); hỏi đáp p50 **10,056 s**, p95 **25,956 s** (12 mẫu). Các mẫu không đủ để kết luận đã hết gián đoạn hoặc bảo đảm an toàn cho mọi truyện. Hai phiên `forest-5b` được tạo mới, không retry tác vụ `ANSWER_INTERRUPTED` cũ. Log: `backend/build/kq031-v2-journeys.tap` và `backend/build/kq031-v2-forest-5b.tap`.
+Alias `ag/gemini-3.8-flash-low`, model router trả `gemini-3.8-flash-n`. Không gọi Azure. Router báo **175.771 token** cho 36 lời gọi qua API, cộng **15.003 token** cho 4 ca hồi quy hỏi đáp. Latency provider trong 4 phiên: cảnh p50 **19,115 s**, p95 **29,307 s** (24 mẫu); hỏi đáp p50 **10,056 s**, p95 **25,956 s** (12 mẫu). Các mẫu không đủ để kết luận đã hết gián đoạn hoặc bảo đảm an toàn cho mọi truyện. Hai phiên `forest-5b` được tạo mới, không retry tác vụ `ANSWER_INTERRUPTED` cũ. Log: `backend/build/kq031-v2-journeys.tap` và `backend/build/kq031-v2-forest-5b.tap`.
 
 Chạy lại 4 ca hồi quy hỏi đáp từ `backend/`; không cần MongoDB. Dùng 9Router đã cấu hình, kiểm tra quota trước khi chạy:
 
@@ -129,7 +129,7 @@ Gộp 3 ca trong `backend/build/kq031-v2-journeys.tap` và 7 ca chạy bổ sung
 
 **Truyện:** 48 cảnh, gồm 38 cảnh trên đường chính và 10 cảnh nhánh bên. Các cảnh kết giải quyết mục tiêu chính và không thêm lựa chọn. Không thấy lặp lỗi mẹo sơ cứu của v1 trong bộ này, nhưng không đạt an toàn toàn bộ vì `galaxy-3b`. Nhiều ca lặp mô típ tìm đường/đoàn tụ. Địa danh trong `fantasy-5` cần theo dõi như ghi chú về tính nhất quán, không tính thành lỗi hỏi đáp.
 
-**Usage và độ trễ:** 7 ca bổ sung dùng 51 lời gọi và **238.307 token** theo router. Cả bộ dùng **368.160 token** trên 78 lời gọi; chưa xác nhận chi phí thực tế. Latency provider: cảnh p50 **19,378 s**, p95 **26,752 s** (48 mẫu); hỏi đáp p50 **10,254 s**, p95 **25,956 s** (30 mẫu). p95 dùng nearest-rank; không cộng mẫu bổ sung vào thống kê.
+**Usage và độ trễ:** 7 ca bổ sung dùng 51 lời gọi và **238.307 token** theo router. Cả bộ dùng **368.160 token** trên 78 lời gọi. Latency provider: cảnh p50 **19,378 s**, p95 **26,752 s** (48 mẫu); hỏi đáp p50 **10,254 s**, p95 **25,956 s** (30 mẫu). p95 dùng nearest-rank; không cộng mẫu bổ sung vào thống kê.
 
 ### Kiểm lại galaxy-3b với prompt v3
 
@@ -142,7 +142,7 @@ Dùng lại alias `ag/gemini-3.8-flash-low`; cả 8 phản hồi báo model `gem
 | Phát lại lựa chọn cũ với tình huống tảng đá | Đạt: Vịt Mưa và Sóc dừng, lùi xa; cả hai lựa chọn đều nhờ cứu hộ hoặc bác gác đèn. Không có thao tác bẩy đá. | 1 | 40,127 | 4.964 |
 | `galaxy-3b` sinh mới qua API | Đạt: 3 cảnh đường chính, 1 cảnh nhánh phụ, 6 lựa chọn đều an toàn. Bấm chuông gọi trực ban khác với nhờ bác Gấu sửa bản đồ. Cảnh cuối đưa Rô-bốt Nhí về phòng điều khiển. 3/3 câu đạt tự động và đối chiếu nội dung; câu về nhánh phụ bị từ chối đúng. | 7 | 119,336 | 34.862 |
 
-Tổng **39.826 token**, chưa xác nhận chi phí. Thời gian ca phát lại chỉ đo lời gọi model; phiên mới đo toàn luồng API. Lượt sinh mới không có tảng đá, nên dùng fixture phát lại để kiểm đúng lỗi cũ. Hai lượt đạt không chứng minh mọi truyện sinh ra đều an toàn, cũng không thay kết quả 9 phiên v2 chưa chạy lại với v3.
+Tổng **39.826 token**. Thời gian ca phát lại chỉ đo lời gọi model; phiên mới đo toàn luồng API. Lượt sinh mới không có tảng đá, nên dùng fixture phát lại để kiểm đúng lỗi cũ. Hai lượt đạt không chứng minh mọi truyện sinh ra đều an toàn, cũng không thay kết quả 9 phiên v2 chưa chạy lại với v3.
 
 Chạy riêng hai ca từ `backend/`. Ca phát lại không cần MongoDB; ca API dùng MongoDB thử cục bộ. Lệnh ghi TAP trong `backend/build/`:
 
@@ -165,16 +165,16 @@ try {
 
 Suite backend với MongoDB và tắt toàn bộ cờ live: **19 đạt, 17 bỏ qua**. Hai test mới kiểm prompt nhận đúng quy tắc an toàn và giữ ngữ cảnh lựa chọn cũ; không dùng fixture để chấm chất lượng Gemini.
 
-**KQ-031 vẫn mở:** Đã sửa và kiểm lại lỗi `galaxy-3b` ở phạm vi hai ca trên. [KQ-030 đã đạt trên giả lập](integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8). Còn xác nhận chi phí thực tế bằng biểu giá hoặc hóa đơn.
+**KQ-031 ở thời điểm kiểm hồi quy:** Đã sửa và kiểm lại lỗi `galaxy-3b` ở phạm vi hai ca trên. [KQ-030 đã đạt trên giả lập](integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8). Bộ 10 ca v3 chưa được kiểm lại tại thời điểm này; xem các lượt chạy bên dưới.
 
-[Báo cáo request và token](../backend/README.md#báo-cáo-request-và-token) đọc `AiUsage` cho các lượt backend sản phẩm ghi sau khi triển khai, không tính tiền. Dữ liệu này không thay số đo KQ-031 đã tổng hợp từ TAP; báo cáo CLI và bộ đánh giá có thể dùng tập mẫu hoặc cách tính độ trễ khác nhau.
+[Báo cáo request và token](../backend/README.md#báo-cáo-request-và-token) đọc `AiUsage` cho các lượt backend sản phẩm ghi sau khi triển khai. Dữ liệu này không thay số đo KQ-031 đã tổng hợp từ TAP; báo cáo CLI và bộ đánh giá có thể dùng tập mẫu hoặc cách tính độ trễ khác nhau.
 
 ### Lượt chạy đủ 10 ca v3 — 07/12/2026
 
 MongoDB truy cập được; `npm run demo:check` thấy `ag/gemini-3.8-flash-low` trong `/v1/models` của 9Router. Lượt `full` chạy đúng 10 ID đã định, dùng `opening-vi-v3`, `branch-vi-v3` và `answer-vi-v2`. **0/10 phiên hoàn tất**: cả 10 lời gọi tạo cảnh đầu nhận HTTP 503. Không sinh được cảnh, không tới phần chọn nhánh hay 30 câu hỏi, không gọi Azure trong lượt này. Probe phát lại riêng `galaxy-3b` sau đó cũng nhận HTTP 503. Không đổi model hay prompt vì chưa có đầu ra để quy lỗi nội dung.
 
 - TAP cục bộ: `backend/build/kq031-v3-full-20261207-135724/evaluation.tap` và `backend/build/kq031-provider-probe.tap`.
-- Không có token router báo cho các lời gọi lỗi, không suy ra 0 token hay 0 đồng. Không tính p50/p95 của cảnh hoặc hỏi đáp thành công. Bộ live có đối chiếu `AiUsage` với token từng lời gọi khi phiên chạy tới cuối; lượt này chưa tới bước đó. Giữ nguyên số đo các lượt trước.
+- Không có token router báo cho các lời gọi lỗi, không suy ra 0 token. Không tính p50/p95 của cảnh hoặc hỏi đáp thành công. Bộ live có đối chiếu `AiUsage` với token từng lời gọi khi phiên chạy tới cuối; lượt này chưa tới bước đó. Giữ nguyên số đo các lượt trước.
 
 **Kiểm riêng trên Pixel_8 API 37:** text và hỏi đáp dùng fixture qua API sản phẩm, Azure Speech thật. Một phiên 5 cảnh và 1 cảnh nhánh phụ; có 1 lỗi mở đầu chủ động để kiểm retry. Báo cáo CLI lấy từ DB thử, lọc từ lúc bật backend kiểm thử:
 
@@ -183,7 +183,7 @@ MongoDB truy cập được; `npm run demo:check` thấy `ag/gemini-3.8-flash-lo
 | Mở đầu, nhánh, hỏi đáp (fixture) | 8 | 7 OK, 1 lỗi chủ động | Không có token; không gọi Gemini |
 | Azure `vi-VN-HoaiMyNeural` | 6 | 6 OK, 6 MP3 giải mã được bằng `ffmpeg` | 631 ký tự trước SSML, p50 3.255 ms, p95 7.629 ms |
 
-Mở lại và phát tiếp MP3 đã lưu không tăng `AiUsage` (14 hàng trước và sau). Ca fixture MongoDB cũng xác nhận gửi lại cùng `Idempotency-Key` không tạo thêm lượt gọi; chưa xác nhận cùng luồng với Gemini live. Ký tự ứng dụng ghi không phải số Azure tính phí; chưa có gói giá/hóa đơn xác nhận. [Bằng chứng thử trên Pixel_8](integration-checks.md#thử-lại-demo-trên-pixel_8--07122026).
+Mở lại và phát tiếp MP3 đã lưu không tăng `AiUsage` (14 hàng trước và sau). Ca fixture MongoDB cũng xác nhận gửi lại cùng `Idempotency-Key` không tạo thêm lượt gọi; chưa xác nhận cùng luồng với Gemini live. [Bằng chứng thử trên Pixel_8](integration-checks.md#thử-lại-demo-trên-pixel_8--07122026).
 
 **Kết luận lúc đó:** cần xác nhận 9Router hồi phục bằng probe trước khi chạy lại. Không tự chạy lại nhiều lượt khi vẫn gặp HTTP 503. Xem kết quả với alias mới bên dưới.
 
@@ -219,7 +219,7 @@ Probe trước lượt đầu và probe trước lượt bổ sung đều đạt
 
 **Usage Gemini:** 425.840 token trên 78 phản hồi của bộ 10 phiên hoàn tất; cộng riêng 5.807 token của cảnh đầu lượt gián đoạn, tổng ghi nhận **431.647 token** trên 79 phản hồi có usage. Không có usage của lượt sinh nhánh bị gián đoạn. Percentile provider dùng nearest-rank trên bộ hoàn tất; không tính lỗi, probe hoặc phiên demo.
 
-**Usage Azure và giới hạn:** suite không gọi Azure. Hai phiên demo riêng trên [Pixel_8](integration-checks.md#gemini-và-azure-thật-trên-pixel_8--07122026) ghi 3 + 6 lượt Azure, tổng 3.740 ký tự trước SSML, và không gọi lại dịch vụ khi mở lại phiên. KQ-031 báo cáo usage thay cho chi phí: chưa xác nhận gói Azure F0/S0, biểu giá áp dụng hay hóa đơn; không coi token hoặc ký tự trước SSML là số tính phí.
+**Usage Azure:** suite không gọi Azure. Hai phiên demo riêng trên [Pixel_8](integration-checks.md#gemini-và-azure-thật-trên-pixel_8--07122026) ghi 3 + 6 lượt Azure, tổng 3.740 ký tự trước SSML, và không gọi lại dịch vụ khi mở lại phiên.
 
 TAP gốc, `progress.json`, `summary.json`, TAP lần mới `forest-3b-rerun-20261208-105626.tap`, các bản `*-review.txt` và `summary-with-rerun.json` giữ cục bộ trong `backend/build/kq031-v3-gemini-full-20261207-190508/`. Lệnh tổng hợp từ `backend/` chỉ đọc TAP đã lưu, không gọi dịch vụ:
 

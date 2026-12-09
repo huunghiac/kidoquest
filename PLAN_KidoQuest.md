@@ -29,7 +29,7 @@ Nhóm người dùng ban đầu: phụ huynh cùng trẻ khoảng 6–9 tuổi; 
 | Hỏi “Vì sao?” | Trả lời dựa trên nhánh đang xem, có câu trích | Không dùng dữ kiện của nhánh khác; thiếu căn cứ thì thông báo |
 | Giao diện | Theme, minh họa, chuyển cảnh và đầy đủ trạng thái | Tập trung điện thoại; kiểm tra màn hình nhỏ và lớn, chưa cam kết mọi loại thiết bị |
 
-Mặc định đề xuất: 70–110 từ/cảnh, tối đa 15 cảnh đã sinh trong một phiên, một tác vụ sinh cảnh đang chạy trong cùng phiên. Đây là giới hạn cấu hình ban đầu để đo độ trễ/chi phí; điều chỉnh dựa trên pilot, không coi là kết quả đã kiểm chứng.
+Mặc định đề xuất: 70–110 từ/cảnh, tối đa 15 cảnh đã sinh trong một phiên, một tác vụ sinh cảnh đang chạy trong cùng phiên. Đây là giới hạn cấu hình ban đầu để đo độ trễ và usage; điều chỉnh dựa trên pilot, không coi là kết quả đã kiểm chứng.
 
 Khi đạt giới hạn 15 cảnh, vẫn được mở/nghe các nhánh đã có; chỉ chặn việc sinh thêm và giải thích rõ trên UI. Bắt đầu kiểm chứng với phiên 3 cảnh, sau đó bật lựa chọn 5 cảnh khi nội dung và thời gian chờ đã đạt yêu cầu.
 
@@ -258,7 +258,7 @@ Các task có thể thực hiện khi phụ thuộc đã hoàn thành; ID không
 
 Mục tiêu nghiệm thu đề xuất: toàn bộ kiểm tra deterministic quan trọng phải pass; không còn lỗi làm mất/ghi đè nhánh hoặc lộ phiên tài khoản khác. Với mẫu AI, đặt mục tiêu ít nhất 80% phiên đạt đồng thời nhất quán và phản ánh lựa chọn theo rubric đã ghi trước; không dùng điểm trung bình để che lỗi nghiêm trọng về nội dung hoặc căn cứ. Các tỷ lệ này là mục tiêu, chưa phải số đo đạt được.
 
-Đo riêng thời gian tạo text, TTS/upload và tổng chờ. KQ-031 ghi usage: số lượt gọi, token từ router và ký tự Azure trước SSML. Khi chưa có biểu giá áp dụng hoặc hóa đơn, chỉ báo cáo usage và nêu hạn chế; không quy thành tiền. Chốt ngưỡng thời gian chờ sau pilot; chưa hứa phản hồi tức thời hoặc mức phí cố định. Test mock không được ghi như bằng chứng đã gọi dịch vụ thật.
+Đo riêng thời gian tạo text, TTS/upload và tổng chờ. KQ-031 ghi số lượt gọi provider, token router báo và ký tự Azure trước SSML. Xem usage phía router trên dashboard 9Router; dùng `npm run usage:report` để xem riêng số liệu backend KidoQuest. Chốt ngưỡng thời gian chờ sau pilot; chưa hứa phản hồi tức thời. Test mock không được ghi như bằng chứng đã gọi dịch vụ thật.
 
 ## 10. Rủi ro và cách giảm phạm vi
 

@@ -39,7 +39,9 @@ Thêm `MONGODB_URI=mongodb://127.0.0.1:27017/kidoquest` vào `.env`, rồi chạ
 
 ## Báo cáo request và token
 
-Backend sản phẩm ghi `AiUsage` vào MongoDB khi gọi AI cho cảnh đầu, nhánh, hỏi đáp hoặc khi gọi TTS. Các lần thử lại được đếm riêng; gửi lại request cùng `Idempotency-Key`, đọc kết quả đã lưu hoặc dùng lại MP3 không phát sinh lượt mới nếu không gọi provider. Không tính tiền.
+Xem request và token phía router trên [dashboard 9Router](http://localhost:20128/dashboard) của máy chạy router. Nếu dùng chung router với công cụ khác, số tổng có thể gồm cả lượt ngoài KidoQuest. Dùng bộ lọc theo API key riêng của KidoQuest nếu dashboard hỗ trợ, hoặc dùng báo cáo dưới đây để xem riêng số liệu backend KidoQuest.
+
+Backend sản phẩm ghi `AiUsage` vào MongoDB khi gọi AI cho cảnh đầu, nhánh, hỏi đáp hoặc khi gọi TTS. Các lần thử lại được đếm riêng; gửi lại request cùng `Idempotency-Key`, đọc kết quả đã lưu hoặc dùng lại MP3 không phát sinh lượt mới nếu không gọi provider.
 
 Chạy từ thư mục backend với `MONGODB_URI` trỏ đúng database đang dùng (`.env` hoặc biến môi trường):
 
@@ -54,7 +56,7 @@ Thay ID mẫu bằng ID phiên cần xem. Tạo thư mục `build/` trước khi
 
 - Request là lượt backend thử gọi provider, không phải lượt Android gọi API hay số lượt nội bộ của router. `OK` nghĩa là kết quả provider được chấp nhận, không bảo đảm bước lưu/upload sau đó thành công.
 - Token lấy từ router, không tự ước lượng. Tổng chỉ cộng giá trị đã biết; bảng đếm riêng lượt AI thiếu tổng token. Dấu `—`/`null` là không có số liệu, khác `0`. p50/p95 đo lời gọi, tính cả lượt lỗi/gián đoạn được ghi.
-- Ký tự TTS tính theo độ dài chuỗi JS trước khi bọc SSML, không phải số tính phí của Azure.
+- Ký tự TTS tính theo độ dài chuỗi JS trước khi bọc SSML.
 - Không backfill. Lỗi ghi usage không chặn tác vụ chính; backend dừng đột ngột hoặc lỗi DB có thể làm thiếu dòng. Dùng DB thử riêng cho fixture; không gộp fixture vào số đo live.
 
 ## Kiểm thử bàn giao backend
@@ -152,8 +154,8 @@ Thư mục `build/` và file `.env` được Git bỏ qua. MP3 trên ổ đĩa l
 | Tạo giọng đọc | Azure Speech `vi-VN-HoaiMyNeural`, 2,186 giây, file MP3 155.376 byte. |
 | Phục vụ media | Kiểm thử HTTP 200 trả đúng toàn bộ file với `Content-Type: audio/mpeg`. Yêu cầu 256 byte đầu nhận HTTP 206 và đúng dữ liệu. |
 
-- Azure Speech F0 có 500.000 ký tự Neural TTS mỗi tháng và tối đa 20 lượt TTS thời gian thực mỗi phút. Theo dõi lượt gọi và số ký tự gửi từ backend. Xem chi phí thực tế trong **Cost Management → Cost analysis**, lọc theo tài nguyên Speech. Số ký tự đếm trong app phục vụ ước tính. [Bảng giá Azure Speech](https://azure.microsoft.com/en-us/pricing/details/speech/) · [Hạn mức Azure](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits#text-to-speech-quotas-and-limits-per-resource) · [Cost Analysis](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/quick-acm-cost-analysis)
-- Theo dõi số lần gọi và trường `usage` do 9Router trả về. Hạn mức của kết nối Antigravity phụ thuộc tài khoản upstream. Pilot chưa xác minh số hạn mức hoặc chi phí thực tế của tài khoản AI. Kiểm tra ở giao diện quản lý kết nối/tài khoản trước khi chạy nhiều phiên.
+- Azure Speech F0 có 500.000 ký tự Neural TTS mỗi tháng và tối đa 20 lượt TTS thời gian thực mỗi phút. Theo dõi lượt gọi và ký tự trước SSML từ backend. Xem [hạn mức Azure](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-quotas-and-limits#text-to-speech-quotas-and-limits-per-resource).
+- Theo dõi số request và token trên dashboard 9Router. Hạn mức của kết nối Antigravity phụ thuộc tài khoản upstream; pilot chưa xác minh hạn mức của tài khoản AI. Kiểm tra hạn mức trước khi chạy nhiều phiên.
 - Nghe lại MP3 qua HTTP đọc file sẵn, không gọi thêm AI hoặc TTS.
 
 

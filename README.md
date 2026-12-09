@@ -8,7 +8,7 @@ Phần E Android (KQ-019–KQ-028) đã triển khai và kiểm chứng trên Pi
 
 Mở thư mục `android/` trong Android Studio để build ứng dụng Compose. Chạy backend riêng trong Terminal theo [hướng dẫn backend](backend/README.md). Cấu hình AI/TTS chỉ trong `backend/.env`; không đưa khóa vào APK hoặc Git. Khi thiếu khóa, xem [ca kiểm thử bằng dữ liệu mẫu](docs/integration-checks.md#kq-030--mất-kết-nối-và-phục-hồi-trên-pixel_8); không xem fixture là kết quả sinh truyện hoặc giọng đọc thật.
 
-Các hạng mục nghiệm thu toàn sản phẩm, máy thật/LAN và đánh giá chi phí còn mở được liệt kê riêng trong [KQ-031–KQ-040](TASKS_KidoQuest.md).
+Các hạng mục còn mở về máy thật/LAN, nghiệm thu toàn sản phẩm và nâng cấp tùy chọn được liệt kê trong [KQ-032–KQ-040](TASKS_KidoQuest.md).
 
 ## Tài liệu
 

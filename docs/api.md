@@ -92,9 +92,11 @@ Invoke-RestMethod "$base/logout" -Method Post -ContentType 'application/json' -H
 ```
 
 - Signup và signin trả `{user:{id,email}, accessToken, refreshToken, expiresIn}`. Email được trim và chuyển thành chữ thường. Signup yêu cầu ít nhất 8 ký tự mật khẩu, tối đa 256 byte UTF-8. Form Android có thể giữ trường tên hiển thị cho UI; API KQ-005 lưu email và thông tin xác thực.
+- `POST /api/v1/auth/social/google` nhận `{credential: <Google ID token>}`; `POST /api/v1/auth/social/facebook` nhận `{credential: <Facebook user access token>}`. Backend tự xác minh token với provider, rồi cấp cùng cặp session token như đăng nhập email; response xã hội có thêm `user.displayName` nếu provider trả tên. Không gửi token provider vào API sản phẩm hoặc lưu nó trên thiết bị. Google chỉ chấp nhận email đã xác minh và có thể liên kết email trùng với tài khoản hiện có; Facebook yêu cầu provider trả email, và email đã có tài khoản thì phải dùng phương thức đăng nhập cũ.
 - Access token có hiệu lực tối đa 900 giây, phiên tối đa 7 ngày tính từ lúc đăng nhập. Refresh cấp hai token mới và vô hiệu cặp cũ. App cần gom các yêu cầu refresh đồng thời, rồi lưu cặp mới cùng lúc. Nếu mất phản hồi refresh và token cũ đã bị đổi, đăng nhập lại.
 - Logout dùng access token còn hiệu lực ở header và refresh token cùng phiên trong body. Thành công trả 204, vô hiệu cả hai token của phiên đó. Nếu access token đã hết hạn, refresh trước khi logout. App xóa token đã lưu sau khi logout.
-- Lỗi phổ biến: 400 `INVALID_INPUT`, 409 `EMAIL_EXISTS`, 401 `INVALID_CREDENTIALS` khi sai thông tin đăng nhập, 401 `UNAUTHORIZED` khi token hết hạn hoặc sai, 429 `TOO_MANY_REQUESTS` và 503 `AUTH_UNAVAILABLE`. API signup/signin giới hạn 20 yêu cầu/phút theo IP trên mỗi tiến trình. Dùng HTTPS khi triển khai từ xa.
+- Lỗi phổ biến: 400 `INVALID_INPUT`, 409 `EMAIL_EXISTS` hoặc `SOCIAL_ACCOUNT_CONFLICT`, 401 `INVALID_CREDENTIALS`/`INVALID_SOCIAL_CREDENTIAL`, 401 `UNAUTHORIZED` khi token phiên hết hạn hoặc sai, 429 `TOO_MANY_REQUESTS` và 503 `AUTH_UNAVAILABLE`/`SOCIAL_AUTH_UNAVAILABLE`/`SOCIAL_PROVIDER_UNAVAILABLE`. Các endpoint đăng nhập giới hạn 20 yêu cầu/phút theo IP trên mỗi tiến trình. Dùng HTTPS khi triển khai từ xa.
+- Cấu hình thật: backend cần `GOOGLE_CLIENT_ID` (Web OAuth client ID), `FACEBOOK_APP_ID` và `FACEBOOK_APP_SECRET` trong `backend/.env`. Android debug cần Gradle properties `kidoquestGoogleWebClientId`, `kidoquestFacebookAppId`, `kidoquestFacebookClientToken`; Google client ID và Facebook app ID phải trùng giữa hai phía. Giá trị app ID/client ID là cấu hình client; không đặt Facebook App Secret trong Android. Cấu hình OAuth Android dùng application ID hiện tại `com.kidoquest.nt118` cùng SHA-1/SHA-256 của signing certificate. Bật đăng nhập Facebook và khai báo package/activity trong Meta for Developers trước khi thử trên thiết bị.
 
 ## Chọn nhánh đã triển khai (KQ-012)
 
@@ -172,6 +174,8 @@ Bảng chỉ ghi endpoint đã triển khai. Danh mục `GET /story-options` ch�
 |---|---|---|
 | POST `/auth/signup` | `email, password` | 201 `user, accessToken, refreshToken, expiresIn` (giây) |
 | POST `/auth/signin` | `email, password` | 200 cùng dạng signup |
+| POST `/auth/social/google` | `credential` (Google ID token) | 200/201 cùng dạng signup |
+| POST `/auth/social/facebook` | `credential` (Facebook access token) | 200/201 cùng dạng signup |
 | POST `/auth/refresh` | `refreshToken` | 200 cặp token mới và `expiresIn` |
 | POST `/auth/logout` | `refreshToken` | 204, thu hồi phiên đăng nhập |
 | POST `/sessions` | `Idempotency-Key`; `characterName, themeId`; tùy chọn `goalId, maxDepth` | 202 cho tác vụ mới, kèm ID phiên và operation |

@@ -76,7 +76,7 @@ fun LoginScreen(
     onOpenRegister: () -> Unit,
     onLogin: (String, String) -> Unit,
     onForgotPassword: () -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
@@ -165,7 +165,7 @@ fun LoginScreen(
                 }
             }
         }
-        SocialLoginRow(onSocialLogin)
+        SocialLoginRow(onSocialLogin, enabled = !isLoading)
         AccountSwitch(
             prompt = stringResource(R.string.auth_no_account),
             action = stringResource(R.string.register),
@@ -178,7 +178,7 @@ fun LoginScreen(
 fun RegisterScreen(
     onOpenLogin: () -> Unit,
     onRegister: (String, String, String) -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
@@ -296,7 +296,7 @@ fun RegisterScreen(
                 }
             }
         }
-        SocialLoginRow(onSocialLogin)
+        SocialLoginRow(onSocialLogin, enabled = !isLoading)
         AccountSwitch(
             prompt = stringResource(R.string.auth_has_account),
             action = stringResource(R.string.login),
@@ -787,7 +787,7 @@ private fun AuthTextField(
 }
 
 @Composable
-private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
+private fun SocialLoginRow(onSocialLogin: (SocialProvider) -> Unit, enabled: Boolean) {
     val google = stringResource(R.string.auth_google)
     val facebook = stringResource(R.string.auth_facebook)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -804,14 +804,16 @@ private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
                 label = google,
                 color = Color.White,
                 letterColor = Color(0xFF4285F4),
-                onClick = { onSocialLogin(google) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.GOOGLE) }
             )
             SocialLoginButton(
                 letter = stringResource(R.string.auth_facebook_icon),
                 label = facebook,
                 color = Color(0xFF1877F2),
                 letterColor = Color.White,
-                onClick = { onSocialLogin(facebook) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.FACEBOOK) }
             )
         }
     }
@@ -823,6 +825,7 @@ private fun SocialLoginButton(
     label: String,
     color: Color,
     letterColor: Color,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     Column(
@@ -832,6 +835,7 @@ private fun SocialLoginButton(
         Surface(
             modifier = Modifier.size(48.dp),
             onClick = onClick,
+            enabled = enabled,
             shape = CircleShape,
             color = color,
             shadowElevation = 4.dp

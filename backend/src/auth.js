@@ -1,23 +1,36 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import express from 'express';
 import mongoose from 'mongoose';
+import { OAuth2Client } from 'google-auth-library';
 
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const token = () => randomBytes(32).toString('base64url');
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 const accessSeconds = 900;
 const refreshMs = 7 * 24 * 60 * 60 * 1000;
 const dummySalt = Buffer.alloc(16);
 const dummyHash = Buffer.alloc(64);
+const networkErrorCodes = new Set(['ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT']);
 
-export function createAuth(connection) {
+class ProviderConfigurationError extends Error {}
+class ProviderUnavailableError extends Error {}
+
+export function createAuth(connection, options = {}) {
   const { Schema } = mongoose;
+  const googleClientId = options.googleClientId ?? process.env.GOOGLE_CLIENT_ID;
+  const facebookAppId = options.facebookAppId ?? process.env.FACEBOOK_APP_ID;
+  const facebookAppSecret = options.facebookAppSecret ?? process.env.FACEBOOK_APP_SECRET;
+  const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
   const userSchema = new Schema({
     email: { type: String, required: true, unique: true },
-    salt: { type: Buffer, required: true },
-    passwordHash: { type: Buffer, required: true },
+    displayName: { type: String, trim: true },
+    salt: Buffer,
+    passwordHash: Buffer,
+    googleSub: { type: String, unique: true, sparse: true },
+    facebookId: { type: String, unique: true, sparse: true },
   }, { timestamps: true, autoCreate: false, autoIndex: false });
   const sessionSchema = new Schema({
     userId: { type: Schema.Types.ObjectId, required: true },
@@ -95,7 +108,14 @@ export function createAuth(connection) {
   async function signInResponse(res, user, status) {
     const { response, fields } = issue();
     await Session.create({ ...fields, userId: user.id, expiresAt: new Date(Date.now() + refreshMs) });
-    res.status(status).json({ user: { id: user.id, email: user.email }, ...response });
+    res.status(status).json({
+      user: {
+        id: user.id,
+        email: user.email,
+        ...(user.displayName ? { displayName: user.displayName } : {}),
+      },
+      ...response,
+    });
   }
 
   router.post('/signup', limitCredentials, async (req, res) => {
@@ -122,6 +142,181 @@ export function createAuth(connection) {
     if (!user || !matched) return fail(req, res, 401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
     await signInResponse(res, user, 200);
   });
+
+  async function verifyGoogleCredential(credential) {
+    if (options.googleCredentialVerifier) return options.googleCredentialVerifier(credential);
+    if (!googleClient || !googleClientId) throw new ProviderConfigurationError();
+    try {
+      const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: googleClientId });
+      const payload = ticket.getPayload();
+      if (!payload?.sub || !payload.email || payload.email_verified !== true) return null;
+      return {
+        subject: payload.sub,
+        email: payload.email,
+        displayName: payload.name ?? '',
+      };
+    } catch (error) {
+      if (networkErrorCodes.has(error?.code) || error?.response?.status >= 500 ||
+          error?.response?.status === 429) {
+        throw new ProviderUnavailableError();
+      }
+      return null;
+    }
+  }
+
+  async function facebookGraphJson(url, options = {}) {
+    let response;
+    try {
+      response = await fetch(url, { ...options, signal: AbortSignal.timeout(5000) });
+    } catch (error) {
+      if (error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+        throw new ProviderUnavailableError();
+      }
+      throw error;
+    }
+    if (response.status === 429 || response.status >= 500) throw new ProviderUnavailableError();
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new ProviderUnavailableError();
+    }
+    return { response, body };
+  }
+
+  async function verifyFacebookCredential(credential) {
+    if (options.facebookCredentialVerifier) return options.facebookCredentialVerifier(credential);
+    if (!facebookAppId || !facebookAppSecret) throw new ProviderConfigurationError();
+
+    const appToken = `${facebookAppId}|${facebookAppSecret}`;
+    const debugUrl = new URL('https://graph.facebook.com/debug_token');
+    debugUrl.searchParams.set('input_token', credential);
+    debugUrl.searchParams.set('access_token', appToken);
+    const debug = await facebookGraphJson(debugUrl);
+    const tokenInfo = debug.body?.data;
+    if (!debug.response.ok) {
+      console.warn(
+        `[auth] Facebook token verification failed: debug_token HTTP ${debug.response.status}, ` +
+          `providerCode=${debug.body?.error?.code ?? 'unknown'}`,
+      );
+      return null;
+    }
+    if (tokenInfo?.is_valid !== true) {
+      console.warn('[auth] Facebook token verification failed: provider marked token invalid');
+      return null;
+    }
+    if (tokenInfo.app_id !== facebookAppId) {
+      console.warn('[auth] Facebook token verification failed: token App ID does not match backend App ID');
+      return null;
+    }
+    if (typeof tokenInfo.user_id !== 'string') {
+      console.warn('[auth] Facebook token verification failed: provider response has no user ID');
+      return null;
+    }
+
+    const profileUrl = new URL('https://graph.facebook.com/me');
+    profileUrl.searchParams.set('fields', 'id,name,email');
+    profileUrl.searchParams.set(
+      'appsecret_proof',
+      createHmac('sha256', facebookAppSecret).update(credential).digest('hex'),
+    );
+    const profile = await facebookGraphJson(profileUrl, {
+      headers: { Authorization: `Bearer ${credential}` },
+    });
+    const data = profile.body;
+    if (!profile.response.ok) {
+      console.warn(
+        `[auth] Facebook profile verification failed: /me HTTP ${profile.response.status}, ` +
+          `providerCode=${data?.error?.code ?? 'unknown'}`,
+      );
+      return null;
+    }
+    if (data?.id !== tokenInfo.user_id) {
+      console.warn('[auth] Facebook profile verification failed: profile ID does not match token user ID');
+      return null;
+    }
+    if (typeof data.email !== 'string') {
+      const emailScopeGranted = Array.isArray(tokenInfo.scopes) && tokenInfo.scopes.includes('email');
+      const returnedFields = Object.keys(data ?? {}).sort().join(',') || 'none';
+      console.warn(
+        `[auth] Facebook profile verification failed: provider returned no email; ` +
+          `emailScopeGranted=${emailScopeGranted}, returnedFields=${returnedFields}`,
+      );
+      return null;
+    }
+    return { subject: data.id, email: data.email, displayName: data.name ?? '' };
+  }
+
+  async function socialSignIn(req, res, provider) {
+    const credential = req.body?.credential;
+    if (typeof credential !== 'string' || credential.length === 0 || credential.length > 3072) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Thông tin đăng nhập mạng xã hội không hợp lệ.');
+    }
+
+    const isGoogle = provider === 'google';
+    const field = isGoogle ? 'googleSub' : 'facebookId';
+    let identity;
+    try {
+      identity = await (isGoogle ? verifyGoogleCredential(credential) : verifyFacebookCredential(credential));
+    } catch (error) {
+      if (error instanceof ProviderConfigurationError) {
+        return fail(req, res, 503, 'SOCIAL_AUTH_UNAVAILABLE', 'Đăng nhập mạng xã hội chưa được cấu hình.', true);
+      }
+      if (error instanceof ProviderUnavailableError) {
+        return fail(req, res, 503, 'SOCIAL_PROVIDER_UNAVAILABLE', 'Không kết nối được dịch vụ đăng nhập.', true);
+      }
+      throw error;
+    }
+
+    if (!identity || typeof identity.subject !== 'string' || !identity.subject ||
+        typeof identity.email !== 'string') {
+      return fail(req, res, 401, 'INVALID_SOCIAL_CREDENTIAL', 'Thông tin đăng nhập không hợp lệ hoặc đã hết hạn.');
+    }
+    const email = identity.email.trim().toLowerCase();
+    if (email.length > 254 || !validEmail(email)) {
+      return fail(req, res, 401, 'INVALID_SOCIAL_PROFILE', 'Tài khoản mạng xã hội chưa cung cấp email hợp lệ.');
+    }
+
+    let user = await User.findOne({ [field]: identity.subject });
+    if (user) return signInResponse(res, user, 200);
+
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail && !isGoogle) {
+      return fail(
+        req, res, 409, 'SOCIAL_ACCOUNT_CONFLICT',
+        'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.',
+      );
+    }
+
+    if (existingEmail) {
+      user = await User.findOneAndUpdate(
+        { _id: existingEmail._id, [field]: { $exists: false } },
+        { $set: { [field]: identity.subject, displayName: existingEmail.displayName || identity.displayName } },
+        { new: true },
+      );
+      if (user) return signInResponse(res, user, 200);
+      user = await User.findOne({ [field]: identity.subject });
+      if (user) return signInResponse(res, user, 200);
+      return fail(req, res, 409, 'SOCIAL_ACCOUNT_CONFLICT', 'Tài khoản đã liên kết với phương thức đăng nhập khác.');
+    }
+
+    try {
+      user = await User.create({
+        email,
+        displayName: typeof identity.displayName === 'string' ? identity.displayName.trim() : '',
+        [field]: identity.subject,
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await User.findOne({ [field]: identity.subject });
+      if (user) return signInResponse(res, user, 200);
+      return fail(req, res, 409, 'SOCIAL_ACCOUNT_CONFLICT', 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã dùng trước đó.');
+    }
+    return signInResponse(res, user, 201);
+  }
+
+  router.post('/social/google', limitCredentials, (req, res) => socialSignIn(req, res, 'google'));
+  router.post('/social/facebook', limitCredentials, (req, res) => socialSignIn(req, res, 'facebook'));
 
   router.post('/refresh', async (req, res) => {
     const refreshToken = req.body?.refreshToken;

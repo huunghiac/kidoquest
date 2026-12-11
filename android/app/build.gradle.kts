@@ -3,18 +3,32 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val googleWebClientId = providers.gradleProperty("kidoquestGoogleWebClientId").orElse("").get()
+val facebookAppId = providers.gradleProperty("kidoquestFacebookAppId").orElse("").get()
+val facebookClientToken = providers.gradleProperty("kidoquestFacebookClientToken").orElse("").get()
+
 android {
     namespace = "com.example.kidoquest"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.kidoquest"
+        applicationId = "com.kidoquest.nt118"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"${googleWebClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"$facebookAppId\"")
+        buildConfigField("String", "FACEBOOK_CLIENT_TOKEN", "\"$facebookClientToken\"")
+        resValue("string", "facebook_app_id", facebookAppId)
+        resValue("string", "fb_login_protocol_scheme", "fb$facebookAppId")
+        resValue("string", "facebook_client_token", facebookClientToken)
     }
 
     buildTypes {
@@ -39,12 +53,17 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+        resValues = true
     }
 }
 
 dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.facebook.login)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.ktx)

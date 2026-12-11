@@ -93,7 +93,10 @@
     <string name="auth_facebook">Facebook</string>
     <string name="auth_no_account">Chưa có tài khoản?</string>
     <string name="auth_has_account">Đã có tài khoản?</string>
-    <string name="auth_social_not_available">Đăng nhập mạng xã hội chưa được kết nối.</string>
+    <string name="auth_google_not_configured">Đăng nhập Google chưa được cấu hình cho ứng dụng này.</string>
+    <string name="auth_facebook_not_configured">Đăng nhập Facebook chưa được cấu hình cho ứng dụng này.</string>
+    <string name="auth_social_signin_failed">Không thể hoàn tất đăng nhập. Vui lòng thử lại.</string>
+    <string name="auth_social_response_invalid">Nhà cung cấp không trả về thông tin đăng nhập hợp lệ.</string>
     <string name="brand_kido">Kido</string>
     <string name="brand_quest">Quest</string>
     <string name="brand_sparkle"> ✦</string>

@@ -29,4 +29,6 @@ Các hạng mục còn mở về máy thật/LAN, nghiệm thu toàn sản phẩ
 
 [Hợp đồng API](docs/api.md) mô tả luồng sản phẩm và có dữ liệu mẫu cho Compose Preview.
 
+Đăng nhập Google/Facebook cần tạo OAuth apps và cấu hình riêng theo [hướng dẫn xác thực](docs/api.md#xác-thực-đã-triển-khai-kq-005). Không cấu hình thì hai nút báo trạng thái chưa sẵn sàng; email/mật khẩu vẫn dùng bình thường. Không đưa Facebook App Secret vào Android hoặc Git.
+
 Thư mục `tk/` chứa tài liệu và mã tham khảo cục bộ, được bỏ qua bởi Git. Các tài liệu này không nằm trong bản clone của repository KidoQuest.

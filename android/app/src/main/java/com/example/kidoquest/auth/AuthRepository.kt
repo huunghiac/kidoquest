@@ -2,6 +2,7 @@ package com.example.kidoquest.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.example.kidoquest.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 
 data class AuthSession(
@@ -95,6 +97,7 @@ data class AuthPayload(
     val email: String? = null,
     val accessToken: String,
     val refreshToken: String,
+    val displayName: String? = null,
 )
 
 data class ApiResponse(
@@ -149,6 +152,7 @@ class HttpAuthTransport : AuthTransport {
                         email = user?.optString("email")?.takeIf { it.isNotBlank() },
                         accessToken = access,
                         refreshToken = refresh,
+                        displayName = user?.optString("displayName")?.takeIf { it.isNotBlank() },
                     )
                 } else {
                     null
@@ -173,6 +177,8 @@ class AuthRepository(
     private val baseUrl: String = BuildConfig.API_URL,
     private val transport: AuthTransport = HttpAuthTransport(),
 ) {
+    private val logTag = "KidoQuestAuth"
+
     constructor(context: Context) : this(AuthSessionStore(context))
 
     private companion object {
@@ -183,12 +189,24 @@ class AuthRepository(
 
     fun isConfigured(): Boolean = baseUrl.isNotBlank()
 
-    suspend fun signup(displayName: String, email: String, password: String): AuthResult =
-        authenticate(
+    suspend fun signup(displayName: String, email: String, password: String): AuthResult {
+        val startedAt = System.nanoTime()
+        Log.i(logTag, "Signup: request started")
+        val result = authenticate(
             path = "/api/v1/auth/signup",
             bodyJson = jsonObjectOf("email" to email.trim().lowercase(), "password" to password),
             displayName = displayName.trim(),
         )
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+        when (result) {
+            is AuthResult.Success -> Log.i(logTag, "Signup: succeeded in ${elapsedMs}ms; session saved")
+            is AuthResult.Error -> Log.w(
+                logTag,
+                "Signup: failed in ${elapsedMs}ms; unauthorized=${result.unauthorized}",
+            )
+        }
+        return result
+    }
 
     suspend fun signin(email: String, password: String): AuthResult {
         val normalizedEmail = email.trim().lowercase()
@@ -200,42 +218,74 @@ class AuthRepository(
         )
     }
 
+    suspend fun socialSignin(provider: SocialProvider, credential: String): AuthResult {
+        if (credential.isBlank() || credential.length > 3072) {
+            Log.w(logTag, "${provider.name}: credential rejected locally (blank or invalid length)")
+            return AuthResult.Error("Thông tin đăng nhập mạng xã hội không hợp lệ.")
+        }
+        Log.i(logTag, "${provider.name}: credential accepted locally; starting backend request")
+        return authenticate(
+            path = provider.apiPath,
+            bodyJson = jsonObjectOf("credential" to credential),
+            displayName = "",
+        )
+    }
+
     private suspend fun authenticate(
         path: String,
         bodyJson: String,
         displayName: String,
     ): AuthResult {
+        val requestStartedAt = System.nanoTime()
         if (baseUrl.isBlank()) {
+            Log.e(logTag, "Authentication: backend base URL is not configured")
             return AuthResult.Error("Máy chủ xác thực chưa được cấu hình.")
         }
         return try {
+            Log.i(logTag, "Authentication: POST $path")
             val response = transport.request(
                 url = baseUrl + path,
                 method = "POST",
                 bodyJson = bodyJson,
             )
+            Log.i(logTag, "Authentication: response HTTP ${response.code}, errorCode=${response.errorCode ?: "none"}")
             val payload = response.authPayload
             if (response.code in 200..299 && payload?.userId != null && payload.email != null) {
                 val session = AuthSession(
                     userId = payload.userId,
                     email = payload.email,
-                    displayName = displayName,
+                    displayName = displayName.ifBlank { payload.displayName.orEmpty() },
                     accessToken = payload.accessToken,
                     refreshToken = payload.refreshToken,
                 )
                 sessionMutex.withLock { store.save(session) }
                 AuthResult.Success(session)
             } else {
+                Log.w(logTag, "Authentication: response did not contain a valid session payload")
                 AuthResult.Error(
                     message = response.errorMessage ?: "Xác thực thất bại (${response.code}).",
                     unauthorized = response.code == 401,
                 )
             }
         } catch (cancelled: CancellationException) {
+            Log.i(logTag, "Authentication: request cancelled")
             throw cancelled
-        } catch (_: IOException) {
+        } catch (error: SocketTimeoutException) {
+            val elapsedMs = (System.nanoTime() - requestStartedAt) / 1_000_000
+            Log.e(
+                logTag,
+                "Authentication: timeout for $path after ${elapsedMs}ms (${error.message ?: "no detail"})",
+            )
             AuthResult.Error("Không kết nối được máy chủ xác thực.")
-        } catch (_: Exception) {
+        } catch (error: IOException) {
+            val elapsedMs = (System.nanoTime() - requestStartedAt) / 1_000_000
+            Log.e(
+                logTag,
+                "Authentication: network I/O failed for $path after ${elapsedMs}ms (${error.javaClass.simpleName})",
+            )
+            AuthResult.Error("Không kết nối được máy chủ xác thực.")
+        } catch (error: Exception) {
+            Log.e(logTag, "Authentication: unexpected failure (${error.javaClass.simpleName})")
             AuthResult.Error("Phản hồi xác thực không hợp lệ.")
         }
     }

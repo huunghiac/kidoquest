@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.ui.configureKidoSystemBars
 import com.facebook.CallbackManager
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import kotlinx.coroutines.launch
@@ -28,7 +29,10 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureKidoSystemBars()
         val authRepository = AuthRepository(this)
+        val rememberedCredentialsStore = RememberedCredentialsStore(this)
+        val rememberedCredentials = rememberedCredentialsStore.read()
         val socialAuthClient = SocialAuthClient(this)
         val initialExpired = intent.getBooleanExtra(AuthActions.EXTRA_SESSION_EXPIRED, false)
         setContent {
@@ -74,25 +78,32 @@ class LoginActivity : ComponentActivity() {
                 }
 
                 LoginScreen(
+                    initialEmail = rememberedCredentials?.email.orEmpty(),
+                    initialPassword = rememberedCredentials?.password.orEmpty(),
+                    initialRememberPassword = rememberedCredentials != null,
                     onOpenRegister = {
                         startActivity(Intent(this, RegisterActivity::class.java))
                         finish()
                     },
-                    onLogin = { email, password ->
+                    onLogin = { email, password, rememberPassword ->
                         isLoading = true
                         serverError = null
                         lifecycleScope.launch {
                             when (val result = authRepository.signin(email, password)) {
-                                is AuthResult.Success -> AuthActions.openHome(this@LoginActivity, result.session)
+                                is AuthResult.Success -> {
+                                    if (rememberPassword) {
+                                        rememberedCredentialsStore.save(email, password)
+                                    } else {
+                                        rememberedCredentialsStore.clear()
+                                    }
+                                    AuthActions.openHome(this@LoginActivity, result.session)
+                                }
                                 is AuthResult.Error -> {
                                     isLoading = false
                                     serverError = result.message
                                 }
                             }
                         }
-                    },
-                    onForgotPassword = {
-                        startActivity(Intent(this, ForgotPasswordActivity::class.java))
                     },
                     onSocialLogin = { provider ->
                         serverError = null

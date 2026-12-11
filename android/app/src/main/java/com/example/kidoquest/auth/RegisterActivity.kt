@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.ui.configureKidoSystemBars
 import com.facebook.CallbackManager
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import kotlinx.coroutines.launch
@@ -27,6 +28,7 @@ class RegisterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureKidoSystemBars()
         val authRepository = AuthRepository(this)
         val socialAuthClient = SocialAuthClient(this)
         setContent {

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { isAiInterrupted, trackUsage } from './ai-usage.js';
 import { activeClaim, finishOperation } from './generation-operations.js';
-import { BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, parseBranchScene, parseOpeningScene } from './ai/story.js';
+import { BRANCH_PROMPT_VERSION, STORY_PROMPT_VERSION, parseBranchScene, parseOpeningResult, parseOpeningScene } from './ai/story.js';
+import { getStoryTemplate } from './story-templates.js';
 
 export const openingKind = 'create_session';
 export const branchKind = 'choose_branch';
@@ -42,22 +43,43 @@ export function createStoryWorker({ StorySession, StoryScene, GenerationOperatio
   async function workOpening(job, claim) {
     const { ownerId, sessionId, openingInput } = job;
     const owned = { ownerId, sessionId };
+    const storyTemplate = getStoryTemplate(openingInput.storyTemplateId);
     let scene;
     try {
       const session = await StorySession.findOne({ _id: sessionId, ownerId }) ??
         await StorySession.create({
-          _id: sessionId, ownerId, ...openingInput, title: 'Chuyến phiêu lưu của ' + openingInput.characterName,
+          _id: sessionId,
+          ownerId,
+          ...openingInput,
+          title: storyTemplate?.title ?? 'Chuyến phiêu lưu của ' + openingInput.characterName,
         });
       scene = await StoryScene.findOne({ ...owned, parentSceneId: null, sourceChoiceId: null });
       if (!scene) {
-        const { output, result: story } = await trackUsage(AiUsage, job,
-          { kind: 'opening', promptVersion: STORY_PROMPT_VERSION }, () => generate(openingInput),
-          output => ({ result: parseOpeningScene(JSON.stringify(output.scene)) }));
+        let output;
+        let story;
+        let promptVersion = STORY_PROMPT_VERSION;
+        if (storyTemplate) {
+          story = storyTemplate.opening;
+          output = { model: 'kidoquest-sample-template' };
+          promptVersion = `sample-template-${storyTemplate.id}-v1`;
+        } else {
+          const generated = await trackUsage(AiUsage, job,
+            { kind: 'opening', promptVersion: STORY_PROMPT_VERSION }, () => generate(openingInput),
+            output => ({ result: typeof output.scene?.title === 'string'
+              ? parseOpeningResult(JSON.stringify(output.scene))
+              : parseOpeningScene(JSON.stringify(output.scene)) }));
+          output = generated.output;
+          story = generated.result;
+        }
         if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
+        const title = storyTemplate?.title ?? story.title ?? `Chuyến phiêu lưu của ${openingInput.characterName}`;
+        if (session.title !== title) {
+          await StorySession.updateOne({ _id: sessionId, ownerId }, { $set: { title } });
+        }
         scene = await StoryScene.create({
           ...owned, depth: 1, text: story.text, isEnding: false,
           choices: story.choices.map(label => ({ id: randomUUID(), label })),
-          model: output.model, promptVersion: STORY_PROMPT_VERSION,
+          model: output.model, promptVersion,
         });
       }
       if (!session.rootSceneId) {

@@ -1,16 +1,33 @@
 package com.example.kidoquest.profile
 
+import android.graphics.Bitmap
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.example.kidoquest.R
 import com.example.kidoquest.auth.AuthActions
 import com.example.kidoquest.auth.AuthSessionStore
+import com.example.kidoquest.home.MainActivity
+import com.example.kidoquest.library.LibraryActivity
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.ui.configureKidoSystemBars
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ProfileActivity : ComponentActivity() {
     private val profile by viewModels<ProfileViewModel>()
@@ -18,21 +35,52 @@ class ProfileActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureKidoSystemBars()
         val session = AuthSessionStore(this).read()
-        val displayName = session?.displayName?.ifBlank {
+        val userId = session?.userId
+        val initialDisplayName = session?.displayName?.ifBlank {
             intent.getStringExtra(AuthActions.EXTRA_DISPLAY_NAME).orEmpty()
         } ?: intent.getStringExtra(AuthActions.EXTRA_DISPLAY_NAME).orEmpty()
         val email = session?.email ?: intent.getStringExtra(AuthActions.EXTRA_EMAIL).orEmpty()
+        val avatarStore = AvatarStore(this)
         setContent {
             KidoQuestTheme {
                 val authState by profile.authState.collectAsStateWithLifecycle()
+                var displayName by remember { mutableStateOf(initialDisplayName) }
+                var avatar by remember { mutableStateOf(avatarStore.read(userId)) }
+                var cropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+                val galleryPicker = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia(),
+                ) { uri ->
+                    if (uri != null) {
+                        Toast.makeText(
+                            this@ProfileActivity,
+                            R.string.profile_avatar_loading,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        lifecycleScope.launch {
+                            val loaded = withContext(Dispatchers.IO) {
+                                avatarStore.decodeForCrop(uri)
+                            }
+                            if (loaded != null) {
+                                cropBitmap = loaded
+                            } else {
+                                Toast.makeText(
+                                    this@ProfileActivity,
+                                    R.string.profile_avatar_error,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+                }
                 LaunchedEffect(authState.logoutCompleted) {
                     if (authState.logoutCompleted) {
                         authState.logoutWarning?.let { warning ->
-                            android.widget.Toast.makeText(
+                            Toast.makeText(
                                 this@ProfileActivity,
                                 warning,
-                                android.widget.Toast.LENGTH_LONG,
+                                Toast.LENGTH_LONG,
                             ).show()
                         }
                         AuthActions.openLogin(this@ProfileActivity)
@@ -43,7 +91,69 @@ class ProfileActivity : ComponentActivity() {
                     email = email,
                     isConnected = session != null,
                     isLoggingOut = authState.isLoggingOut,
+                    avatar = avatar,
+                    cropBitmap = cropBitmap,
+                    onSaveDisplayName = { newName ->
+                        if (userId == null) {
+                            Result.failure(IllegalStateException(getString(R.string.profile_name_requires_account)))
+                        } else {
+                            profile.updateDisplayName(newName, userId).onSuccess { displayName = it }
+                        }
+                    },
+                    onSelectPresetAvatar = { presetId ->
+                        avatar = avatarStore.savePreset(userId, presetId)
+                    },
+                    onPickGalleryAvatar = {
+                        galleryPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    onCancelAvatarCrop = { cropBitmap = null },
+                    onConfirmAvatarCrop = { cropRect ->
+                        val source = cropBitmap
+                        if (source != null) {
+                            cropBitmap = null
+                            Toast.makeText(
+                                this@ProfileActivity,
+                                R.string.profile_avatar_saving,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            lifecycleScope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    avatarStore.saveCropped(userId, source, cropRect)
+                                }
+                                source.recycle()
+                                if (saved != null) {
+                                    avatar = saved
+                                } else {
+                                    Toast.makeText(
+                                        this@ProfileActivity,
+                                        R.string.profile_avatar_error,
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
                     onBack = { finish() },
+                    onHome = {
+                        startActivity(
+                            Intent(this, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            },
+                        )
+                        finish()
+                    },
+                    onLibrary = {
+                        startActivity(
+                            Intent(this, LibraryActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                putExtra(AuthActions.EXTRA_DISPLAY_NAME, displayName)
+                                putExtra(AuthActions.EXTRA_EMAIL, email)
+                            },
+                        )
+                        finish()
+                    },
                     onLogout = profile::logout,
                 )
             }

@@ -1,0 +1,218 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "KidoQuest API",
+    "version": "1.0.0",
+    "description": "Tài liệu API sản phẩm KidoQuest. Các API truyện cần access token lấy từ signup, signin hoặc refresh. Dùng nút Authorize để nhập token."
+  },
+  "servers": [{ "url": "http://127.0.0.1:3000", "description": "Backend local mặc định" }],
+  "tags": [
+    { "name": "System", "description": "Trạng thái backend và cơ sở dữ liệu" },
+    { "name": "Auth", "description": "Đăng nhập và quản lý token" },
+    { "name": "Stories", "description": "Phiên truyện, cảnh, audio và hỏi đáp" },
+    { "name": "Operations", "description": "Theo dõi và thử lại tác vụ nền" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"], "summary": "Kiểm tra tiến trình Express", "security": [],
+        "responses": { "200": { "description": "Backend đang chạy", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "example": "ok" } } } } } } }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": ["System"], "summary": "Kiểm tra kết nối MongoDB", "security": [],
+        "responses": {
+          "200": { "description": "Database sẵn sàng", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Readiness" } } } },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/auth/signup": {
+      "post": {
+        "tags": ["Auth"], "summary": "Tạo tài khoản email", "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
+        "responses": { "201": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/signin": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đăng nhập email", "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
+        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/social/google": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đăng nhập Google", "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/SocialCredential" },
+        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "201": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/social/facebook": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đăng nhập Facebook", "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/SocialCredential" },
+        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "201": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đổi cặp token", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["refreshToken"], "properties": { "refreshToken": { "type": "string" } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/me": {
+      "patch": {
+        "tags": ["Auth"], "summary": "Cập nhật tên hiển thị",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["displayName"], "properties": { "displayName": { "type": "string", "minLength": 1, "maxLength": 40 } }, "additionalProperties": false }, "example": { "displayName": "Bé Na" } } } },
+        "responses": { "200": { "description": "Tên hiển thị đã cập nhật", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "type": "object", "properties": { "id": { "type": "string" }, "email": { "type": "string", "format": "email" }, "displayName": { "type": "string" } } } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đăng xuất và thu hồi refresh token",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["refreshToken"], "properties": { "refreshToken": { "type": "string" } } } } } },
+        "responses": { "204": { "description": "Đã đăng xuất" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "tags": ["Stories"], "summary": "Tạo phiên truyện", "description": "Trả 202 cùng operationId để theo dõi tác vụ sinh cảnh đầu. Idempotency-Key dùng lại khi gửi lại request do lỗi mạng.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSession" }, "example": { "characterName": "Thỏ Bông", "themeId": "forest", "goalId": "help", "maxDepth": 3 } } } },
+        "responses": { "202": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      },
+      "get": {
+        "tags": ["Stories"], "summary": "Liệt kê thư viện truyện",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } },
+          { "name": "archived", "in": "query", "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": { "200": { "description": "Trang phiên truyện", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionPage" } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }],
+      "get": {
+        "tags": ["Stories"], "summary": "Đọc phiên và các cảnh",
+        "responses": { "200": { "description": "Phiên truyện", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionDetail" } } } }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      },
+      "patch": {
+        "tags": ["Stories"], "summary": "Ẩn hoặc hiện phiên trong thư viện",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["archived"], "properties": { "archived": { "type": "boolean" } } } } } },
+        "responses": { "200": { "description": "Phiên đã cập nhật", "content": { "application/json": { "schema": { "type": "object", "properties": { "session": { "$ref": "#/components/schemas/Session" } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/progress": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }],
+      "patch": {
+        "tags": ["Stories"], "summary": "Lưu vị trí nghe",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["sceneId", "positionMs", "revision"], "properties": { "sceneId": { "type": "string" }, "positionMs": { "type": "integer", "minimum": 0 }, "revision": { "type": "integer", "minimum": 0 } } } } } },
+        "responses": { "200": { "description": "Tiến độ mới", "content": { "application/json": { "schema": { "type": "object", "properties": { "progress": { "$ref": "#/components/schemas/Progress" } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/scenes/{sceneId}/choices/{choiceId}": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }, { "$ref": "#/components/parameters/SceneId" }, { "name": "choiceId", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "post": {
+        "tags": ["Stories"], "summary": "Chọn nhánh truyện", "description": "Không cần request body. Có thể trả cảnh đã lưu (200) hoặc operation đang chạy (202).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": { "200": { "description": "Cảnh hoặc tác vụ cũ", "content": { "application/json": { "schema": { "oneOf": [{ "type": "object", "properties": { "scene": { "$ref": "#/components/schemas/Scene" } } }, { "$ref": "#/components/schemas/OperationAccepted" }] } } } }, "202": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/scenes/{sceneId}/audio": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }, { "$ref": "#/components/parameters/SceneId" }],
+      "post": {
+        "tags": ["Stories"], "summary": "Tạo hoặc thử lại audio của cảnh", "description": "Gửi body rỗng khi tạo lần đầu. Khi retry, gửi attempt hiện tại từ operation.error/status.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": { "attempt": { "type": "integer", "minimum": 1, "maximum": 2 } }, "additionalProperties": false } } } },
+        "responses": { "200": { "description": "Audio đã sẵn sàng hoặc operation đã kết thúc", "content": { "application/json": { "schema": { "oneOf": [{ "type": "object", "properties": { "scene": { "$ref": "#/components/schemas/Scene" } } }, { "$ref": "#/components/schemas/OperationAccepted" }] } } } }, "202": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/scenes/{sceneId}/audio.mp3": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }, { "$ref": "#/components/parameters/SceneId" }],
+      "get": {
+        "tags": ["Stories"], "summary": "Phát hoặc tải audio MP3", "description": "Hỗ trợ Range để seek. Cần Bearer token.",
+        "parameters": [{ "name": "Range", "in": "header", "required": false, "schema": { "type": "string", "example": "bytes=0-255" } }],
+        "responses": { "200": { "description": "Audio đầy đủ", "content": { "audio/mpeg": { "schema": { "type": "string", "format": "binary" } } } }, "206": { "description": "Một đoạn audio (Range)", "content": { "audio/mpeg": { "schema": { "type": "string", "format": "binary" } } } }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "416": { "description": "Range không hợp lệ" } }
+      },
+      "head": {
+        "tags": ["Stories"], "summary": "Lấy metadata audio", "responses": { "200": { "description": "Metadata audio" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/scenes/{sceneId}/questions": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }, { "$ref": "#/components/parameters/SceneId" }],
+      "post": {
+        "tags": ["Stories"], "summary": "Hỏi về nội dung cảnh", "description": "Câu trả lời được xử lý nền. Theo dõi operation rồi đọc kết quả đã lưu.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["question"], "properties": { "question": { "type": "string", "maxLength": 300 } } }, "example": { "question": "Vì sao Sóc không đi về nhà bằng lối cũ?" } } } },
+        "responses": { "202": { "$ref": "#/components/responses/OperationAccepted" }, "200": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      },
+      "get": {
+        "tags": ["Stories"], "summary": "Liệt kê câu hỏi của cảnh", "parameters": [{ "$ref": "#/components/parameters/PageLimit" }, { "$ref": "#/components/parameters/Cursor" }],
+        "responses": { "200": { "description": "Trang câu hỏi đã lưu", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QuestionPage" } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/scenes/{sceneId}/questions/{questionId}": {
+      "parameters": [{ "$ref": "#/components/parameters/SessionId" }, { "$ref": "#/components/parameters/SceneId" }, { "name": "questionId", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "tags": ["Stories"], "summary": "Đọc câu trả lời đã lưu",
+        "responses": { "200": { "description": "Câu hỏi và câu trả lời", "content": { "application/json": { "schema": { "type": "object", "properties": { "question": { "$ref": "#/components/schemas/Question" } } } } } }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/operations/{operationId}": {
+      "parameters": [{ "$ref": "#/components/parameters/OperationId" }],
+      "get": {
+        "tags": ["Operations"], "summary": "Đọc trạng thái tác vụ",
+        "responses": { "200": { "description": "Trạng thái operation", "content": { "application/json": { "schema": { "type": "object", "properties": { "operation": { "$ref": "#/components/schemas/Operation" } } } } } }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/operations/{operationId}/retry": {
+      "parameters": [{ "$ref": "#/components/parameters/OperationId" }],
+      "post": {
+        "tags": ["Operations"], "summary": "Thử lại operation lỗi có thể retry",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["attempt"], "properties": { "attempt": { "type": "integer", "minimum": 1, "maximum": 2 } } } } } },
+        "responses": { "202": { "$ref": "#/components/responses/OperationAccepted" }, "200": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "description": "Dán accessToken, không cần thêm tiền tố Bearer." } },
+    "parameters": {
+      "IdempotencyKey": { "name": "Idempotency-Key", "in": "header", "required": true, "description": "1–100 ký tự: chữ, số, gạch dưới hoặc gạch nối. Giữ nguyên key khi gửi lại cùng request.", "schema": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_-]+$" } },
+      "SessionId": { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "SceneId": { "name": "sceneId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "OperationId": { "name": "operationId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "PageLimit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 } },
+      "Cursor": { "name": "cursor", "in": "query", "required": false, "schema": { "type": "string" } }
+    },
+    "requestBodies": {
+      "Credentials": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "format": "password", "minLength": 1, "maxLength": 256 } } } } } },
+      "SocialCredential": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["credential"], "properties": { "credential": { "type": "string", "description": "Google ID token hoặc Facebook user access token tùy endpoint." } } } } } }
+    },
+    "responses": {
+      "Error": { "description": "Lỗi API chuẩn", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } } },
+      "AuthTokens": { "description": "Thông tin tài khoản và cặp token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } },
+      "OperationAccepted": { "description": "Tác vụ đang chạy hoặc trạng thái tác vụ đã có", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OperationAccepted" } } } }
+    },
+    "schemas": {
+      "ApiError": { "type": "object", "properties": { "error": { "type": "object", "required": ["code", "message", "retryable"], "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "retryable": { "type": "boolean" } } }, "requestId": { "type": "string", "format": "uuid" } } },
+      "Readiness": { "type": "object", "properties": { "status": { "type": "string", "enum": ["ready", "unavailable"] }, "database": { "type": "string", "enum": ["connected", "unavailable"] } } },
+      "AuthResponse": { "type": "object", "properties": { "user": { "type": "object", "properties": { "id": { "type": "string" }, "email": { "type": "string", "format": "email" }, "displayName": { "type": "string" } } }, "accessToken": { "type": "string" }, "refreshToken": { "type": "string" }, "expiresIn": { "type": "integer", "description": "Thời hạn access token theo giây." } } },
+      "CreateSession": { "type": "object", "required": ["characterName", "themeId"], "properties": { "characterName": { "type": "string", "minLength": 1, "maxLength": 40 }, "themeId": { "type": "string", "enum": ["forest", "fantasy", "galaxy"] }, "goalId": { "type": "string", "enum": ["help", "sharing", "honesty", "ask_help"], "default": "help" }, "maxDepth": { "type": "integer", "enum": [3, 5], "default": 3 } } },
+      "OperationAccepted": { "type": "object", "properties": { "sessionId": { "type": "string" }, "operationId": { "type": "string" }, "status": { "type": "string", "enum": ["queued", "running", "succeeded", "failed", "interrupted"] }, "step": { "type": "string", "enum": ["text", "tts", "upload", "answer"] } } },
+      "Progress": { "type": "object", "properties": { "sceneId": { "type": "string" }, "positionMs": { "type": "integer" }, "revision": { "type": "integer" } } },
+      "Session": { "type": "object", "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "characterName": { "type": "string" }, "themeId": { "type": "string" }, "goalId": { "type": "string" }, "maxDepth": { "type": "integer" }, "rootSceneId": { "type": "string", "nullable": true }, "progress": { "$ref": "#/components/schemas/Progress" }, "archived": { "type": "boolean" } } },
+      "SessionPage": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Session" } }, "nextCursor": { "type": "string", "nullable": true } } },
+      "SessionDetail": { "type": "object", "properties": { "session": { "$ref": "#/components/schemas/Session" }, "scenes": { "type": "array", "items": { "$ref": "#/components/schemas/Scene" } } } },
+      "Scene": { "type": "object", "properties": { "id": { "type": "string" }, "parentSceneId": { "type": "string", "nullable": true }, "sourceChoiceId": { "type": "string", "nullable": true }, "depth": { "type": "integer" }, "text": { "type": "string" }, "isEnding": { "type": "boolean" }, "choices": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "label": { "type": "string" } } } }, "audio": { "type": "object", "properties": { "status": { "type": "string", "enum": ["pending", "ready", "failed"] }, "url": { "type": "string", "nullable": true }, "voice": { "type": "string", "nullable": true }, "bytes": { "type": "integer", "nullable": true }, "operationId": { "type": "string", "nullable": true } } } } },
+      "Question": { "type": "object", "properties": { "id": { "type": "string" }, "sceneId": { "type": "string" }, "question": { "type": "string" }, "status": { "type": "string", "enum": ["answered", "insufficient_context"] }, "answer": { "type": "string", "nullable": true }, "evidence": { "type": "array", "items": { "type": "object", "properties": { "sceneId": { "type": "string" }, "quote": { "type": "string" } } } } } },
+      "QuestionPage": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Question" } }, "nextCursor": { "type": "string", "nullable": true } } },
+      "Operation": { "type": "object", "properties": { "id": { "type": "string" }, "sessionId": { "type": "string" }, "kind": { "type": "string" }, "status": { "type": "string" }, "step": { "type": "string" }, "attempt": { "type": "integer" }, "result": { "type": "object", "nullable": true }, "error": { "allOf": [{ "$ref": "#/components/schemas/ApiError/properties/error" }], "nullable": true } } }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +53,8 @@ import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
 import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoNavUnselected
+import java.text.Normalizer
+import java.util.Locale
 
 data class StoryThemeVisual(
     val id: String,
@@ -98,6 +100,33 @@ fun storyThemeVisual(themeId: String?): StoryThemeVisual = when (themeId) {
     )
 }
 
+@DrawableRes
+fun storyCoverResource(
+    themeId: String?,
+    title: String?,
+    @DrawableRes fallbackCoverRes: Int? = null,
+): Int {
+    val normalized = Normalizer.normalize(title.orEmpty().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace("\\p{M}+".toRegex(), "")
+    fun hasAnyPhrase(vararg phrases: String): Boolean = phrases.any { phrase ->
+        Regex("(?<![a-z0-9])${Regex.escape(phrase)}(?![a-z0-9])").containsMatchIn(normalized)
+    }
+
+    val titleMatches = buildList {
+        if (hasAnyPhrase("rua", "turtle")) add(R.drawable.cover_turtle_journey)
+        if (hasAnyPhrase("keo", "rong", "long dai", "phep thuat", "co tich", "ky thu", "vuong quoc")) {
+            add(R.drawable.cover_candy_kingdom)
+        }
+        if (hasAnyPhrase("ngan ha", "vu tru", "hanh tinh", "phi hanh gia", "khong gian")) {
+            add(R.drawable.topic_space)
+        }
+        if (hasAnyPhrase("rung", "soc", "nhim", "hat de", "duong mon")) {
+            add(R.drawable.cover_squirrel_adventure)
+        }
+    }
+    return titleMatches.singleOrNull() ?: fallbackCoverRes ?: storyThemeVisual(themeId).coverRes
+}
+
 @Composable
 fun StoryCoverCard(
     title: String,
@@ -106,9 +135,9 @@ fun StoryCoverCard(
     badgeText: String,
     modifier: Modifier = Modifier,
     @DrawableRes overrideCoverRes: Int? = null,
+    goalId: String? = "help",
 ) {
     val visual = storyThemeVisual(themeId)
-    val coverRes = overrideCoverRes ?: visual.coverRes
     Card(
         modifier = modifier.aspectRatio(0.78f),
         shape = RoundedCornerShape(18.dp),
@@ -116,11 +145,13 @@ fun StoryCoverCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(coverRes),
+            StoryCoverArtwork(
+                themeId = themeId,
+                goalId = goalId,
                 contentDescription = stringResource(R.string.home_cover_description, title),
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                title = title,
+                overrideCoverRes = overrideCoverRes,
             )
             // Subtle book-spine depth on the left edge
             Box(
@@ -189,6 +220,72 @@ fun StoryCoverCard(
     }
 }
 
+/** Locally composes a story cover from bundled topic art and a goal illustration. */
+@Composable
+fun StoryCoverArtwork(
+    themeId: String?,
+    goalId: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    @DrawableRes overrideCoverRes: Int? = null,
+) {
+    val visual = storyThemeVisual(themeId)
+    val coverRes = storyCoverResource(themeId, title, overrideCoverRes)
+    val goalRes = when (goalId) {
+        "sharing" -> R.drawable.goal_sharing
+        "honesty" -> R.drawable.goal_honesty
+        "ask_help" -> R.drawable.goal_ask_help
+        "courage" -> R.drawable.goal_admit_mistake
+        "help", null, "" -> R.drawable.goal_help_friends
+        else -> R.drawable.goal_help_friends
+    }
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(visual.softContainer),
+    ) {
+        // Keep the goal art and topic art in separate panes so neither obscures the other.
+        if (maxWidth >= maxHeight) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Image(
+                    painter = painterResource(goalRes),
+                    contentDescription = null,
+                    modifier = Modifier.weight(0.9f).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+                Image(
+                    painter = painterResource(coverRes),
+                    contentDescription = contentDescription,
+                    modifier = Modifier.weight(1.1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Image(
+                    painter = painterResource(goalRes),
+                    contentDescription = null,
+                    modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+                Image(
+                    painter = painterResource(coverRes),
+                    contentDescription = contentDescription,
+                    modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun StorySceneBanner(
     title: String,
@@ -197,9 +294,9 @@ fun StorySceneBanner(
     goalLabel: String,
     modifier: Modifier = Modifier,
     @DrawableRes overrideCoverRes: Int? = null,
+    goalId: String? = "help",
 ) {
     val visual = storyThemeVisual(themeId)
-    val coverRes = overrideCoverRes ?: visual.coverRes
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -207,11 +304,13 @@ fun StorySceneBanner(
             .clip(MaterialTheme.shapes.large)
             .background(visual.softContainer),
     ) {
-        Image(
-            painter = painterResource(coverRes),
+        StoryCoverArtwork(
+            themeId = themeId,
+            goalId = goalId,
             contentDescription = stringResource(R.string.home_cover_description, title),
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+            title = title,
+            overrideCoverRes = overrideCoverRes,
         )
         Box(
             modifier = Modifier
@@ -271,14 +370,13 @@ fun StorySceneBanner(
     }
 }
 
-enum class KidoNavTab { HOME, LIBRARY, ACHIEVEMENTS, PROFILE }
+enum class KidoNavTab { HOME, LIBRARY, PROFILE }
 
 @Composable
 fun KidoBottomNavBar(
     selected: KidoNavTab,
     onHome: () -> Unit,
     onLibrary: () -> Unit,
-    onAchievements: () -> Unit,
     onProfile: () -> Unit,
 ) {
     val navColors = NavigationBarItemDefaults.colors(
@@ -288,57 +386,77 @@ fun KidoBottomNavBar(
         unselectedIconColor = KidoNavUnselected,
         unselectedTextColor = KidoNavUnselected,
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+    NavigationBar(
+        containerColor = Color.White,
+        tonalElevation = 0.dp,
+    ) {
         NavigationBarItem(
             selected = selected == KidoNavTab.HOME,
             onClick = onHome,
+            alwaysShowLabel = true,
             icon = {
-                Icon(
-                    imageVector = Icons.Default.Home,
-                    contentDescription = stringResource(R.string.nav_home_label),
-                    modifier = Modifier.size(24.dp),
+                Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Home,
+                        contentDescription = stringResource(R.string.nav_home_label),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            },
+            label = {
+                Text(
+                    text = stringResource(R.string.nav_home_label),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             },
-            label = { Text(stringResource(R.string.nav_home_label)) },
             colors = navColors,
         )
         NavigationBarItem(
             selected = selected == KidoNavTab.LIBRARY,
             onClick = onLibrary,
+            alwaysShowLabel = true,
             icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_nav_library),
-                    contentDescription = stringResource(R.string.library),
-                    modifier = Modifier.size(24.dp),
+                Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_nav_library),
+                        contentDescription = stringResource(R.string.library),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            },
+            label = {
+                Text(
+                    text = stringResource(R.string.library),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             },
-            label = { Text(stringResource(R.string.library)) },
-            colors = navColors,
-        )
-        NavigationBarItem(
-            selected = selected == KidoNavTab.ACHIEVEMENTS,
-            onClick = onAchievements,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = stringResource(R.string.achievements),
-                    modifier = Modifier.size(24.dp),
-                )
-            },
-            label = { Text(stringResource(R.string.achievements)) },
             colors = navColors,
         )
         NavigationBarItem(
             selected = selected == KidoNavTab.PROFILE,
             onClick = onProfile,
+            alwaysShowLabel = true,
             icon = {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = stringResource(R.string.home_nav_profile),
-                    modifier = Modifier.size(24.dp),
+                Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = stringResource(R.string.home_nav_profile),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            },
+            label = {
+                Text(
+                    text = stringResource(R.string.home_nav_profile),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             },
-            label = { Text(stringResource(R.string.home_nav_profile)) },
             colors = navColors,
         )
     }

@@ -13,7 +13,7 @@
 
 ### Trạng thái triển khai KQ-011
 
-Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}` và `GET /api/v1/sessions/{id}` với bearer token. Tên nhân vật tối đa 40 ký tự. Bản này hỗ trợ mục tiêu `help`, độ sâu `3` hoặc `5`, mặc định `3`.
+Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}` và `GET /api/v1/sessions/{id}` với bearer token. Tên nhân vật tối đa 40 ký tự. Mục tiêu mới gồm `sharing` (biết sẻ chia), `honesty` (trung thực) và `ask_help` (biết nhờ giúp đỡ); `help` được giữ để tương thích các client/phiên cũ. Độ sâu là `3` hoặc `5`, mặc định `3`.
 
 - Tác vụ sinh cảnh bắt đầu với `step: text`. Sau khi lưu text, `result.sceneId` có ngay; nếu tạo được job audio, trạng thái theo dõi chuyển sang `tts` rồi `upload`. Xem [audio theo cảnh](#audio-theo-cảnh-kq-014).
 - Khi gửi lại cùng key và cùng dữ liệu, server trả cùng ID phiên/tác vụ. HTTP 202 nếu còn chờ hoặc đang chạy, HTTP 200 nếu tác vụ đã kết thúc. Cùng key với dữ liệu khác trả 409.
@@ -22,7 +22,9 @@ Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}`
 
 ### Tạo phiên
 
-`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Mục tiêu duy nhất là `help`; app sản phẩm gửi `goalId: "help"` cùng `maxDepth`. Không gọi `GET /story-options` để tải form.
+`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Mục tiêu được hỗ trợ: `sharing`, `honesty`, `ask_help`; `help` vẫn hợp lệ cho client/phiên cũ. Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Không gọi `GET /story-options` để tải form. Với truyện tự tạo, AI đề xuất tên dựa trên thiết lập và cảnh mở đầu; tên được lưu trong phiên. Truyện mẫu tiếp tục dùng tên cố định.
+
+Ba truyện mẫu trên trang chủ có cảnh mở đầu viết sẵn trong backend. App gửi thêm `storyTemplateId` (`squirrel_forest`, `candy_kingdom` hoặc `turtle_journey`) cùng tên nhân vật/chủ đề/mục tiêu khớp mẫu. Backend lưu nguyên cảnh mở đầu và tiêu đề mẫu, rồi vẫn tạo audio và sinh cảnh tiếp theo theo lựa chọn; request tùy chỉnh cũ không gửi trường này nên tiếp tục sinh cảnh đầu bằng AI.
 
 ```http
 POST /api/v1/sessions
@@ -93,6 +95,7 @@ Invoke-RestMethod "$base/logout" -Method Post -ContentType 'application/json' -H
 
 - Signup và signin trả `{user:{id,email}, accessToken, refreshToken, expiresIn}`. Email được trim và chuyển thành chữ thường. Signup yêu cầu ít nhất 8 ký tự mật khẩu, tối đa 256 byte UTF-8. Form Android có thể giữ trường tên hiển thị cho UI; API KQ-005 lưu email và thông tin xác thực.
 - `POST /api/v1/auth/social/google` nhận `{credential: <Google ID token>}`; `POST /api/v1/auth/social/facebook` nhận `{credential: <Facebook user access token>}`. Backend tự xác minh token với provider, rồi cấp cùng cặp session token như đăng nhập email; response xã hội có thêm `user.displayName` nếu provider trả tên. Không gửi token provider vào API sản phẩm hoặc lưu nó trên thiết bị. Google chỉ chấp nhận email đã xác minh và có thể liên kết email trùng với tài khoản hiện có; Facebook yêu cầu provider trả email, và email đã có tài khoản thì phải dùng phương thức đăng nhập cũ.
+- `PATCH /api/v1/auth/me` yêu cầu access token và nhận `{displayName}` để cập nhật tên hiển thị tài khoản. Tên sau khi trim cần từ 1 đến 40 ký tự và không chứa ký tự điều khiển. Thành công trả `{user:{id,email,displayName}}`; lỗi đầu vào trả 400.
 - Access token có hiệu lực tối đa 900 giây, phiên tối đa 7 ngày tính từ lúc đăng nhập. Refresh cấp hai token mới và vô hiệu cặp cũ. App cần gom các yêu cầu refresh đồng thời, rồi lưu cặp mới cùng lúc. Nếu mất phản hồi refresh và token cũ đã bị đổi, đăng nhập lại.
 - Logout dùng access token còn hiệu lực ở header và refresh token cùng phiên trong body. Thành công trả 204, vô hiệu cả hai token của phiên đó. Nếu access token đã hết hạn, refresh trước khi logout. App xóa token đã lưu sau khi logout.
 - Lỗi phổ biến: 400 `INVALID_INPUT`, 409 `EMAIL_EXISTS` hoặc `SOCIAL_ACCOUNT_CONFLICT`, 401 `INVALID_CREDENTIALS`/`INVALID_SOCIAL_CREDENTIAL`, 401 `UNAUTHORIZED` khi token phiên hết hạn hoặc sai, 429 `TOO_MANY_REQUESTS` và 503 `AUTH_UNAVAILABLE`/`SOCIAL_AUTH_UNAVAILABLE`/`SOCIAL_PROVIDER_UNAVAILABLE`. Các endpoint đăng nhập giới hạn 20 yêu cầu/phút theo IP trên mỗi tiến trình. Dùng HTTPS khi triển khai từ xa.

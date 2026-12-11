@@ -23,9 +23,27 @@ Các hạng mục còn mở về máy thật/LAN, nghiệm thu toàn sản phẩ
 ## Demo trong Android Studio
 
 1. Khởi động MongoDB và 9Router. Cấu hình `backend/.env` theo [hướng dẫn backend](backend/README.md), gồm `MONGODB_URI`, Gemini và Azure Speech. Với 9Router đã kiểm chứng, dùng alias `ag/gemini-3.8-flash-low`; kiểm tra model thực tế vì alias có thể trả model khác. Trong `backend/`, chạy `npm ci` nếu chưa cài dependency, rồi `npm run demo:check`. Lệnh kiểm tra MongoDB, danh sách model 9Router và khóa Azure Speech, không sinh truyện hay MP3. Sau đó chạy `npm start` và kiểm tra `http://127.0.0.1:3000/ready` trả 200. Nếu demo báo `STORY_FAILED` dù preflight đạt, kiểm tra lỗi sinh nội dung và quota trong 9Router; danh sách model không chứng minh model đang phục vụ.
-2. Mở `android/` trong Android Studio, cài SDK 37 nếu được yêu cầu, chọn build `debug`, chọn Pixel_8 Emulator và bấm **Run**. App debug gọi API sản phẩm tại `http://10.0.2.2:3000`; không chạy `npm run pilot:api` cho demo này. `10.0.2.2` chỉ dùng trên emulator; máy thật qua LAN cần cấu hình địa chỉ backend và kết nối riêng.
+2. Mở `android/` trong Android Studio, cài SDK 37 nếu được yêu cầu, chọn build `debug`, chọn Pixel_8 Emulator và bấm **Run**. App debug gọi API sản phẩm tại `http://10.0.2.2:3000`; không chạy `npm run pilot:api` cho demo này. `10.0.2.2` chỉ dùng trên emulator. Để chạy trên điện thoại thật qua USB, làm theo mục bên dưới.
 3. Đăng ký tài khoản thử hoặc đăng nhập. Tạo hành trình **Rừng xanh – Giúp đỡ bạn bè – 5 cảnh**. Đọc chữ trong lúc chờ giọng đọc; bấm **Phát** rồi thử tạm dừng/tua. Chọn hành động đến cảnh 5, mở **Xem hành trình** để thử nhánh khác và hỏi **Vì sao?** trong cảnh đang xem.
 4. Mở **Thư viện** để tiếp tục một phiên đã lưu. Kiểm tra tiến độ sau khi force-stop theo [ca thử lại trên Pixel_8](docs/integration-checks.md#thử-lại-demo-trên-pixel_8--07122026). Nếu sinh truyện lỗi và có nút **Thử lại**, dùng nút đó. Nếu tác vụ bị gián đoạn, chọn nhánh khác hoặc tạo truyện mới. Demo AI/TTS thật cần cấu hình khóa riêng; không lấy kết quả fixture làm bằng chứng Gemini.
+
+### Chạy trên điện thoại Android thật qua USB
+
+1. Khởi động backend trên máy tính ở cổng `3000` và kiểm tra `http://127.0.0.1:3000/ready` trả 200. Trên điện thoại, bật **Tùy chọn nhà phát triển → Gỡ lỗi USB**, cắm cáp USB và chấp nhận lời nhắc cho phép máy tính.
+2. Trong PowerShell trên máy tính, kiểm tra điện thoại đã được ADB nhận. Trạng thái thiết bị cần là `device` (nếu là `unauthorized`, mở khóa điện thoại và chấp nhận lời nhắc):
+
+   ```powershell
+   & "C:\Users\LENOVO\AppData\Local\Android\Sdk\platform-tools\adb.exe" devices
+   ```
+
+3. Tạo đường chuyển tiếp cổng USB để app trên điện thoại gọi backend đang chạy trên máy tính bằng `127.0.0.1:3000`:
+
+   ```powershell
+   & "C:\Users\LENOVO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
+   ```
+
+   Hai lệnh trên dùng đường dẫn SDK của máy LENOVO trong nhóm; nếu máy khác cài Android SDK ở nơi khác, thay bằng `adb.exe` trong thư mục `platform-tools` của SDK đó. Chạy lại `adb reverse` sau khi rút cáp, khởi động lại điện thoại hoặc ADB.
+4. Trong `%USERPROFILE%\.gradle\gradle.properties`, đặt `kidoquestApiUrl=http://127.0.0.1:3000`, rồi Sync Gradle trong Android Studio. Chọn điện thoại thật làm thiết bị đích và bấm **Run**. Khi chuyển lại emulator, đổi giá trị thành `http://10.0.2.2:3000`, Sync Gradle và không cần `adb reverse`.
 
 [Hợp đồng API](docs/api.md) mô tả luồng sản phẩm và có dữ liệu mẫu cho Compose Preview.
 

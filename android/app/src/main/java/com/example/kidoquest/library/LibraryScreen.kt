@@ -1,6 +1,5 @@
 package com.example.kidoquest.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,8 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,13 +69,12 @@ import com.example.kidoquest.theme.KidoSkyTop
 import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
-import com.example.kidoquest.ui.storyThemeVisual
+import com.example.kidoquest.ui.StoryCoverArtwork
 
 @Composable
 fun LibraryScreen(
     onHome: () -> Unit,
     onOpenStory: (String) -> Unit,
-    onAchievements: () -> Unit,
     onProfile: () -> Unit,
     stories: List<LibraryStory>? = null,
     isLoading: Boolean = false,
@@ -108,7 +104,6 @@ fun LibraryScreen(
                     selected = KidoNavTab.LIBRARY,
                     onHome = onHome,
                     onLibrary = {},
-                    onAchievements = onAchievements,
                     onProfile = onProfile
                 )
             }
@@ -190,7 +185,12 @@ fun LibraryScreen(
 }
 
 private fun sampleLibraryStories(): List<LibraryStory> = listOf(
-    LibraryStory("sample-1", "Hành trình của Rùa con", "forest"),
+    LibraryStory(
+        "sample-1",
+        "Hành trình của Rùa con",
+        "forest",
+        coverRes = R.drawable.cover_turtle_journey,
+    ),
     LibraryStory("sample-2", "Cuộc phiêu lưu của Sóc", "forest"),
     LibraryStory("sample-3", "Vương quốc kẹo ngọt", "fantasy"),
 )
@@ -326,17 +326,16 @@ private fun LibraryStoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(storyThemeVisual(story.themeId).coverRes),
+                StoryCoverArtwork(
+                    themeId = story.themeId,
+                    goalId = story.goalId,
                     contentDescription = stringResource(
                         R.string.home_cover_description,
                         story.title
                     ),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(KidoBlueLight),
-                    contentScale = ContentScale.Crop
+                    modifier = Modifier.size(56.dp),
+                    title = story.title,
+                    overrideCoverRes = story.coverRes,
                 )
                 Spacer(Modifier.width(8.dp))
                 Column(
@@ -412,7 +411,6 @@ internal fun LibraryScreenPreview() {
         LibraryScreen(
             onHome = {},
             onOpenStory = { _ -> },
-            onAchievements = {},
             onProfile = {},
             onToggleArchive = {},
             onLoadMore = {},

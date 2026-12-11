@@ -329,6 +329,20 @@ export function createAuth(connection, options = {}) {
     res.json(response);
   });
 
+  router.patch('/me', requireAuth, async (req, res) => {
+    const body = req.body;
+    if (!body || Array.isArray(body) || Object.keys(body).length !== 1 || !Object.hasOwn(body, 'displayName')) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Cần gửi tên hiển thị hợp lệ.');
+    }
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim().normalize('NFC') : '';
+    if (!displayName || [...displayName].length > 40 || /[\p{Cc}\p{Cf}]/u.test(displayName)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Tên hiển thị cần từ 1 đến 40 ký tự hợp lệ.');
+    }
+    const user = await User.findByIdAndUpdate(req.auth.ownerId, { $set: { displayName } }, { new: true });
+    if (!user) return fail(req, res, 404, 'NOT_FOUND', 'Không tìm thấy tài khoản.');
+    res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+  });
+
   async function requireAuth(req, res, next) {
     if (!initialized || connection.readyState !== 1) {
       return fail(req, res, 503, 'AUTH_UNAVAILABLE', 'Xác thực tạm thời chưa sẵn sàng.', true);

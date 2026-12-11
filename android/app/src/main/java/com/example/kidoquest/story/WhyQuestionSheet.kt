@@ -228,7 +228,7 @@ fun WhyQuestionSheetContent(
 
 @Preview(name = "Sheet Hỏi Vì sao? đủ trạng thái", showBackground = true)
 @Composable
-internal fun WhyQuestionSheetPreview() {
+fun WhyQuestionSheetPreview() {
     KidoQuestTheme {
         WhyQuestionSheetContent(
             items = listOf(

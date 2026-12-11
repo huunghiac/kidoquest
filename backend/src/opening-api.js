@@ -6,13 +6,15 @@ import { createOnce } from './generation-operations.js';
 import { branchKind, createStoryWorker, limitError, maxAttempts, openingKind, sceneLimit } from './story-worker.js';
 import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
-import { createSceneMedia, textHash } from './scene-media.js';
+import { audioExtension, createSceneMedia, textHash } from './scene-media.js';
 import { audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
 import { generateAnswer } from './ai/answer.js';
 import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
 import { generateBranch, generatePilotOpening } from './ai/story.js';
+import { getStoryTemplate } from './story-templates.js';
 
 const themes = new Set(['forest', 'fantasy', 'galaxy']);
+const goals = new Set(['help', 'sharing', 'honesty', 'ask_help']);
 const leaseMs = 120_000;
 const pendingStatuses = ['queued', 'running'];
 const canRetry = job => ['failed', 'interrupted'].includes(job.status) && job.error?.retryable === true;
@@ -130,15 +132,22 @@ export function createOpeningApi(connection, requireAuth,
   router.post('/sessions', async (req, res) => {
     const ownerId = req.auth.ownerId;
     const raw = req.body;
+    const storyTemplateId = raw?.storyTemplateId;
+    const storyTemplate = storyTemplateId === undefined ? null : getStoryTemplate(storyTemplateId);
     const characterName = typeof raw?.characterName === 'string' ? raw.characterName.trim().normalize('NFC') : '';
     const themeId = raw?.themeId;
     const goalId = raw?.goalId === undefined ? 'help' : raw.goalId;
     const maxDepth = raw?.maxDepth === undefined ? 3 : raw.maxDepth;
     const idempotencyKey = req.get('Idempotency-Key');
     if (!characterName || characterName.length > 40 || /[\p{Cc}\p{Cf}]/u.test(characterName) ||
-        !themes.has(themeId) || goalId !== 'help' || ![3, 5].includes(maxDepth) ||
+        !themes.has(themeId) || !goals.has(goalId) || ![3, 5].includes(maxDepth) ||
+        (storyTemplateId !== undefined && (!storyTemplate || characterName !== storyTemplate.characterName ||
+          themeId !== storyTemplate.themeId || goalId !== storyTemplate.goalId)) ||
         !isIdempotencyKey(idempotencyKey)) return invalid(req, res);
-    const openingInput = { characterName, themeId, goalId, maxDepth };
+    const openingInput = {
+      characterName, themeId, goalId, maxDepth,
+      ...(storyTemplate && { storyTemplateId: storyTemplate.id }),
+    };
     const fingerprint = createHash('sha256').update(JSON.stringify(openingInput)).digest('hex');
     const selector = { ownerId, scopeKey: 'sessions', idempotencyKey };
 
@@ -285,13 +294,15 @@ export function createOpeningApi(connection, requireAuth,
     wake();
   });
 
-  router.get('/sessions/:sessionId/scenes/:sceneId/audio.mp3', async (req, res, next) => {
+  router.get('/sessions/:sessionId/scenes/:sceneId/audio.:extension', async (req, res, next) => {
+    if (req.params.extension !== audioExtension()) return missing(req, res);
     const scene = await ownedScene(req);
     if (!scene || scene.audio.status !== 'ready' || !scene.audio.voice ||
         scene.audio.contentHash !== textHash(scene.text)) return missing(req, res);
     const file = media.file(scene.id, scene.audio.contentHash, scene.audio.voice);
-    res.type('audio/mpeg').set('X-Content-Type-Options', 'nosniff');
-    // sendFile handles HEAD, byte ranges, and streaming without buffering the MP3.
+    res.type(req.params.extension === 'wav' ? 'audio/wav' : 'audio/mpeg')
+      .set('X-Content-Type-Options', 'nosniff');
+    // sendFile handles HEAD, byte ranges, and streaming without buffering the audio.
     res.sendFile(file, error => {
       if (!error || res.destroyed) return;
       if (res.headersSent) return next(error);

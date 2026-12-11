@@ -21,22 +21,55 @@ import com.example.kidoquest.BuildConfig
 import com.example.kidoquest.R
 import com.example.kidoquest.auth.AuthActions
 import com.example.kidoquest.auth.AuthSessionStore
-import com.example.kidoquest.home.AchievementsActivity
 import com.example.kidoquest.home.MainActivity
 import com.example.kidoquest.library.LibraryActivity
 import com.example.kidoquest.profile.ProfileActivity
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.ui.configureKidoSystemBars
 
 class CreateStoryActivity : ComponentActivity() {
     private val story by viewModels<PilotStoryViewModel>()
     companion object {
         const val EXTRA_SESSION_ID = "extra_session_id"
+        const val EXTRA_TEMPLATE_ID = "extra_template_id"
     }
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        intent.getStringExtra(EXTRA_SESSION_ID)?.takeIf { it.isNotBlank() }?.let(story::openSession)
+        configureKidoSystemBars()
+        if (savedInstanceState == null) {
+            val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)?.takeIf { it.isNotBlank() }
+            val templateId = intent.getStringExtra(EXTRA_TEMPLATE_ID)?.takeIf { it.isNotBlank() }
+            when {
+                sessionId != null -> story.openSession(sessionId)
+                templateId != null -> {
+                    val template = StoryTemplates.byId(templateId)
+                    when {
+                        template == null -> {
+                            Toast.makeText(this, R.string.story_template_not_found, Toast.LENGTH_LONG).show()
+                            finish()
+                        }
+                        BuildConfig.API_URL.isBlank() -> {
+                            Toast.makeText(this, R.string.story_api_not_configured, Toast.LENGTH_LONG).show()
+                            finish()
+                        }
+                        AuthSessionStore(this).read() == null -> {
+                            AuthActions.openLogin(this)
+                            finish()
+                        }
+                        else -> story.create(
+                            name = template.characterName,
+                            theme = template.themeId,
+                            maxDepth = 3,
+                            goalId = template.goalId,
+                            storyTemplateId = template.id,
+                            storyTitle = getString(template.titleRes),
+                        )
+                    }
+                }
+            }
+        }
         setContent {
             KidoQuestTheme {
                 val state by story.state.collectAsStateWithLifecycle()
@@ -101,25 +134,34 @@ class CreateStoryActivity : ComponentActivity() {
                                 R.string.topic_galaxy, R.string.topic_space -> "galaxy"
                                 else -> null
                             }
+                            val goalId = when (goal) {
+                                R.string.story_goal_sharing -> "sharing"
+                                R.string.story_goal_honesty -> "honesty"
+                                R.string.story_goal_ask_help -> "ask_help"
+                                else -> null
+                            }
                             when {
                                 BuildConfig.API_URL.isBlank() ->
                                     Toast.makeText(this, R.string.story_api_not_configured, Toast.LENGTH_LONG).show()
                                 AuthSessionStore(this).read() == null ->
                                     AuthActions.openLogin(this, sessionExpired = true)
-                                theme != null && goal == R.string.story_goal_help_friends ->
-                                    story.create(name, theme, maxDepth = length)
+                                theme != null && goalId != null ->
+                                    story.create(name, theme, maxDepth = length, goalId = goalId)
                                 else ->
                                     Toast.makeText(this, R.string.story_setup_not_supported, Toast.LENGTH_LONG).show()
                             }
                         },
                         onLibrary = {
-                            startActivity(Intent(this, LibraryActivity::class.java))
-                        },
-                        onAchievements = {
-                            startActivity(Intent(this, AchievementsActivity::class.java))
+                            startActivity(Intent(this, LibraryActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            })
+                            finish()
                         },
                         onProfile = {
-                            startActivity(Intent(this, ProfileActivity::class.java))
+                            startActivity(Intent(this, ProfileActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            })
+                            finish()
                         },
                     )
                 }

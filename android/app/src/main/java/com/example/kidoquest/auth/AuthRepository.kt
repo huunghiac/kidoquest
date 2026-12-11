@@ -14,6 +14,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.text.Normalizer
 
 data class AuthSession(
     val userId: String,
@@ -79,6 +80,43 @@ class AuthSessionStore(private val prefs: SharedPreferences) {
         const val KEY_DISPLAY_NAME = "display_name"
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"
+    }
+}
+
+data class RememberedCredentials(
+    val email: String,
+    val password: String,
+)
+
+class RememberedCredentialsStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    fun read(): RememberedCredentials? {
+        if (!prefs.getBoolean(KEY_REMEMBER, false)) return null
+        val email = prefs.getString(KEY_EMAIL, null)?.takeIf { it.isNotBlank() } ?: return null
+        val password = prefs.getString(KEY_PASSWORD, null)?.takeIf { it.isNotEmpty() } ?: return null
+        return RememberedCredentials(email = email, password = password)
+    }
+
+    fun save(email: String, password: String) {
+        prefs.edit()
+            .putBoolean(KEY_REMEMBER, true)
+            .putString(KEY_EMAIL, email)
+            .putString(KEY_PASSWORD, password)
+            .apply()
+    }
+
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+
+    private companion object {
+        const val PREFS_NAME = "kidoquest_remembered_auth"
+        const val KEY_REMEMBER = "remember_password"
+        const val KEY_EMAIL = "email"
+        const val KEY_PASSWORD = "password"
     }
 }
 
@@ -188,6 +226,48 @@ class AuthRepository(
     fun currentSession(): AuthSession? = store.read()
 
     fun isConfigured(): Boolean = baseUrl.isNotBlank()
+
+    suspend fun updateDisplayName(displayName: String, expectedUserId: String): Result<String> {
+        val normalized = Normalizer.normalize(displayName.trim(), Normalizer.Form.NFC)
+        if (normalized.isEmpty() || normalized.codePointCount(0, normalized.length) > 40 ||
+            Regex("[\\p{Cc}\\p{Cf}]").containsMatchIn(normalized)
+        ) {
+            return Result.failure(IllegalArgumentException("Tên hiển thị cần từ 1 đến 40 ký tự hợp lệ."))
+        }
+        if (baseUrl.isBlank()) return Result.failure(IOException("Máy chủ chưa được cấu hình."))
+
+        return try {
+            val response = authorizedRequest(
+                path = "/api/v1/auth/me",
+                method = "PATCH",
+                bodyJson = jsonObjectOf("displayName" to normalized),
+                expectedUserId = expectedUserId,
+            )
+            if (response.code !in 200..299) {
+                Result.failure(IllegalStateException(response.errorMessage ?: "Chưa cập nhật được tên hiển thị."))
+            } else {
+                val savedName = response.json?.optJSONObject("user")
+                    ?.optString("displayName")?.trim()?.takeIf { it.isNotEmpty() } ?: normalized
+                val stored = sessionMutex.withLock {
+                    val current = store.read()
+                    if (current?.userId != expectedUserId) {
+                        false
+                    } else {
+                        store.save(current.copy(displayName = savedName))
+                        true
+                    }
+                }
+                if (stored) Result.success(savedName)
+                else Result.failure(IllegalStateException("Tài khoản đã thay đổi. Hãy mở lại hồ sơ."))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            Result.failure(IOException("Không kết nối được máy chủ để lưu tên."))
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Chưa cập nhật được tên hiển thị."))
+        }
+    }
 
     suspend fun signup(displayName: String, email: String, password: String): AuthResult {
         val startedAt = System.nanoTime()

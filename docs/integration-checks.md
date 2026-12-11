@@ -95,7 +95,7 @@ Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. B�
 
 ## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
 
-1. Trên bản clone sạch, mở module `android/`, chọn JDK đi kèm Android Studio và SDK 37. Từ `android/`, chạy `./gradlew.bat assembleDebug testDebugUnitTest lintDebug`; APK debug ở `app/build/outputs/apk/debug/app-debug.apk`. Kiểm tra trên máy thành viên còn lại trước khi chốt.
+1. Trên bản clone sạch, mở module `android/`, chọn JDK đi kèm Android Studio và SDK 37. Từ `android/`, chạy `./gradlew.bat assembleDebug testDebugUnitTest lintDebug`; APK debug ở `app/build/outputs/apk/debug/app-debug.apk`. Khi chạy app trên điện thoại thật qua USB, làm theo [hướng dẫn ADB reverse](../README.md#chạy-trên-điện-thoại-android-thật-qua-usb). Kiểm tra trên máy thành viên còn lại trước khi chốt.
 2. Khởi động MongoDB, 9Router và backend; kiểm tra `/ready`, quota Gemini/Azure và phát thử một MP3. Dùng tài khoản demo riêng. Luồng demo: đăng nhập, tạo truyện 5 cảnh, đi đến kết thúc, nghe lại, thử nhánh và hỏi đáp; trình bày tính năng nào chưa nối thay vì giả lập kết quả.
 3. Thu số liệu và ảnh từ cùng commit: thiết bị/build, số ca đạt/trượt, latency, model, quota và lỗi còn mở. Báo cáo ghi Android Compose và luồng truyện phân nhánh là phần mới; nguồn Java/XML cũ chỉ để tham khảo. Không lấy kết quả fixture làm số liệu thật.
 4. Chỉ đóng nghiệm thu khi APK/source chạy trên máy còn lại, luồng đã chốt có bằng chứng và gói không kèm khóa, `.env`, `local.properties`, DB hoặc audio thử.

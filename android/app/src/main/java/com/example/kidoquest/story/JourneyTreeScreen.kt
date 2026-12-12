@@ -169,7 +169,7 @@ internal fun JourneyTreeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                JourneyStoryHeader(storyTitle, visual, totalScenes, sceneCap)
+                JourneyStoryHeader(storyTitle, visual)
             }
             if (pathSceneCount > 0) {
                 item {
@@ -344,8 +344,6 @@ internal fun JourneyTreeScreen(
 private fun JourneyStoryHeader(
     storyTitle: String,
     visual: com.example.kidoquest.ui.StoryThemeVisual,
-    totalScenes: Int,
-    sceneCap: Int,
 ) {
     Box(
         modifier = Modifier
@@ -391,11 +389,6 @@ private fun JourneyStoryHeader(
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "$totalScenes / $sceneCap cảnh đã khám phá",
-                color = Color.White.copy(alpha = 0.94f),
-                style = MaterialTheme.typography.bodySmall,
             )
         }
     }

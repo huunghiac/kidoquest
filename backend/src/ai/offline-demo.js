@@ -73,9 +73,23 @@ export function offlineBranch({ characterName, themeId, goalId = 'help', depth, 
   return { text, choices: ['Cùng xem bản đồ', 'Nghỉ ở nơi an toàn'] };
 }
 
-export function offlineAnswer({ context }) {
+export function offlineAnswer({ question = '', context }) {
   const current = context.at(-1);
   if (!current) return { status: 'insufficient_context', answer: null, evidence: [] };
+
+  const safetyQuestion = /(?:vì sao|tại sao|sao).*(?:khoảng cách|đứng xa|vật nặng|vật cản|vật chắn|an toàn)|(?:khoảng cách|đứng xa|vật nặng|vật cản|vật chắn).*(?:vì sao|tại sao|an toàn)/iu.test(question);
+  const hazardScene = [...context].reverse().find(scene =>
+    /vật nặng|vật cản|vật chắn|cành cây lớn|phiến đá lớn|cửa kim loại bị kẹt/iu.test(scene.text));
+  if (safetyQuestion && hazardScene) {
+    const quote = (hazardScene.text.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) ?? [])
+      .find(sentence => /vật nặng|vật cản|vật chắn|cành cây lớn|phiến đá lớn|cửa kim loại bị kẹt/iu.test(sentence))?.trim();
+    if (quote) return {
+      status: 'answered',
+      answer: 'Bunny nên đứng xa vì vật nặng có thể dịch chuyển hoặc đổ xuống nếu bị tác động, khiến bạn bị thương. Bunny không nên tự nâng hay đẩy mà hãy nhờ người lớn xử lý.',
+      evidence: [{ sceneId: hazardScene.sceneId, quote }],
+    };
+  }
+
   const sentences = current.text.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) ?? [];
   const explanation = sentences.find(sentence => /\b(vì|nên|do|để)\b/iu.test(sentence)) ?? sentences.at(-1);
   const quote = explanation?.trim();

@@ -8,6 +8,7 @@ import com.example.kidoquest.auth.AuthResult
 import com.example.kidoquest.auth.AuthSession
 import com.example.kidoquest.auth.AuthSessionStore
 import com.example.kidoquest.auth.AuthTransport
+import com.example.kidoquest.auth.SocialProvider
 import com.example.kidoquest.story.PlaybackProgressSnapshot
 import com.example.kidoquest.story.PlaybackProgressWriter
 import com.example.kidoquest.story.storyMediaId
@@ -27,6 +28,48 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class AuthRepositoryTest {
+    @Test
+    fun socialSigninSendsProviderCredentialAndPersistsKidoQuestSession() = runBlocking {
+        val store = AuthSessionStore(InMemorySharedPreferences())
+        val requests = mutableListOf<Pair<String, String?>>()
+        val repo = AuthRepository(
+            store,
+            baseUrl = "http://127.0.0.1:3000",
+            transport = object : AuthTransport {
+                override suspend fun request(
+                    url: String,
+                    method: String,
+                    bodyJson: String?,
+                    headers: Map<String, String>,
+                ): ApiResponse {
+                    requests += url to bodyJson
+                    return ApiResponse(
+                        code = 201,
+                        json = null,
+                        authPayload = AuthPayload(
+                            userId = "social-user",
+                            email = "social@example.com",
+                            accessToken = "social-access",
+                            refreshToken = "social-refresh",
+                            displayName = "Social Name",
+                        ),
+                    )
+                }
+            },
+        )
+
+        val result = repo.socialSignin(SocialProvider.GOOGLE, "provider-id-token")
+
+        assertTrue(result is AuthResult.Success)
+        assertEquals(
+            "http://127.0.0.1:3000/api/v1/auth/social/google" to
+                """{"credential":"provider-id-token"}""",
+            requests.single(),
+        )
+        assertEquals("Social Name", store.read()?.displayName)
+        assertEquals("social-access", store.read()?.accessToken)
+    }
+
     @Test
     fun signupSigninAndLogoutManageSessionState() = runBlocking {
         val store = AuthSessionStore(InMemorySharedPreferences())

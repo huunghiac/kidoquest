@@ -13,7 +13,7 @@ export function createStoryModels(connection) {
     themeId: { ...string, enum: ['forest', 'fantasy', 'galaxy'] },
     goalId: { ...string, default: 'help' },
     maxDepth: { type: Number, enum: [3, 5], default: 3 },
-    title: string, rootSceneId: optionalId, archived: { type: Boolean, default: false },
+    title: { ...string, maxlength: 72 }, rootSceneId: optionalId, archived: { type: Boolean, default: false },
     progress: {
       sceneId: optionalId,
       positionMs: { type: Number, min: 0, default: 0 },
@@ -72,7 +72,7 @@ export function createStoryModels(connection) {
     step: { ...string, enum: ['text', 'tts', 'upload', 'answer'] },
     attempt: { type: Number, min: 1, max: 3, default: 1, validate: Number.isInteger },
     openingInput: { type: new Schema({
-      characterName: String, themeId: String, goalId: String, maxDepth: Number,
+      characterName: String, themeId: String, goalId: String, maxDepth: Number, storyTemplateId: String,
     }, { _id: false }), default: undefined },
     questionInput: { type: new Schema({ sceneId: id, question: { ...string, maxlength: 300 } }, { _id: false }),
       required() { return this.kind === 'answer_question'; } },

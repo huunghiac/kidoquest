@@ -23,8 +23,11 @@ npm start
 
 Trước khi chạy `npm start`, nếu máy chưa có `.env`, sao chép `.env.example` thành `.env`. Không ghi đè cấu hình đang dùng. Điền `MONGODB_URI` trỏ đến MongoDB local hoặc database demo của nhóm, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` theo 9Router và `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` cho MP3. Dùng alias Gemini có trên router của nhóm; kiểm tra model thực tế trong kết quả test. Mặc định `HOST=127.0.0.1`, `PORT=3000`.
 
+Để bật đăng nhập xã hội, điền `GOOGLE_CLIENT_ID` (Web OAuth client ID), `FACEBOOK_APP_ID` và `FACEBOOK_APP_SECRET` trong `.env`. App Android cần Gradle properties `kidoquestGoogleWebClientId`, `kidoquestFacebookAppId`, `kidoquestFacebookClientToken` trong `%USERPROFILE%\.gradle\gradle.properties` hoặc khi build riêng bằng `-P...`; không ghi các giá trị này vào file Gradle được Git theo dõi. Không dùng chung Firebase; backend tự xác minh credential từ Google/Meta và cấp session KidoQuest. Facebook App Secret chỉ ở backend. Hướng dẫn API, lỗi email xung đột và yêu cầu OAuth app nằm trong [hợp đồng xác thực](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
+
 - `GET http://127.0.0.1:3000/health` trả 200 khi Express đang chạy.
 - `GET http://127.0.0.1:3000/ready` trả 200 sau khi khởi tạo index và ping MongoDB thành công; trả 503 nếu DB chưa sẵn sàng. Nếu đã cấu hình `MONGODB_URI` nhưng MongoDB chưa sẵn sàng lúc khởi động, backend thử lại sau mỗi lần lỗi 5 giây.
+- Swagger UI: mở `http://127.0.0.1:3000/api-docs` khi backend đang chạy. OpenAPI JSON nằm ở `http://127.0.0.1:3000/openapi.json`; đặc tả nguồn là [openapi.json](openapi.json). Swagger UI tải giao diện từ unpkg nên cần Internet để hiển thị; endpoint JSON vẫn phục vụ trực tiếp từ backend.
 - Chạy `npm run demo:check` trước demo để ping MongoDB, tìm `AI_MODEL` trong `/v1/models` của 9Router và thử Azure Speech `issueToken`. Lệnh trả mã thoát khác 0 nếu có lỗi và không in thông tin xác thực. Preflight không sinh truyện/MP3, không xác nhận quota hay gói F0/S0. Xem gói của tài nguyên Speech trong Azure Portal và thử một phiên thật trước demo.
 - Để kiểm tra riêng 9Router có **sinh nội dung thật** không, chạy `python scripts/check_9router.py` trong thư mục backend. Script dùng `.env` hoặc biến môi trường, không cần MongoDB hay Azure. `--list` chỉ liệt kê model, không sinh nội dung. `--model gemini --story` chọn alias `gemini` và gọi thêm một cảnh mở đầu nếu phép thử ngắn đạt. Các lượt sinh nội dung có thể dùng quota; script không tự retry.
 - Backend tối đa 90 giây cho mỗi request sinh cảnh/hỏi đáp tới 9Router. Nếu hết thời gian mà chưa có phản hồi đầy đủ, tác vụ ghi `interrupted`, không tự gọi lại. Nếu 9Router trả lỗi HTTP, backend ghi `failed`; tác vụ chỉ có thể thử lại theo điều kiện hiện có của API.
@@ -36,6 +39,12 @@ docker run --rm --name kidoquest-mongo -p 127.0.0.1:27017:27017 -v kidoquest-mon
 ```
 
 Thêm `MONGODB_URI=mongodb://127.0.0.1:27017/kidoquest` vào `.env`, rồi chạy hoặc khởi động lại backend.
+
+## Demo offline không dùng dịch vụ AI trả phí
+
+Trên Windows có Docker Desktop, chạy `scripts/start-demo.cmd` trong Command Prompt. Script dùng MongoDB riêng trên `127.0.0.1:27018`, bật nội dung truyện và hỏi đáp mẫu theo nhánh, đồng thời đọc cảnh bằng giọng Windows có sẵn. Demo này không gọi 9Router, Gemini hoặc Azure và không ghi đè `.env`. Nội dung sinh là kịch bản demo xác định, không phải kết quả của một model AI. Giọng cục bộ khả dụng trên máy này là Microsoft Zira (en-US), nên cách đọc tiếng Việt có thể không tự nhiên.
+
+Sau khi log báo `MongoDB, auth and opening indexes ready.`, mở app Android debug trên emulator và dùng API mặc định `http://10.0.2.2:3000`. Tạo tài khoản email/mật khẩu thử, tạo truyện, chọn nhánh, hỏi “Vì sao?” và bấm phát audio. Giữ cửa sổ backend mở trong lúc demo. Đóng cửa sổ sẽ dừng API; MongoDB thử tiếp tục chạy để giữ dữ liệu demo.
 
 ## Báo cáo request và token
 

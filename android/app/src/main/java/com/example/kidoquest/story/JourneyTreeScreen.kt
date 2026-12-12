@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +39,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,7 +104,7 @@ fun JourneyTreeScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -113,7 +121,11 @@ fun JourneyTreeScreen(
             }
         },
         bottomBar = {
-            Surface(color = Color.White, shadowElevation = 6.dp) {
+            Surface(
+                modifier = Modifier.navigationBarsPadding(),
+                color = Color.White,
+                shadowElevation = 6.dp,
+            ) {
                 Button(
                     onClick = onBackHome,
                     modifier = Modifier
@@ -169,6 +181,7 @@ fun JourneyTreeScreen(
                 }
             }
             items(nodes, key = { it.sceneId }) { node ->
+                var showAlternativeDetails by remember(node.sceneId) { mutableStateOf(false) }
                 val indentDp = ((node.depth - 1).coerceAtLeast(0) * 14).dp
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(start = indentDp),
@@ -246,7 +259,7 @@ fun JourneyTreeScreen(
                             }
                             node.unexploredChoiceLabel?.let { altLabel ->
                                 Button(
-                                    onClick = { onTryAlternative(node.sceneId) },
+                                    onClick = { showAlternativeDetails = true },
                                     enabled = !capReached,
                                     modifier = Modifier.weight(1.2f).heightIn(min = 48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -257,7 +270,32 @@ fun JourneyTreeScreen(
                                         disabledContentColor = KidoInkSoft,
                                     ),
                                 ) {
-                                    Text("Thử nhánh: $altLabel")
+                                    Text("Thử lựa chọn khác")
+                                }
+                                if (showAlternativeDetails) {
+                                    AlertDialog(
+                                        onDismissRequest = { showAlternativeDetails = false },
+                                        title = { Text("Thử lựa chọn khác") },
+                                        text = {
+                                            Text("Nếu bé chọn “$altLabel”, câu chuyện sẽ mở một hướng mới từ cảnh này.")
+                                        },
+                                        confirmButton = {
+                                            TextButton(
+                                                onClick = {
+                                                    showAlternativeDetails = false
+                                                    onTryAlternative(node.sceneId)
+                                                },
+                                                enabled = !capReached,
+                                            ) {
+                                                Text("Thử nhách này")
+                                            }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showAlternativeDetails = false }) {
+                                                Text("Để sau")
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }

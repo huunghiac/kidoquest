@@ -123,6 +123,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 | [x] | KQ-026 | Màn xác thực và tài khoản tối thiểu | KQ-005, KQ-009 | Form/lỗi hợp lệ, restore auth, refresh hết hạn và logout; nội dung riêng không hiện sau đổi tài khoản |
 | [x] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
 | [x] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
+| [ ] | KQ-041 | Tích hợp đăng nhập Google và Facebook | KQ-026 | Android lấy token từ SDK chính thức; backend xác minh token rồi cấp session KidoQuest; xử lý liên kết/xung đột email; cấu hình OAuth riêng và kiểm thử trên Pixel_8 |
 
 ### Ghi nhận phần E — bổ sung tích hợp Android
 
@@ -134,6 +135,7 @@ KQ-014: [API MP3 theo cảnh](docs/api.md#audio-theo-cảnh-kq-014) đã kiểm 
 - **KQ-024:** Thư viện tải theo `nextCursor` và bộ lọc hiện/ẩn của API, có thao tác hiện lại và tải lại khi lỗi. Trang chủ lấy phiên gần nhất của tài khoản và mở trực tiếp theo `sessionId`. Các bìa mẫu ở mục khám phá mở thiết lập hành trình mới.
 - **KQ-025:** Sheet hỏi đáp Compose gửi `POST questions`, theo dõi operation, đọc câu trả lời/trích dẫn và lịch sử theo cảnh. Đã kiểm Gemini thật trên Pixel_8; câu **Vì sao?** có hai đoạn trích nguyên văn từ truyện.
 - **KQ-026:** Form đăng nhập/đăng ký, restore session sau force-stop, refresh 401, logout và account isolation đã được kiểm thử bằng unit test và luồng UI trên Pixel_8; signup, logout, tạo tài khoản khác và mở lại app đều hoạt động. Unit test xác nhận request/progress không dùng token hoặc snapshot tài khoản khác; kiểm tra API trước đó xác nhận tài khoản khác không đọc được phiên cũ.
+- **KQ-041:** Luồng SDK, xác minh backend, cấp session và test đã được nối; task còn mở đến khi điền Google/Facebook app credentials ở môi trường riêng và xác nhận đăng nhập thật trên Pixel_8. Facebook App Secret chỉ đặt trong `backend/.env`, không đưa vào APK.
 - **KQ-027:** Đã rà và áp dụng edge-to-edge/insets, `adjustResize`, cuộn màn hình có nhập liệu, trạng thái loading/lỗi và nhãn TalkBack cho điều khiển player/seek; font theo `sp`, nội dung truyện cuộn được. Trên Pixel_8 đã thử fontScale 1.5 ở 320x640dp, bật TalkBack và kiểm tra nhãn, nhập liệu/Back, cùng xoay form và xác nhận nickname được giữ.
 - **KQ-028:** Dùng bộ minh họa đã chốt trong [UI_ASSETS.md](docs/UI_ASSETS.md). Cảnh, giọng đọc và lựa chọn cùng cuộn, điều khiển có thể xuống dòng và trạng thái đang mở cảnh nằm gần nút chọn. Đã quan sát các trạng thái sẵn sàng, đệm audio và cảnh kết có lỗi giọng đọc trên Pixel_8, cùng trình phát ở 320 × 640 dp với chữ 150%.
 - Bằng chứng build trên bản debug: `assembleDebug`, `testDebugUnitTest` (15 test), `lintDebug` (0 lỗi) và `connectedDebugAndroidTest` (21 test đạt trên Pixel_8 API 37), gồm audio focus, kết nối lại controller và xung đột revision. Xem [log kiểm thử tích hợp](docs/integration-checks.md#thử-lại-demo-trên-pixel_8--07122026).

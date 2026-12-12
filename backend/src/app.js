@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import express from 'express';
+
+const openApiDocument = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));
 
 export function createApp(isDatabaseReady, auth, opening) {
   const app = express();
@@ -12,6 +15,27 @@ export function createApp(isDatabaseReady, auth, opening) {
   });
 
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+  app.get('/openapi.json', (req, res) => res.json(openApiDocument));
+  app.get('/api-docs', (req, res) => {
+    res.type('html').send(`<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KidoQuest API – Swagger UI</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+    <style>body { margin: 0; } .topbar { display: none; }</style>
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>
+      window.onload = () => SwaggerUIBundle({ url: '/openapi.json', dom_id: '#swagger-ui', deepLinking: true });
+    </script>
+  </body>
+</html>`);
+  });
 
   app.get('/ready', async (req, res) => {
     const ready = await isDatabaseReady();

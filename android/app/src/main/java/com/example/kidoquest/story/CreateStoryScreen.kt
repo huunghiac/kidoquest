@@ -27,12 +27,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -74,13 +75,12 @@ fun CreateStoryScreen(
     onBack: () -> Unit,
     onCreate: (String, Int, Int, Int) -> Unit,
     onLibrary: () -> Unit,
-    onAchievements: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var childNickname by rememberSaveable { mutableStateOf("") }
     var selectedTopic by rememberSaveable { mutableStateOf(R.string.topic_forest) }
-    var selectedGoal by rememberSaveable { mutableStateOf(R.string.story_goal_help_friends) }
+    var selectedGoal by rememberSaveable { mutableStateOf(R.string.story_goal_ask_help) }
     var selectedLength by rememberSaveable { mutableStateOf(3) }
 
     val topics = listOf(
@@ -89,11 +89,12 @@ fun CreateStoryScreen(
         SetupOption(R.string.topic_galaxy, storyThemeVisual("galaxy").coverRes)
     )
     val goals = listOf(
-        SetupOption(R.string.story_goal_help_friends, R.drawable.goal_help_friends),
-        SetupOption(R.string.story_goal_courage, R.drawable.goal_courage_lion, enabled = false)
+        SetupOption(R.string.story_goal_sharing, R.drawable.goal_sharing),
+        SetupOption(R.string.story_goal_honesty, R.drawable.goal_honesty),
+        SetupOption(R.string.story_goal_ask_help, R.drawable.goal_ask_help),
     )
     val activeGoal = goals.firstOrNull { it.enabled && it.title == selectedGoal }?.title
-        ?: R.string.story_goal_help_friends
+        ?: R.string.story_goal_ask_help
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -122,7 +123,6 @@ fun CreateStoryScreen(
                     selected = KidoNavTab.HOME,
                     onHome = onBack,
                     onLibrary = onLibrary,
-                    onAchievements = onAchievements,
                     onProfile = onProfile
                 )
             }
@@ -216,7 +216,7 @@ fun CreateStoryScreen(
                                 selected = activeGoal == option.title,
                                 onSelect = { if (option.enabled) selectedGoal = option.title },
                                 imageHeight = 72.dp,
-                                cardWidth = 142.dp
+                                cardWidth = 108.dp
                             )
                         }
                     }
@@ -282,29 +282,24 @@ private fun SetupHeader(onBack: () -> Unit) {
                     listOf(KidoSkyTop, KidoSkyBottom)
                 )
             )
-            .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 13.dp),
+            .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back_button),
+                tint = KidoInk
+            )
         }
         Text(
             stringResource(R.string.create_story_title),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 8.dp),
+                .padding(start = 4.dp),
             color = KidoInk,
             style = MaterialTheme.typography.titleMedium
         )
-        TextButton(onClick = onBack, contentPadding = PaddingValues(8.dp)) {
-            Text(stringResource(R.string.setup_close))
-        }
     }
 }
 
@@ -397,7 +392,6 @@ internal fun CreateStoryScreenPreview() {
             onBack = {},
             onCreate = { _, _, _, _ -> },
             onLibrary = {},
-            onAchievements = {},
             onProfile = {}
         )
     }
@@ -411,7 +405,6 @@ private fun CreateStoryLargeFontPreview() {
             onBack = {},
             onCreate = { _, _, _, _ -> },
             onLibrary = {},
-            onAchievements = {},
             onProfile = {}
         )
     }

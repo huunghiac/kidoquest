@@ -20,7 +20,7 @@ Nhóm người dùng ban đầu: phụ huynh cùng trẻ khoảng 6–9 tuổi; 
 
 | Nhóm | Hành vi phải có | Giới hạn để triển khai được |
 |---|---|---|
-| Tài khoản | Đăng ký, đăng nhập, duy trì phiên và đăng xuất | Email/mật khẩu; chưa bắt buộc Google login, SMTP/OTP hoặc khôi phục mật khẩu |
+| Tài khoản | Đăng ký, đăng nhập, duy trì phiên và đăng xuất | Email/mật khẩu, Google và Facebook; cần tạo/cấu hình OAuth apps. SMTP/OTP chưa bắt buộc |
 | Thiết lập truyện | Chọn biệt danh nhân vật, chủ đề và mục tiêu | 3 chủ đề, 3 mục tiêu như chia sẻ/trung thực/nhờ giúp đỡ; một nhóm tuổi |
 | Truyện AI | Sinh cảnh đầu và cảnh tiếp theo theo hành động | Chọn phiên ngắn 3 cảnh hoặc đầy đủ 5 cảnh; 2 lựa chọn ở mỗi cảnh chưa kết thúc |
 | Nghe truyện | Play/pause, seek, nghe lại, tốc độ, mini-player và phát nền | Một giọng tiếng Việt đã thử hoạt động; audio theo cảnh |

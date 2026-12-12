@@ -25,6 +25,7 @@ data class PilotStoryState(
     val accountId: String? = null,
     val sessionId: String? = null,
     val themeId: String? = null,
+    val goalId: String? = "help",
     val title: String? = null,
     val maxDepth: Int = 3,
     val rootSceneId: String? = null,
@@ -69,13 +70,22 @@ class PilotStoryViewModel internal constructor(
     private val mutableQuestionSubmitting = MutableStateFlow(false)
     val questionSubmitting = mutableQuestionSubmitting.asStateFlow()
 
-    fun create(name: String, theme: String, maxDepth: Int = 3) {
+    fun create(
+        name: String,
+        theme: String,
+        maxDepth: Int = 3,
+        goalId: String = "help",
+        storyTemplateId: String? = null,
+        storyTitle: String? = null,
+    ) {
         if (mutableState.value != null) return
         accountId = authRepository.currentSession()?.userId?.takeIf { authRepository.isConfigured() }
         mutableState.value = PilotStoryState(
             name = name,
             accountId = accountId,
             themeId = theme,
+            goalId = goalId,
+            title = storyTitle ?: "Chuyến phiêu lưu của $name",
             maxDepth = maxDepth,
             usesAccount = useAccountApi,
         )
@@ -88,8 +98,9 @@ class PilotStoryViewModel internal constructor(
         val input = JSONObject()
             .put("characterName", name)
             .put("themeId", theme)
-            .put("goalId", "help")
+            .put("goalId", goalId)
             .put("maxDepth", maxDepth)
+        storyTemplateId?.let { input.put("storyTemplateId", it) }
         next = {
             val accepted = request(
                 path = "/api/v1/sessions",
@@ -391,8 +402,11 @@ class PilotStoryViewModel internal constructor(
         val audio = scene.getJSONObject("audio")
         val audioStatus = audio.getString("status")
         val relativeUrl = audio.optString("url").takeIf { audioStatus == "ready" && it.isNotBlank() }
-        val audioPath = "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3"
-        val audioUrl = (BuildConfig.API_URL + audioPath).takeIf { relativeUrl == audioPath }
+        val audioPaths = setOf(
+            "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3",
+            "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.wav",
+        )
+        val audioUrl = relativeUrl?.takeIf { it in audioPaths }?.let(BuildConfig.API_URL::plus)
         mutableState.value = current.copy(
             title = session?.optString("title")?.takeIf { it.isNotBlank() } ?: current.title,
             maxDepth = session?.optInt("maxDepth", current.maxDepth) ?: current.maxDepth,
@@ -401,6 +415,7 @@ class PilotStoryViewModel internal constructor(
                 ?: journeyScenes.singleOrNull { it.parentSceneId == null }?.id,
             name = session?.optString("characterName")?.takeIf { it.isNotBlank() } ?: current.name,
             themeId = session?.optString("themeId")?.takeIf { it.isNotBlank() } ?: current.themeId,
+            goalId = session?.optString("goalId")?.takeIf { it.isNotBlank() } ?: current.goalId,
             sceneId = sceneId,
             parentSceneId = scene.optString("parentSceneId").takeUnless { scene.isNull("parentSceneId") },
             depth = scene.optInt("depth", 1),

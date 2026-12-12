@@ -2,6 +2,7 @@ package com.example.kidoquest.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.example.kidoquest.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +12,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.text.Normalizer
 
 data class AuthSession(
     val userId: String,
@@ -80,6 +83,43 @@ class AuthSessionStore(private val prefs: SharedPreferences) {
     }
 }
 
+data class RememberedCredentials(
+    val email: String,
+    val password: String,
+)
+
+class RememberedCredentialsStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    fun read(): RememberedCredentials? {
+        if (!prefs.getBoolean(KEY_REMEMBER, false)) return null
+        val email = prefs.getString(KEY_EMAIL, null)?.takeIf { it.isNotBlank() } ?: return null
+        val password = prefs.getString(KEY_PASSWORD, null)?.takeIf { it.isNotEmpty() } ?: return null
+        return RememberedCredentials(email = email, password = password)
+    }
+
+    fun save(email: String, password: String) {
+        prefs.edit()
+            .putBoolean(KEY_REMEMBER, true)
+            .putString(KEY_EMAIL, email)
+            .putString(KEY_PASSWORD, password)
+            .apply()
+    }
+
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+
+    private companion object {
+        const val PREFS_NAME = "kidoquest_remembered_auth"
+        const val KEY_REMEMBER = "remember_password"
+        const val KEY_EMAIL = "email"
+        const val KEY_PASSWORD = "password"
+    }
+}
+
 sealed interface AuthResult {
     data class Success(val session: AuthSession) : AuthResult
     data class Error(val message: String, val unauthorized: Boolean = false) : AuthResult
@@ -95,6 +135,7 @@ data class AuthPayload(
     val email: String? = null,
     val accessToken: String,
     val refreshToken: String,
+    val displayName: String? = null,
 )
 
 data class ApiResponse(
@@ -149,6 +190,7 @@ class HttpAuthTransport : AuthTransport {
                         email = user?.optString("email")?.takeIf { it.isNotBlank() },
                         accessToken = access,
                         refreshToken = refresh,
+                        displayName = user?.optString("displayName")?.takeIf { it.isNotBlank() },
                     )
                 } else {
                     null
@@ -173,6 +215,8 @@ class AuthRepository(
     private val baseUrl: String = BuildConfig.API_URL,
     private val transport: AuthTransport = HttpAuthTransport(),
 ) {
+    private val logTag = "KidoQuestAuth"
+
     constructor(context: Context) : this(AuthSessionStore(context))
 
     private companion object {
@@ -183,12 +227,66 @@ class AuthRepository(
 
     fun isConfigured(): Boolean = baseUrl.isNotBlank()
 
-    suspend fun signup(displayName: String, email: String, password: String): AuthResult =
-        authenticate(
+    suspend fun updateDisplayName(displayName: String, expectedUserId: String): Result<String> {
+        val normalized = Normalizer.normalize(displayName.trim(), Normalizer.Form.NFC)
+        if (normalized.isEmpty() || normalized.codePointCount(0, normalized.length) > 40 ||
+            Regex("[\\p{Cc}\\p{Cf}]").containsMatchIn(normalized)
+        ) {
+            return Result.failure(IllegalArgumentException("Tên hiển thị cần từ 1 đến 40 ký tự hợp lệ."))
+        }
+        if (baseUrl.isBlank()) return Result.failure(IOException("Máy chủ chưa được cấu hình."))
+
+        return try {
+            val response = authorizedRequest(
+                path = "/api/v1/auth/me",
+                method = "PATCH",
+                bodyJson = jsonObjectOf("displayName" to normalized),
+                expectedUserId = expectedUserId,
+            )
+            if (response.code !in 200..299) {
+                Result.failure(IllegalStateException(response.errorMessage ?: "Chưa cập nhật được tên hiển thị."))
+            } else {
+                val savedName = response.json?.optJSONObject("user")
+                    ?.optString("displayName")?.trim()?.takeIf { it.isNotEmpty() } ?: normalized
+                val stored = sessionMutex.withLock {
+                    val current = store.read()
+                    if (current?.userId != expectedUserId) {
+                        false
+                    } else {
+                        store.save(current.copy(displayName = savedName))
+                        true
+                    }
+                }
+                if (stored) Result.success(savedName)
+                else Result.failure(IllegalStateException("Tài khoản đã thay đổi. Hãy mở lại hồ sơ."))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            Result.failure(IOException("Không kết nối được máy chủ để lưu tên."))
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Chưa cập nhật được tên hiển thị."))
+        }
+    }
+
+    suspend fun signup(displayName: String, email: String, password: String): AuthResult {
+        val startedAt = System.nanoTime()
+        Log.i(logTag, "Signup: request started")
+        val result = authenticate(
             path = "/api/v1/auth/signup",
             bodyJson = jsonObjectOf("email" to email.trim().lowercase(), "password" to password),
             displayName = displayName.trim(),
         )
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+        when (result) {
+            is AuthResult.Success -> Log.i(logTag, "Signup: succeeded in ${elapsedMs}ms; session saved")
+            is AuthResult.Error -> Log.w(
+                logTag,
+                "Signup: failed in ${elapsedMs}ms; unauthorized=${result.unauthorized}",
+            )
+        }
+        return result
+    }
 
     suspend fun signin(email: String, password: String): AuthResult {
         val normalizedEmail = email.trim().lowercase()
@@ -200,42 +298,74 @@ class AuthRepository(
         )
     }
 
+    suspend fun socialSignin(provider: SocialProvider, credential: String): AuthResult {
+        if (credential.isBlank() || credential.length > 3072) {
+            Log.w(logTag, "${provider.name}: credential rejected locally (blank or invalid length)")
+            return AuthResult.Error("Thông tin đăng nhập mạng xã hội không hợp lệ.")
+        }
+        Log.i(logTag, "${provider.name}: credential accepted locally; starting backend request")
+        return authenticate(
+            path = provider.apiPath,
+            bodyJson = jsonObjectOf("credential" to credential),
+            displayName = "",
+        )
+    }
+
     private suspend fun authenticate(
         path: String,
         bodyJson: String,
         displayName: String,
     ): AuthResult {
+        val requestStartedAt = System.nanoTime()
         if (baseUrl.isBlank()) {
+            Log.e(logTag, "Authentication: backend base URL is not configured")
             return AuthResult.Error("Máy chủ xác thực chưa được cấu hình.")
         }
         return try {
+            Log.i(logTag, "Authentication: POST $path")
             val response = transport.request(
                 url = baseUrl + path,
                 method = "POST",
                 bodyJson = bodyJson,
             )
+            Log.i(logTag, "Authentication: response HTTP ${response.code}, errorCode=${response.errorCode ?: "none"}")
             val payload = response.authPayload
             if (response.code in 200..299 && payload?.userId != null && payload.email != null) {
                 val session = AuthSession(
                     userId = payload.userId,
                     email = payload.email,
-                    displayName = displayName,
+                    displayName = displayName.ifBlank { payload.displayName.orEmpty() },
                     accessToken = payload.accessToken,
                     refreshToken = payload.refreshToken,
                 )
                 sessionMutex.withLock { store.save(session) }
                 AuthResult.Success(session)
             } else {
+                Log.w(logTag, "Authentication: response did not contain a valid session payload")
                 AuthResult.Error(
                     message = response.errorMessage ?: "Xác thực thất bại (${response.code}).",
                     unauthorized = response.code == 401,
                 )
             }
         } catch (cancelled: CancellationException) {
+            Log.i(logTag, "Authentication: request cancelled")
             throw cancelled
-        } catch (_: IOException) {
+        } catch (error: SocketTimeoutException) {
+            val elapsedMs = (System.nanoTime() - requestStartedAt) / 1_000_000
+            Log.e(
+                logTag,
+                "Authentication: timeout for $path after ${elapsedMs}ms (${error.message ?: "no detail"})",
+            )
             AuthResult.Error("Không kết nối được máy chủ xác thực.")
-        } catch (_: Exception) {
+        } catch (error: IOException) {
+            val elapsedMs = (System.nanoTime() - requestStartedAt) / 1_000_000
+            Log.e(
+                logTag,
+                "Authentication: network I/O failed for $path after ${elapsedMs}ms (${error.javaClass.simpleName})",
+            )
+            AuthResult.Error("Không kết nối được máy chủ xác thực.")
+        } catch (error: Exception) {
+            Log.e(logTag, "Authentication: unexpected failure (${error.javaClass.simpleName})")
             AuthResult.Error("Phản hồi xác thực không hợp lệ.")
         }
     }

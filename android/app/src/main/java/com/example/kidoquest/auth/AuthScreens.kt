@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,16 +76,19 @@ import com.example.kidoquest.theme.KidoQuestTheme
 @Composable
 fun LoginScreen(
     onOpenRegister: () -> Unit,
-    onLogin: (String, String) -> Unit,
-    onForgotPassword: () -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onLogin: (String, String, Boolean) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
+    initialEmail: String = "",
+    initialPassword: String = "",
+    initialRememberPassword: Boolean = false,
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
+    var password by rememberSaveable(initialPassword) { mutableStateOf(initialPassword) }
+    var rememberPassword by rememberSaveable(initialRememberPassword) { mutableStateOf(initialRememberPassword) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var emailError by rememberSaveable { mutableIntStateOf(0) }
     var passwordError by rememberSaveable { mutableIntStateOf(0) }
@@ -138,12 +143,33 @@ fun LoginScreen(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             )
-            TextButton(
-                onClick = onForgotPassword,
-                enabled = !isLoading,
-                modifier = Modifier.align(Alignment.End)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start,
             ) {
-                Text(stringResource(R.string.auth_forgot_password))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !isLoading) { rememberPassword = !rememberPassword }
+                        .padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = rememberPassword,
+                        onCheckedChange = { rememberPassword = it },
+                        enabled = !isLoading,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = KidoGreen,
+                            uncheckedColor = KidoBlueDark,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.auth_remember_password),
+                        color = KidoInk,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             PrimaryActionButton(
                 text = stringResource(
@@ -161,11 +187,11 @@ fun LoginScreen(
                         passwordError = R.string.error_required_password
                     password.toByteArray(Charsets.UTF_8).size > 256 ->
                         passwordError = R.string.error_password_too_long
-                    else -> onLogin(trimmedEmail, password)
+                    else -> onLogin(trimmedEmail, password, rememberPassword)
                 }
             }
         }
-        SocialLoginRow(onSocialLogin)
+        SocialLoginRow(onSocialLogin, enabled = !isLoading)
         AccountSwitch(
             prompt = stringResource(R.string.auth_no_account),
             action = stringResource(R.string.register),
@@ -178,7 +204,7 @@ fun LoginScreen(
 fun RegisterScreen(
     onOpenLogin: () -> Unit,
     onRegister: (String, String, String) -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
@@ -296,249 +322,11 @@ fun RegisterScreen(
                 }
             }
         }
-        SocialLoginRow(onSocialLogin)
+        SocialLoginRow(onSocialLogin, enabled = !isLoading)
         AccountSwitch(
             prompt = stringResource(R.string.auth_has_account),
             action = stringResource(R.string.login),
             onClick = { if (!isLoading) onOpenLogin() }
-        )
-    }
-}
-
-@Composable
-fun ForgotPasswordScreen(
-    onBackToLogin: () -> Unit,
-    onResetAttempt: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
-    var newPassword by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
-    var emailError by rememberSaveable { mutableIntStateOf(0) }
-    var codeError by rememberSaveable { mutableIntStateOf(0) }
-    var passwordError by rememberSaveable { mutableIntStateOf(0) }
-    var confirmPasswordError by rememberSaveable { mutableIntStateOf(0) }
-
-    RecoveryBackdrop(modifier) {
-        Text(
-            text = stringResource(
-                when (step) {
-                    0 -> R.string.auth_forgot_title
-                    1 -> R.string.auth_otp_title
-                    else -> R.string.auth_new_password_title
-                }
-            ),
-            color = Color(0xFF593D2A),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = when (step) {
-                0 -> stringResource(R.string.auth_forgot_description)
-                1 -> stringResource(R.string.auth_otp_description, email)
-                else -> stringResource(R.string.auth_new_password_description)
-            },
-            color = Color(0xFF684F3C),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
-        )
-
-        if (step > 0) {
-            DemoNotice(
-                text = stringResource(
-                    if (step == 1) R.string.auth_otp_demo_notice
-                    else R.string.auth_reset_demo_notice
-                )
-            )
-        }
-
-        when (step) {
-            0 -> {
-                AuthTextField(
-                    value = email,
-                    onValueChange = {
-                        email = it
-                        emailError = 0
-                    },
-                    placeholder = stringResource(R.string.email_hint),
-                    leadingIcon = stringResource(R.string.auth_email_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    isError = emailError != 0,
-                    errorMessage = if (emailError != 0) {
-                        stringResource(emailError)
-                    } else {
-                        null
-                    },
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done
-                )
-                PrimaryActionButton(text = stringResource(R.string.auth_send_request)) {
-                    if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-                        emailError = R.string.error_invalid_email
-                    } else {
-                        step = 1
-                    }
-                }
-            }
-
-            1 -> {
-                AuthTextField(
-                    value = code,
-                    onValueChange = {
-                        code = it.filter(Char::isDigit).take(6)
-                        codeError = 0
-                    },
-                    placeholder = stringResource(R.string.auth_code_hint),
-                    leadingIcon = stringResource(R.string.auth_key_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    isError = codeError != 0,
-                    errorMessage = if (codeError != 0) stringResource(codeError) else null,
-                    keyboardType = KeyboardType.NumberPassword,
-                    imeAction = ImeAction.Done
-                )
-                PrimaryActionButton(text = stringResource(R.string.auth_verify_code)) {
-                    if (code.length != 6) {
-                        codeError = R.string.error_invalid_otp
-                    } else {
-                        step = 2
-                    }
-                }
-            }
-
-            else -> {
-                AuthTextField(
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
-                        passwordError = 0
-                    },
-                    placeholder = stringResource(R.string.auth_new_password_hint),
-                    leadingIcon = stringResource(R.string.auth_lock_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    visualTransformation = PasswordVisualTransformation(),
-                    isError = passwordError != 0,
-                    errorMessage = if (passwordError != 0) {
-                        stringResource(passwordError)
-                    } else {
-                        null
-                    },
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Next
-                )
-                AuthTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        confirmPasswordError = 0
-                    },
-                    placeholder = stringResource(R.string.confirm_password_hint),
-                    leadingIcon = stringResource(R.string.auth_lock_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    visualTransformation = PasswordVisualTransformation(),
-                    isError = confirmPasswordError != 0,
-                    errorMessage = if (confirmPasswordError != 0) {
-                        stringResource(confirmPasswordError)
-                    } else {
-                        null
-                    },
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                )
-                PrimaryActionButton(text = stringResource(R.string.auth_reset_password)) {
-                    when {
-                        newPassword.length < 8 ->
-                            passwordError = R.string.error_short_password
-                        newPassword != confirmPassword ->
-                            confirmPasswordError = R.string.error_password_mismatch
-                        else -> onResetAttempt()
-                    }
-                }
-            }
-        }
-
-        TextButton(
-            onClick = {
-                if (step == 0) onBackToLogin() else step -= 1
-            }
-        ) {
-            Text(
-                stringResource(
-                    if (step == 0) R.string.auth_back_to_login
-                    else R.string.auth_change_step
-                ),
-                color = Color(0xFF593D2A)
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        RecoveryIllustration()
-    }
-}
-
-@Composable
-private fun RecoveryBackdrop(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Box(modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color(0xFFFFFCF3))
-            val hill = Path().apply {
-                moveTo(0f, size.height * 0.66f)
-                quadraticTo(
-                    size.width * 0.42f,
-                    size.height * 0.58f,
-                    size.width,
-                    size.height * 0.68f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(hill, Color(0xFFE7F1DC).copy(alpha = 0.72f))
-            drawCircle(
-                color = Color(0xFFF7E7BE).copy(alpha = 0.32f),
-                radius = size.minDimension * 0.34f,
-                center = Offset(size.width * 0.08f, size.height * 0.58f)
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 42.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun RecoveryIllustration() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.auth_envelope_illustration),
-            fontSize = 46.sp
-        )
-        Text(
-            text = stringResource(R.string.auth_mail_route_illustration),
-            modifier = Modifier.padding(horizontal = 14.dp),
-            color = Color(0xFF8F7351),
-            fontSize = 28.sp
-        )
-        Text(
-            text = stringResource(R.string.auth_mailbox_illustration),
-            fontSize = 46.sp
         )
     }
 }
@@ -787,7 +575,7 @@ private fun AuthTextField(
 }
 
 @Composable
-private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
+private fun SocialLoginRow(onSocialLogin: (SocialProvider) -> Unit, enabled: Boolean) {
     val google = stringResource(R.string.auth_google)
     val facebook = stringResource(R.string.auth_facebook)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -804,14 +592,16 @@ private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
                 label = google,
                 color = Color.White,
                 letterColor = Color(0xFF4285F4),
-                onClick = { onSocialLogin(google) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.GOOGLE) }
             )
             SocialLoginButton(
                 letter = stringResource(R.string.auth_facebook_icon),
                 label = facebook,
                 color = Color(0xFF1877F2),
                 letterColor = Color.White,
-                onClick = { onSocialLogin(facebook) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.FACEBOOK) }
             )
         }
     }
@@ -823,6 +613,7 @@ private fun SocialLoginButton(
     label: String,
     color: Color,
     letterColor: Color,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     Column(
@@ -832,6 +623,7 @@ private fun SocialLoginButton(
         Surface(
             modifier = Modifier.size(48.dp),
             onClick = onClick,
+            enabled = enabled,
             shape = CircleShape,
             color = color,
             shadowElevation = 4.dp
@@ -904,29 +696,13 @@ private fun PrimaryActionButton(
     }
 }
 
-@Composable
-private fun DemoNotice(text: String) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFFF1D4)
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(12.dp),
-            color = Color(0xFF765322),
-            style = MaterialTheme.typography.bodySmall
-        )
-    }
-}
-
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 internal fun LoginScreenPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
-            onLogin = { _, _ -> },
-            onForgotPassword = {},
+            onLogin = { _, _, _ -> },
             onSocialLogin = {}
         )
     }
@@ -938,8 +714,7 @@ private fun LoginErrorPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
-            onLogin = { _, _ -> },
-            onForgotPassword = {},
+            onLogin = { _, _, _ -> },
             onSocialLogin = {},
             serverError = "Email hoặc mật khẩu không đúng."
         )
@@ -947,13 +722,6 @@ private fun LoginErrorPreview() {
 }
 
 @Preview(showBackground = true, heightDp = 800)
-@Composable
-internal fun ForgotPasswordScreenPreview() {
-    KidoQuestTheme {
-        ForgotPasswordScreen(onBackToLogin = {}, onResetAttempt = {})
-    }
-}
-
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 internal fun RegisterScreenPreview() {

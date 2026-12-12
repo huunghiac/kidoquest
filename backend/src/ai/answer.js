@@ -1,4 +1,5 @@
 import { parseJsonContent, requestStoryJson } from './story.js';
+import { isOfflineDemo, offlineAnswer, OFFLINE_DEMO_MODEL } from './offline-demo.js';
 
 export const ANSWER_PROMPT_VERSION = 'answer-vi-v2';
 const insufficientAnswer = () => ({ status: 'insufficient_context', answer: null, evidence: [] });
@@ -20,6 +21,9 @@ export function validateAnswer(value, context) {
 }
 
 export function generateAnswer(input, env = process.env, request = fetch) {
+  if (isOfflineDemo(env)) {
+    return Promise.resolve({ value: offlineAnswer(input), model: OFFLINE_DEMO_MODEL, latencyMs: 0, usage: null });
+  }
   return requestStoryJson(env, request, [{
     role: 'system',
     content: 'Trả lời câu hỏi về truyện cho trẻ 6–9 tuổi, bằng tiếng Việt, chỉ dựa vào context. ' +

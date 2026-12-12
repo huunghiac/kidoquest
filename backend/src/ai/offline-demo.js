@@ -80,7 +80,19 @@ export function offlineAnswer({ context }) {
   const explanation = sentences.find(sentence => /\b(vì|nên|do|để)\b/iu.test(sentence)) ?? sentences.at(-1);
   const quote = explanation?.trim();
   if (!quote) return { status: 'insufficient_context', answer: null, evidence: [] };
-  return { status: 'answered', answer: quote, evidence: [{ sceneId: current.sceneId, quote }] };
+  const causalParts = quote.match(/^(.+?)\s+(?:vì|do|bởi vì)\s+(.+?)[.!?]*$/iu);
+  const resultParts = quote.match(/^(.+?)\s+nên\s+(.+?)[.!?]*$/iu);
+  let answer;
+  if (causalParts) {
+    const result = causalParts[1].trim();
+    answer = `Nguyên nhân là ${causalParts[2].replace(/[.!?]+$/u, '')}, nên ${result.charAt(0).toLocaleLowerCase('vi')}${result.slice(1)}`;
+  } else if (resultParts) {
+    const cause = resultParts[1].trim();
+    answer = `${resultParts[2].replace(/[.!?]+$/u, '')} xảy ra vì ${cause.charAt(0).toLocaleLowerCase('vi')}${cause.slice(1)}`;
+  } else if (/mưa/iu.test(current.text) && /chắn|cành cây|vật cản/iu.test(current.text)) {
+    answer = 'Sau cơn mưa, vật cản chắn lối cũ nên nhân vật cần chọn đường khác an toàn';
+  } else return { status: 'insufficient_context', answer: null, evidence: [] };
+  return { status: 'answered', answer: `${answer.replace(/[.!?]*$/u, '')}.`, evidence: [{ sceneId: current.sceneId, quote }] };
 }
 
 export function isOfflineDemo(env = process.env) {

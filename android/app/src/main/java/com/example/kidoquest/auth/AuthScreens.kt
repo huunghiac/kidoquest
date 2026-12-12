@@ -3,11 +3,13 @@ package com.example.kidoquest.auth
 import android.util.Patterns
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -76,6 +80,7 @@ import com.example.kidoquest.theme.KidoQuestTheme
 @Composable
 fun LoginScreen(
     onOpenRegister: () -> Unit,
+    onForgotPassword: () -> Unit = {},
     onLogin: (String, String, Boolean) -> Unit,
     onSocialLogin: (SocialProvider) -> Unit,
     initialEmail: String = "",
@@ -146,7 +151,7 @@ fun LoginScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier
@@ -170,6 +175,11 @@ fun LoginScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                TextButton(
+                    onClick = onForgotPassword,
+                    enabled = !isLoading,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) { Text("Quên mật khẩu?") }
             }
             PrimaryActionButton(
                 text = stringResource(
@@ -205,6 +215,9 @@ fun RegisterScreen(
     onOpenLogin: () -> Unit,
     onRegister: (String, String, String) -> Unit,
     onSocialLogin: (SocialProvider) -> Unit,
+    verificationPendingEmail: String? = null,
+    onVerifyEmail: (String, String) -> Unit = { _, _ -> },
+    onResendVerification: (String) -> Unit = {},
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
@@ -219,6 +232,7 @@ fun RegisterScreen(
     var emailError by rememberSaveable { mutableIntStateOf(0) }
     var passwordError by rememberSaveable { mutableIntStateOf(0) }
     var confirmPasswordError by rememberSaveable { mutableIntStateOf(0) }
+    var verificationCode by rememberSaveable(verificationPendingEmail) { mutableStateOf("") }
 
     AuthBackdrop(modifier) {
         BrandHeader()
@@ -226,108 +240,187 @@ fun RegisterScreen(
             if (!serverError.isNullOrBlank()) {
                 AuthErrorBanner(serverError)
             }
-            AuthTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    nameError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.display_name_hint),
-                leadingIcon = stringResource(R.string.auth_user_icon),
-                isError = nameError != 0,
-                errorMessage = if (nameError != 0) stringResource(nameError) else null,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    emailError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.email_hint),
-                leadingIcon = stringResource(R.string.auth_email_icon),
-                isError = emailError != 0,
-                errorMessage = if (emailError != 0) stringResource(emailError) else null,
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    passwordError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.password_length_hint),
-                leadingIcon = stringResource(R.string.auth_key_icon),
-                trailingAction = { passwordVisible = !passwordVisible },
-                trailingIconText = stringResource(
-                    if (passwordVisible) R.string.auth_eye_open
-                    else R.string.auth_eye_closed
-                ),
-                trailingContentDescription = stringResource(
-                    if (passwordVisible) R.string.auth_hide_password
-                    else R.string.auth_show_password
-                ),
-                visualTransformation = if (passwordVisible) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                isError = passwordError != 0,
-                errorMessage = if (passwordError != 0) stringResource(passwordError) else null,
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = confirmPassword,
-                onValueChange = {
-                    confirmPassword = it
-                    confirmPasswordError = 0
-                },
-                placeholder = stringResource(R.string.confirm_password_hint),
-                leadingIcon = stringResource(R.string.auth_key_icon),
-                visualTransformation = PasswordVisualTransformation(),
-                isError = confirmPasswordError != 0,
-                errorMessage = if (confirmPasswordError != 0) {
-                    stringResource(confirmPasswordError)
-                } else {
-                    null
-                },
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            )
-            PrimaryActionButton(
-                text = stringResource(
-                    if (isLoading) R.string.auth_registering else R.string.register
-                ),
-                enabled = !isLoading
-            ) {
-                val trimmedEmail = email.trim()
-                when {
-                    name.isBlank() -> nameError = R.string.error_required_name
-                    !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
-                        emailError = R.string.error_invalid_email
-                    trimmedEmail.length > 254 ->
-                        emailError = R.string.error_email_too_long
-                    password.isBlank() -> passwordError = R.string.error_required_password
-                    password.codePointCount(0, password.length) < 8 -> passwordError = R.string.error_short_password
-                    password.toByteArray(Charsets.UTF_8).size > 256 ->
-                        passwordError = R.string.error_password_too_long
-                    password != confirmPassword ->
-                        confirmPasswordError = R.string.error_password_mismatch
-                    else -> onRegister(name.trim(), trimmedEmail, password)
+            if (!verificationPendingEmail.isNullOrBlank()) {
+                Text("Đã gửi mã kích hoạt đến:", color = KidoInk)
+                Text(
+                    verificationPendingEmail,
+                    color = KidoBlueDark,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text("Nhập mã 4 chữ số trong email. Mã có hiệu lực trong 10 phút.", color = KidoInk)
+                BasicTextField(
+                    value = verificationCode,
+                    onValueChange = { value ->
+                        verificationCode = value.filter { it in '0'..'9' }.take(4)
+                        onClearServerError()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                repeat(4) { index ->
+                                    val isCurrent = index == verificationCode.length && verificationCode.length < 4
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp)
+                                            .background(Color.White, RoundedCornerShape(14.dp))
+                                            .border(
+                                                width = if (isCurrent) 2.dp else 1.dp,
+                                                color = if (isCurrent) KidoGreen else Color(0xFFD6DDE0),
+                                                shape = RoundedCornerShape(14.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = verificationCode.getOrNull(index)?.toString().orEmpty(),
+                                            color = KidoInk,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                        )
+                                    }
+                                }
+                            }
+                            Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
+                        }
+                    },
+                )
+                PrimaryActionButton("Kích hoạt tài khoản", enabled = !isLoading && verificationCode.length == 4) {
+                    if (!isLoading && verificationCode.length == 4) {
+                        onVerifyEmail(verificationPendingEmail, verificationCode)
+                    }
+                }
+                PrimaryActionButton("Gửi lại mã xác minh", enabled = !isLoading) {
+                    if (!isLoading) {
+                        verificationCode = ""
+                        onClearServerError()
+                        onResendVerification(verificationPendingEmail)
+                    }
+                }
+                AccountSwitch(
+                    prompt = "Đã xác minh email?",
+                    action = stringResource(R.string.login),
+                    onClick = { if (!isLoading) onOpenLogin() },
+                )
+            } else {
+                AuthTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        nameError = 0
+                        onClearServerError()
+                    },
+                    placeholder = stringResource(R.string.display_name_hint),
+                    leadingIcon = stringResource(R.string.auth_user_icon),
+                    isError = nameError != 0,
+                    errorMessage = if (nameError != 0) stringResource(nameError) else null,
+                    imeAction = ImeAction.Next
+                )
+                AuthTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        emailError = 0
+                        onClearServerError()
+                    },
+                    placeholder = stringResource(R.string.email_hint),
+                    leadingIcon = stringResource(R.string.auth_email_icon),
+                    isError = emailError != 0,
+                    errorMessage = if (emailError != 0) stringResource(emailError) else null,
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                )
+                AuthTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        passwordError = 0
+                        onClearServerError()
+                    },
+                    placeholder = stringResource(R.string.password_length_hint),
+                    leadingIcon = stringResource(R.string.auth_key_icon),
+                    trailingAction = { passwordVisible = !passwordVisible },
+                    trailingIconText = stringResource(
+                        if (passwordVisible) R.string.auth_eye_open
+                        else R.string.auth_eye_closed
+                    ),
+                    trailingContentDescription = stringResource(
+                        if (passwordVisible) R.string.auth_hide_password
+                        else R.string.auth_show_password
+                    ),
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    isError = passwordError != 0,
+                    errorMessage = if (passwordError != 0) stringResource(passwordError) else null,
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Next
+                )
+                AuthTextField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        confirmPasswordError = 0
+                    },
+                    placeholder = stringResource(R.string.confirm_password_hint),
+                    leadingIcon = stringResource(R.string.auth_key_icon),
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = confirmPasswordError != 0,
+                    errorMessage = if (confirmPasswordError != 0) {
+                        stringResource(confirmPasswordError)
+                    } else {
+                        null
+                    },
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                )
+                PrimaryActionButton(
+                    text = stringResource(
+                        if (isLoading) R.string.auth_registering else R.string.register
+                    ),
+                    enabled = !isLoading
+                ) {
+                    val trimmedEmail = email.trim()
+                    when {
+                        name.isBlank() -> nameError = R.string.error_required_name
+                        !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
+                            emailError = R.string.error_invalid_email
+                        trimmedEmail.length > 254 ->
+                            emailError = R.string.error_email_too_long
+                        password.isBlank() -> passwordError = R.string.error_required_password
+                        password.codePointCount(0, password.length) < 8 -> passwordError = R.string.error_short_password
+                        password.toByteArray(Charsets.UTF_8).size > 256 ->
+                            passwordError = R.string.error_password_too_long
+                        password != confirmPassword ->
+                            confirmPasswordError = R.string.error_password_mismatch
+                        else -> onRegister(name.trim(), trimmedEmail, password)
+                    }
                 }
             }
         }
-        SocialLoginRow(onSocialLogin, enabled = !isLoading)
-        AccountSwitch(
-            prompt = stringResource(R.string.auth_has_account),
-            action = stringResource(R.string.login),
-            onClick = { if (!isLoading) onOpenLogin() }
-        )
+        if (verificationPendingEmail.isNullOrBlank()) {
+            SocialLoginRow(onSocialLogin, enabled = !isLoading)
+            AccountSwitch(
+                prompt = stringResource(R.string.auth_has_account),
+                action = stringResource(R.string.login),
+                onClick = { if (!isLoading) onOpenLogin() }
+            )
+        }
     }
 }
 
@@ -722,7 +815,7 @@ private fun LoginErrorPreview() {
 }
 
 @Preview(showBackground = true, heightDp = 800)
-@Preview(showBackground = true, heightDp = 800)
+@Preview(name = "Đăng ký cỡ chữ lớn", showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.5f)
 @Composable
 internal fun RegisterScreenPreview() {
     KidoQuestTheme {
@@ -730,6 +823,20 @@ internal fun RegisterScreenPreview() {
             onOpenLogin = {},
             onRegister = { _, _, _ -> },
             onSocialLogin = {}
+        )
+    }
+}
+
+@Preview(name = "Nhập mã kích hoạt", showBackground = true, widthDp = 360, heightDp = 800)
+@Preview(name = "Nhập mã kích hoạt · chữ lớn", showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.3f)
+@Composable
+private fun RegisterVerificationCodePreview() {
+    KidoQuestTheme {
+        RegisterScreen(
+            onOpenLogin = {},
+            onRegister = { _, _, _ -> },
+            onSocialLogin = {},
+            verificationPendingEmail = "be@example.com",
         )
     }
 }

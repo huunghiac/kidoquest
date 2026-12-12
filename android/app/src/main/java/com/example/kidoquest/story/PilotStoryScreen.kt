@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,11 +21,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,9 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -61,8 +69,8 @@ import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.ui.StorySceneBanner
-import java.util.Locale
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,10 +79,13 @@ fun PilotStoryScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onChoose: (String) -> Unit = {},
+    onAutoPlayStarted: (String) -> Unit = {},
     onOpenParent: () -> Unit = {},
     onOpenJourney: () -> Unit = {},
     onOpenWhy: () -> Unit = {},
     onSessionExpired: () -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ) {
     val scroll = key(state.sceneId) { rememberScrollState() }
     val preview = LocalInspectionMode.current
@@ -97,7 +108,14 @@ fun PilotStoryScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = KidoCream,
         contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = { PilotStoryTopBar(onBack) },
+        topBar = {
+            PilotStoryTopBar(
+                onBack = onBack,
+                isFavorite = isFavorite,
+                favoriteEnabled = state.sessionId != null,
+                onToggleFavorite = onToggleFavorite,
+            )
+        },
     ) { contentPadding ->
       Column(
         Modifier.fillMaxSize()
@@ -159,6 +177,8 @@ fun PilotStoryScreen(
                         playback = playback,
                         url = state.audioUrl,
                         mediaId = mediaId,
+                        autoPlay = state.autoPlaySceneId == state.sceneId,
+                        onAutoPlayStarted = { state.sceneId?.let(onAutoPlayStarted) },
                         storyTitle = state.title ?: "Chuyến phiêu lưu của ${state.name}",
                         depth = state.depth,
                         restoredPositionMs = state.progressPositionMs,
@@ -223,7 +243,7 @@ fun PilotStoryScreen(
                     Text("Xem hành trình")
                 }
                 TextButton(onClick = onOpenWhy, enabled = !state.choicePending) {
-                    Text("Vì sao?")
+                    Text("Hỏi và đáp")
                 }
             }
         }
@@ -281,7 +301,12 @@ private fun TextSavedAudioDeferredCard() {
 }
 
 @Composable
-private fun PilotStoryTopBar(onBack: () -> Unit) {
+private fun PilotStoryTopBar(
+    onBack: () -> Unit,
+    isFavorite: Boolean,
+    favoriteEnabled: Boolean,
+    onToggleFavorite: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth()
             .statusBarsPadding()
@@ -304,12 +329,17 @@ private fun PilotStoryTopBar(onBack: () -> Unit) {
             )
         }
         Spacer(Modifier.weight(1f))
-        Text(
-            "KIDOQUEST",
-            color = KidoInk,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-        )
+        IconButton(
+            onClick = onToggleFavorite,
+            enabled = favoriteEnabled,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = if (isFavorite) "Bỏ khỏi yêu thích" else "Thêm vào yêu thích",
+                tint = if (isFavorite) KidoError else KidoInk,
+            )
+        }
     }
 }
 
@@ -357,6 +387,8 @@ private fun PilotAudio(
     playback: StoryPlaybackSnapshot,
     url: String,
     mediaId: String,
+    autoPlay: Boolean,
+    onAutoPlayStarted: () -> Unit,
     storyTitle: String,
     depth: Int,
     restoredPositionMs: Long,
@@ -367,7 +399,7 @@ private fun PilotAudio(
             playing = false,
             positionMs = 32_000L,
             durationMs = 120_000L,
-            speedLabel = "1.0x",
+            speedLabel = "1×",
             playerAvailable = true,
             isBuffering = false,
             error = null,
@@ -381,7 +413,7 @@ private fun PilotAudio(
     }
     val sceneLabel = stringResource(R.string.story_playback_scene, depth)
 
-    LaunchedEffect(client, playback.connected, url, mediaId, storyTitle, sceneLabel, restoredPositionMs) {
+    LaunchedEffect(client, playback.connected, url, mediaId, storyTitle, sceneLabel, restoredPositionMs, autoPlay) {
         if (playback.connected) {
             client.setStory(
                 url = url,
@@ -390,6 +422,10 @@ private fun PilotAudio(
                 sceneLabel = sceneLabel,
                 startPositionMs = restoredPositionMs,
             )
+            if (autoPlay) {
+                client.play()
+                onAutoPlayStarted()
+            }
         }
     }
     LaunchedEffect(client, playback.isPlaying) {
@@ -405,7 +441,7 @@ private fun PilotAudio(
     }
     val positionMs = if (isCurrentItem) playback.positionMs else restoredPositionMs
     val durationMs = if (isCurrentItem) playback.durationMs else 0L
-    val speedLabel = String.format(Locale.ROOT, "%.1fx", playback.speed)
+    val speedLabel = StoryPlaybackSpeed.options.firstOrNull { it.value == playback.speed }?.label ?: "1×"
 
     PilotAudioCard(
         playing = isCurrentItem && playback.playWhenReady,
@@ -419,13 +455,13 @@ private fun PilotAudio(
         onPlayPause = client::playPause,
         onRewind = client::seekBackTenSeconds,
         onSeek = client::seekTo,
-        onSpeed = client::cycleSpeed,
+        onSpeed = client::setSpeed,
         mediaId = mediaId,
     )
 }
 
 @Composable
-private fun PilotAudioCard(
+internal fun PilotAudioCard(
     playing: Boolean,
     positionMs: Long,
     durationMs: Long,
@@ -437,7 +473,7 @@ private fun PilotAudioCard(
     onPlayPause: () -> Unit,
     onRewind: () -> Unit,
     onSeek: (Long) -> Unit,
-    onSpeed: () -> Unit,
+    onSpeed: (Float) -> Unit,
     mediaId: String? = null,
 ) {
     Card(
@@ -490,15 +526,46 @@ private fun PilotAudioCard(
                 TextButton(onClick = onRewind, enabled = playerAvailable) {
                     Text("↶ 10 giây", color = KidoBlue)
                 }
+                val playPauseDescription = stringResource(
+                    if (playing) R.string.playback_pause else R.string.playback_play,
+                )
                 Button(
                     onClick = onPlayPause,
                     enabled = playerAvailable,
+                    modifier = Modifier.size(56.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
                 ) {
-                    Text(if (playing) "Tạm dừng" else "Phát")
+                    if (playing) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pause),
+                            contentDescription = playPauseDescription,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = playPauseDescription,
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
                 }
-                TextButton(onClick = onSpeed, enabled = playerAvailable) {
-                    Text(speedLabel, color = KidoBlue)
+                androidx.compose.foundation.layout.Box {
+                    var speedMenuExpanded by rememberSaveable { mutableStateOf(false) }
+                    TextButton(onClick = { speedMenuExpanded = true }, enabled = playerAvailable) {
+                        Text("Tốc độ · $speedLabel", color = KidoBlue)
+                    }
+                    DropdownMenu(speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
+                        StoryPlaybackSpeed.options.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(if (option.label == speedLabel) "✓  ${option.label}" else option.label) },
+                                onClick = { onSpeed(option.value); speedMenuExpanded = false },
+                            )
+                        }
+                    }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

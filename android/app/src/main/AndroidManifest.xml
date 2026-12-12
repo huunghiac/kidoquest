@@ -60,6 +60,12 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.KidoQuest" />
         <activity
+            android:name=".auth.ForgotPasswordActivity"
+            android:exported="false"
+            android:label="Quên mật khẩu"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
             android:name=".home.MainActivity"
             android:exported="false"
             android:label="@string/app_name"
@@ -74,6 +80,11 @@
             android:exported="false"
             android:label="@string/create_story"
             android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.KidoQuest" />
+        <activity
+            android:name=".story.StoryIdeasActivity"
+            android:exported="false"
+            android:label="Ý tưởng truyện"
             android:theme="@style/Theme.KidoQuest" />
         <activity
             android:name=".library.LibraryActivity"

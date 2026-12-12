@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -30,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +60,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
@@ -88,6 +93,10 @@ fun ProfileScreen(
     onSaveDisplayName: suspend (String) -> Result<String> = {
         Result.failure(IllegalStateException("Cần đăng nhập để lưu tên hiển thị."))
     },
+    onChangePassword: suspend (String, String) -> Result<Unit> = { _, _ ->
+        Result.failure(IllegalStateException("Cần đăng nhập để đổi mật khẩu."))
+    },
+    onChangePasswordSucceeded: () -> Unit = {},
     onSelectPresetAvatar: (String) -> Unit = {},
     onPickGalleryAvatar: () -> Unit = {},
     onCancelAvatarCrop: () -> Unit = {},
@@ -103,9 +112,12 @@ fun ProfileScreen(
     val visibleEmail = email.ifBlank { stringResource(R.string.default_profile_email) }
     var showAvatarDialog by remember { mutableStateOf(false) }
     var showEditNameDialog by remember { mutableStateOf(false) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
     var editingName by remember { mutableStateOf(visibleName) }
     var nameSaveError by remember { mutableStateOf<String?>(null) }
     var isSavingName by remember { mutableStateOf(false) }
+    var changePasswordError by remember { mutableStateOf<String?>(null) }
+    var isChangingPassword by remember { mutableStateOf(false) }
     var launchGalleryPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val changeAvatarDesc = stringResource(R.string.profile_change_avatar)
@@ -285,18 +297,21 @@ fun ProfileScreen(
                         }
                     }
 
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = KidoCreamDark.copy(alpha = 0.72f),
+                    OutlinedButton(
+                        onClick = {
+                            changePasswordError = null
+                            showChangePasswordDialog = true
+                        },
+                        enabled = isConnected && !isChangingPassword,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
                     ) {
+                        Text("Đổi mật khẩu", fontWeight = FontWeight.Bold)
+                    }
+                    if (!isConnected) {
                         Text(
-                            stringResource(
-                                if (isConnected) R.string.auth_connected_notice
-                                else R.string.profile_demo_notice,
-                            ),
-                            modifier = Modifier.padding(14.dp),
-                            color = KidoBlueDark,
+                            "Đăng nhập bằng tài khoản email để đổi mật khẩu.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -406,11 +421,139 @@ fun ProfileScreen(
             },
         )
     }
+    if (showChangePasswordDialog) {
+        ChangePasswordDialog(
+            isLoading = isChangingPassword,
+            error = changePasswordError,
+            onDismiss = { if (!isChangingPassword) showChangePasswordDialog = false },
+            onEdit = { changePasswordError = null },
+            onConfirm = { currentPassword, newPassword ->
+                scope.launch {
+                    isChangingPassword = true
+                    changePasswordError = null
+                    val result = try {
+                        onChangePassword(currentPassword, newPassword)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Result.failure(error)
+                    }
+                    isChangingPassword = false
+                    result.onSuccess {
+                        showChangePasswordDialog = false
+                        onChangePasswordSucceeded()
+                    }.onFailure { error ->
+                        changePasswordError = error.message ?: "Chưa đổi được mật khẩu."
+                    }
+                }
+            },
+        )
+    }
     cropBitmap?.let { bitmap ->
         AvatarCropDialog(
             bitmap = bitmap,
             onDismiss = onCancelAvatarCrop,
             onApply = onConfirmAvatarCrop,
+        )
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(
+    isLoading: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!isLoading) onDismiss() },
+        title = {
+            Text("Đổi mật khẩu", color = KidoInk, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Nhập mật khẩu hiện tại rồi đặt mật khẩu mới.")
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it; onEdit() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Mật khẩu hiện tại") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; onEdit() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Mật khẩu mới") },
+                    supportingText = {
+                        Text(if (newPassword.toByteArray(Charsets.UTF_8).size > 256) "Mật khẩu tối đa 256 byte." else "Ít nhất 8 ký tự")
+                    },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    isError = newPassword.toByteArray(Charsets.UTF_8).size > 256,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it; onEdit() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Nhập lại mật khẩu mới") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    isError = confirmPassword.isNotEmpty() && confirmPassword != newPassword,
+                    supportingText = {
+                        if (confirmPassword.isNotEmpty() && confirmPassword != newPassword) {
+                            Text("Mật khẩu nhập lại chưa khớp.")
+                        }
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(currentPassword, newPassword) },
+                enabled = !isLoading && currentPassword.isNotEmpty() &&
+                    newPassword.codePointCount(0, newPassword.length) >= 8 &&
+                    newPassword.toByteArray(Charsets.UTF_8).size <= 256 &&
+                    newPassword == confirmPassword && newPassword != currentPassword,
+                colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
+            ) {
+                if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                else Text("Lưu mật khẩu")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLoading) { Text("Hủy") }
+        },
+    )
+}
+
+@Preview(name = "Đổi mật khẩu", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun ChangePasswordDialogPreview() {
+    KidoQuestTheme {
+        ChangePasswordDialog(
+            isLoading = false,
+            error = null,
+            onDismiss = {},
+            onEdit = {},
+            onConfirm = { _, _ -> },
         )
     }
 }

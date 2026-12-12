@@ -10,6 +10,7 @@ data class JourneyScene(
     val text: String,
     val isEnding: Boolean,
     val choices: List<StoryChoice>,
+    val audioUrl: String? = null,
 )
 
 internal data class JourneyTreeItem(

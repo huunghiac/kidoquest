@@ -1,14 +1,18 @@
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import express from 'express';
 import mongoose from 'mongoose';
 import { OAuth2Client } from 'google-auth-library';
+import nodemailer from 'nodemailer';
 
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
+const escapeHtml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const nonBlank = value => typeof value === 'string' && value.trim() ? value.trim() : undefined;
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const token = () => randomBytes(32).toString('base64url');
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+const validVerificationCode = value => typeof value === 'string' && /^\d{4}$/.test(value);
 const accessSeconds = 900;
 const refreshMs = 7 * 24 * 60 * 60 * 1000;
 const dummySalt = Buffer.alloc(16);
@@ -23,9 +27,41 @@ export function createAuth(connection, options = {}) {
   const googleClientId = options.googleClientId ?? process.env.GOOGLE_CLIENT_ID;
   const facebookAppId = options.facebookAppId ?? process.env.FACEBOOK_APP_ID;
   const facebookAppSecret = options.facebookAppSecret ?? process.env.FACEBOOK_APP_SECRET;
+  const smtpHost = options.smtpHost ?? process.env.SMTP_HOST;
+  const smtpPort = Number(options.smtpPort ?? process.env.SMTP_PORT ?? 587);
+  const smtpSecure = (options.smtpSecure ?? process.env.SMTP_SECURE) === true ||
+    (options.smtpSecure ?? process.env.SMTP_SECURE) === 'true' || smtpPort === 465;
+  const smtpFrom = options.smtpFrom ?? process.env.SMTP_FROM;
+  const smtpUser = options.smtpUser ?? process.env.SMTP_USER;
+  const smtpPass = options.smtpPass ?? process.env.SMTP_PASS;
+  const smtpTransport = options.smtpTransport ?? (smtpHost && smtpFrom && Number.isInteger(smtpPort) && smtpPort > 0
+    ? nodemailer.createTransport({
+      host: smtpHost, port: smtpPort, secure: smtpSecure,
+      ...(smtpUser && smtpPass ? { auth: { user: smtpUser, pass: smtpPass } } : {}),
+    })
+    : null);
+  const sendPasswordResetEmail = options.sendPasswordResetEmail ?? (smtpTransport
+    ? async ({ to, temporaryPassword }) => smtpTransport.sendMail({
+      from: smtpFrom,
+      to,
+      subject: 'Mật khẩu mới KidoQuest',
+      text: `Mật khẩu mới để đăng nhập KidoQuest: ${temporaryPassword}\n\nNếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email này và liên hệ nhóm hỗ trợ.`,
+      html: `<p>Mật khẩu mới để đăng nhập KidoQuest:</p><p style="font-size:20px;font-weight:bold;letter-spacing:1px">${escapeHtml(temporaryPassword)}</p><p>Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email này và liên hệ nhóm hỗ trợ.</p>`,
+    })
+    : null);
+  const sendEmailVerification = options.sendEmailVerification ?? (smtpTransport
+    ? async ({ to, code }) => smtpTransport.sendMail({
+      from: smtpFrom,
+      to,
+      subject: 'Mã kích hoạt tài khoản KidoQuest',
+      text: `Mã kích hoạt tài khoản KidoQuest của bạn là: ${code}\n\nMã có hiệu lực trong 10 phút. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+      html: `<p>Mã kích hoạt tài khoản KidoQuest của bạn là:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${escapeHtml(code)}</p><p>Mã có hiệu lực trong 10 phút. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.</p>`,
+    })
+    : null);
   const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
   const userSchema = new Schema({
     email: { type: String, required: true, unique: true },
+    emailVerified: { type: Boolean, default: true },
     displayName: { type: String, trim: true },
     salt: Buffer,
     passwordHash: Buffer,
@@ -39,13 +75,22 @@ export function createAuth(connection, options = {}) {
     accessExpiresAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true, expires: 0 },
   }, { autoCreate: false, autoIndex: false });
+  const emailVerificationSchema = new Schema({
+    userId: { type: Schema.Types.ObjectId, required: true },
+    tokenHash: { type: String, required: true, unique: true },
+    expiresAt: { type: Date, required: true },
+    attempts: { type: Number, default: 0 },
+  }, { autoCreate: false, autoIndex: false });
+  emailVerificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  emailVerificationSchema.index({ userId: 1 });
   const User = connection.models.AuthUser ?? connection.model('AuthUser', userSchema);
   const Session = connection.models.AuthSession ?? connection.model('AuthSession', sessionSchema);
+  const EmailVerification = connection.models.AuthEmailVerification ?? connection.model('AuthEmailVerification', emailVerificationSchema);
   let initialized = false;
 
   async function initialize() {
     // Wait for unique indexes before serving signup or refresh.
-    await Promise.all([User.createIndexes(), Session.createIndexes()]);
+    await Promise.all([User.createIndexes(), Session.createIndexes(), EmailVerification.createIndexes()]);
     initialized = true;
   }
 
@@ -62,6 +107,7 @@ export function createAuth(connection, options = {}) {
     next();
   });
   router.use(express.json({ limit: '4kb' }));
+  router.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
   // Small per-IP limit for credential endpoints. Express uses the peer address by default.
   const windows = new Map();
@@ -74,6 +120,23 @@ export function createAuth(connection, options = {}) {
       windows.set(req.ip, window);
     }
     if (!window || window.count >= 20) {
+      res.set('Retry-After', String(window ? Math.ceil((window.until - now) / 1000) : 60));
+      return fail(req, res, 429, 'TOO_MANY_REQUESTS', 'Thử lại sau ít phút.', true);
+    }
+    window.count++;
+    next();
+  }
+
+  const recoveryWindows = new Map();
+  function limitRecovery(req, res, next) {
+    const now = Date.now();
+    for (const [ip, window] of recoveryWindows) if (window.until <= now) recoveryWindows.delete(ip);
+    let window = recoveryWindows.get(req.ip);
+    if (!window && recoveryWindows.size < 1000) {
+      window = { until: now + 60_000, count: 0 };
+      recoveryWindows.set(req.ip, window);
+    }
+    if (!window || window.count >= 5) {
       res.set('Retry-After', String(window ? Math.ceil((window.until - now) / 1000) : 60));
       return fail(req, res, 429, 'TOO_MANY_REQUESTS', 'Thử lại sau ít phút.', true);
     }
@@ -118,19 +181,105 @@ export function createAuth(connection, options = {}) {
     });
   }
 
-  router.post('/signup', limitCredentials, async (req, res) => {
+  async function sendVerificationCode(user) {
+    const code = String(randomInt(0, 10_000)).padStart(4, '0');
+    const codeHash = hash(`${user.id}:${code}`);
+    await EmailVerification.deleteMany({ userId: user.id });
+    const verification = await EmailVerification.create({
+      userId: user.id,
+      tokenHash: codeHash,
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+      attempts: 0,
+    });
+    try {
+      await sendEmailVerification({ to: user.email, code });
+    } catch (error) {
+      await EmailVerification.deleteOne({ _id: verification.id });
+      throw error;
+    }
+  }
+
+  async function consumeEmailVerification(email, code) {
+    if (!validVerificationCode(code)) return false;
+    const user = await User.findOne({ email, emailVerified: false });
+    if (!user) return false;
+    let verification = await EmailVerification.findOne({
+      userId: user.id, expiresAt: { $gt: new Date() },
+    });
+    if (!verification) return false;
+    const attempts = verification.attempts ?? 0;
+    if (attempts >= 5) return false;
+    const codeHash = hash(`${user.id}:${code}`);
+    if (verification.tokenHash !== codeHash) {
+      const attempted = await EmailVerification.updateOne(
+        { _id: verification.id, attempts },
+        { $inc: { attempts: 1 } },
+      );
+      if (attempted.modifiedCount === 1 && attempts + 1 >= 5) {
+        await EmailVerification.deleteOne({ _id: verification.id });
+      }
+      return false;
+    }
+    verification = await EmailVerification.findOneAndDelete({
+      _id: verification.id,
+      tokenHash: codeHash,
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: 5 },
+    });
+    if (!verification) return false;
+    const updated = await User.updateOne(
+      { _id: verification.userId, email, emailVerified: false },
+      { $set: { emailVerified: true } },
+    );
+    if (updated.modifiedCount !== 1) return false;
+    await EmailVerification.deleteMany({ userId: verification.userId });
+    return true;
+  }
+
+  router.post('/signup', limitCredentials, limitRecovery, async (req, res) => {
     const input = credentials(req, res, true);
     if (!input) return;
+    if (!sendEmailVerification) {
+      return fail(req, res, 503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa được cấu hình.', true);
+    }
     const salt = randomBytes(16);
     const passwordHash = await derive(input.password, salt, 64);
     let user;
     try {
-      user = await User.create({ email: input.email, salt, passwordHash });
+      user = await User.create({ email: input.email, salt, passwordHash, emailVerified: false });
     } catch (error) {
       if (error.code !== 11000) throw error;
+      const pendingUser = await User.findOne({ email: input.email, emailVerified: false, passwordHash: { $exists: true } });
+      if (pendingUser) {
+        try {
+          await sendVerificationCode(pendingUser);
+          return res.status(202).json({
+            status: 'verification_required',
+            email: pendingUser.email,
+            message: 'Tài khoản đang chờ xác minh. Một mã kích hoạt mới đã được gửi đến email.',
+          });
+        } catch (deliveryError) {
+          console.error('Email verification delivery:', deliveryError.name);
+          return fail(req, res, 503, 'EMAIL_UNAVAILABLE', 'Chưa gửi được email xác minh. Hãy thử lại sau.', true);
+        }
+      }
       return fail(req, res, 409, 'EMAIL_EXISTS', 'Email đã được đăng ký.');
     }
-    await signInResponse(res, user, 201);
+    try {
+      await sendVerificationCode(user);
+    } catch (error) {
+      await Promise.all([
+        EmailVerification.deleteMany({ userId: user.id }),
+        User.deleteOne({ _id: user.id, emailVerified: false }),
+      ]);
+      console.error('Email verification delivery:', error.name);
+      return fail(req, res, 503, 'EMAIL_UNAVAILABLE', 'Chưa gửi được email xác minh. Hãy thử lại sau.', true);
+    }
+    res.status(202).json({
+      status: 'verification_required',
+      email: user.email,
+      message: 'Nhập mã kích hoạt 4 chữ số đã gửi đến email trong vòng 10 phút để hoàn tất đăng ký.',
+    });
   });
 
   router.post('/signin', limitCredentials, async (req, res) => {
@@ -140,7 +289,87 @@ export function createAuth(connection, options = {}) {
     const passwordHash = await derive(input.password, user?.salt ?? dummySalt, 64);
     const matched = timingSafeEqual(user?.passwordHash ?? dummyHash, passwordHash);
     if (!user || !matched) return fail(req, res, 401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
+    if (user.emailVerified !== true) {
+      return fail(req, res, 403, 'EMAIL_NOT_VERIFIED', 'Hãy xác minh email bằng mã đã gửi trước khi đăng nhập.');
+    }
     await signInResponse(res, user, 200);
+  });
+
+  router.post('/email/verify', limitRecovery, async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const code = req.body?.code;
+    if (email.length > 254 || !validEmail(email) || !validVerificationCode(code)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Email hoặc mã xác minh 4 chữ số không hợp lệ.');
+    }
+    if (!await consumeEmailVerification(email, code)) {
+      return fail(req, res, 400, 'INVALID_VERIFICATION_CODE', 'Mã không đúng, đã hết hạn hoặc vượt quá số lần thử. Hãy yêu cầu gửi mã mới.');
+    }
+    res.json({ status: 'verified', email, message: 'Email đã được xác minh. Bạn có thể đăng nhập.' });
+  });
+
+  router.post('/email/resend-verification', limitRecovery, async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !validEmail(email)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Email không hợp lệ.');
+    }
+    if (!sendEmailVerification) {
+      return fail(req, res, 503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa được cấu hình.', true);
+    }
+    const user = await User.findOne({ email, emailVerified: false });
+    if (user) {
+      try {
+        await sendVerificationCode(user);
+      } catch (error) {
+        console.error('Email verification delivery:', error.name);
+      }
+    }
+    res.status(202).json({
+      status: 'accepted',
+      message: 'Nếu tài khoản cần xác minh, một mã kích hoạt mới sẽ được gửi đến hộp thư.',
+    });
+  });
+
+  router.post('/password/forgot', limitRecovery, async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !validEmail(email)) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Email không hợp lệ.');
+    }
+    if (!sendPasswordResetEmail) {
+      return fail(req, res, 503, 'EMAIL_UNAVAILABLE', 'Dịch vụ gửi email chưa được cấu hình.', true);
+    }
+    const user = await User.findOne({ email, passwordHash: { $exists: true } });
+    if (user) {
+      const temporaryPassword = randomBytes(12).toString('base64url');
+      const salt = randomBytes(16);
+      const passwordHash = await derive(temporaryPassword, salt, 64);
+      let emailSent = false;
+      try {
+        const changed = await User.updateOne(
+          { _id: user.id },
+          { $set: { salt, passwordHash } },
+        );
+        if (changed.modifiedCount !== 1) throw new Error('Password reset update failed.');
+        await sendPasswordResetEmail({ to: user.email, temporaryPassword });
+        emailSent = true;
+      } catch (error) {
+        try {
+          await User.updateOne(
+            { _id: user.id, passwordHash },
+            { $set: { salt: user.salt, passwordHash: user.passwordHash } },
+          );
+        } catch (rollbackError) {
+          console.error('Password reset rollback:', rollbackError.name);
+        }
+        console.error('Password reset email:', error.name);
+      }
+      if (emailSent) {
+        await Session.deleteMany({ userId: user.id });
+      }
+    }
+    res.status(202).json({
+      status: 'accepted',
+      message: 'Nếu email thuộc tài khoản có mật khẩu, hướng dẫn đặt lại sẽ được gửi đến hộp thư.',
+    });
   });
 
   async function verifyGoogleCredential(credential) {
@@ -291,7 +520,10 @@ export function createAuth(connection, options = {}) {
     if (existingEmail) {
       user = await User.findOneAndUpdate(
         { _id: existingEmail._id, [field]: { $exists: false } },
-        { $set: { [field]: identity.subject, displayName: existingEmail.displayName || identity.displayName } },
+        { $set: {
+          [field]: identity.subject,
+          displayName: existingEmail.displayName || identity.displayName,
+        } },
         { new: true },
       );
       if (user) return signInResponse(res, user, 200);
@@ -341,6 +573,39 @@ export function createAuth(connection, options = {}) {
     const user = await User.findByIdAndUpdate(req.auth.ownerId, { $set: { displayName } }, { new: true });
     if (!user) return fail(req, res, 404, 'NOT_FOUND', 'Không tìm thấy tài khoản.');
     res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+  });
+
+  router.post('/password/change', limitRecovery, requireAuth, async (req, res) => {
+    const body = req.body;
+    const currentPassword = body?.currentPassword;
+    const newPassword = body?.newPassword;
+    if (!body || Array.isArray(body) || Object.keys(body).length !== 2 ||
+        typeof currentPassword !== 'string' || !currentPassword.length || Buffer.byteLength(currentPassword) > 256 ||
+        typeof newPassword !== 'string' || [...newPassword].length < 8 || Buffer.byteLength(newPassword) > 256) {
+      return fail(req, res, 400, 'INVALID_INPUT', 'Mật khẩu hiện tại hoặc mật khẩu mới không hợp lệ. Mật khẩu mới cần ít nhất 8 ký tự.');
+    }
+    if (currentPassword === newPassword) {
+      return fail(req, res, 400, 'PASSWORD_UNCHANGED', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    }
+    const user = await User.findOne({ _id: req.auth.ownerId });
+    if (!user || !Buffer.isBuffer(user.salt) || !Buffer.isBuffer(user.passwordHash)) {
+      return fail(req, res, 409, 'PASSWORD_CHANGE_UNAVAILABLE', 'Tài khoản này chưa có mật khẩu để đổi.');
+    }
+    const currentHash = await derive(currentPassword, user.salt, 64);
+    if (!timingSafeEqual(user.passwordHash, currentHash)) {
+      return fail(req, res, 400, 'INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại không đúng.');
+    }
+    const salt = randomBytes(16);
+    const passwordHash = await derive(newPassword, salt, 64);
+    const changed = await User.updateOne(
+      { _id: user.id, passwordHash: user.passwordHash },
+      { $set: { salt, passwordHash } },
+    );
+    if (changed.modifiedCount !== 1) {
+      return fail(req, res, 409, 'PASSWORD_CHANGED_CONCURRENTLY', 'Mật khẩu đã được thay đổi ở nơi khác. Hãy đăng nhập lại.');
+    }
+    await Session.deleteMany({ userId: user.id, _id: { $ne: req.auth.sessionId } });
+    res.json({ status: 'changed', message: 'Đổi mật khẩu thành công.' });
   });
 
   async function requireAuth(req, res, next) {

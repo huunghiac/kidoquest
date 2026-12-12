@@ -46,11 +46,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoInk
+import com.example.kidoquest.theme.KidoQuestTheme
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -197,3 +199,16 @@ private fun cropRectFor(
 }
 
 private const val CROP_DIAMETER_FRACTION = 0.86f
+
+@Preview(name = "Cắt ảnh đại diện", showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun AvatarCropDialogPreview() {
+    val bitmap = remember {
+        Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.rgb(113, 174, 139))
+        }
+    }
+    KidoQuestTheme {
+        AvatarCropDialog(bitmap = bitmap, onDismiss = {}, onApply = {})
+    }
+}

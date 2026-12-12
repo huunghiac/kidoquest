@@ -3,6 +3,7 @@ package com.example.kidoquest.auth
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,6 +36,7 @@ class RegisterActivity : ComponentActivity() {
             KidoQuestTheme {
                 var isLoading by remember { mutableStateOf(false) }
                 var serverError by remember { mutableStateOf<String?>(null) }
+                var verificationPendingEmail by remember { mutableStateOf<String?>(null) }
                 val completeSocialLogin: (SocialProvider, String) -> Unit = { provider, credential ->
                     lifecycleScope.launch {
                         Log.i(authLogTag, "${provider.name} sign-in: sending credential to backend")
@@ -60,14 +62,57 @@ class RegisterActivity : ComponentActivity() {
                     onRegister = { name, email, password ->
                         isLoading = true
                         serverError = null
+                        verificationPendingEmail = null
                         lifecycleScope.launch {
                             when (val result = authRepository.signup(name, email, password)) {
                                 is AuthResult.Success -> AuthActions.openHome(this@RegisterActivity, result.session)
                                 is AuthResult.Error -> {
                                     isLoading = false
-                                    serverError = result.message
+                                    if (result.verificationPendingEmail != null) {
+                                        verificationPendingEmail = result.verificationPendingEmail
+                                    } else {
+                                        serverError = result.message
+                                    }
                                 }
                             }
+                        }
+                    },
+                    verificationPendingEmail = verificationPendingEmail,
+                    onVerifyEmail = { email, code ->
+                        isLoading = true
+                        serverError = null
+                        lifecycleScope.launch {
+                            authRepository.verifyEmail(email, code)
+                                .onSuccess {
+                                    Toast.makeText(
+                                        this@RegisterActivity,
+                                        "Email đã được xác minh. Bạn có thể đăng nhập.",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                    startActivity(
+                                        Intent(this@RegisterActivity, LoginActivity::class.java)
+                                            .putExtra(LoginActivity.EXTRA_VERIFIED_EMAIL, email),
+                                    )
+                                    finish()
+                                }
+                                .onFailure { serverError = it.message ?: "Mã không đúng hoặc đã hết hạn." }
+                            isLoading = false
+                        }
+                    },
+                    onResendVerification = { email ->
+                        isLoading = true
+                        serverError = null
+                        lifecycleScope.launch {
+                            authRepository.resendVerificationEmail(email)
+                                .onSuccess {
+                                    Toast.makeText(
+                                        this@RegisterActivity,
+                                        "Nếu tài khoản cần xác minh, mã mới sẽ được gửi đến email.",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                                .onFailure { serverError = it.message ?: "Chưa gửi lại được mã." }
+                            isLoading = false
                         }
                     },
                     onSocialLogin = { provider ->

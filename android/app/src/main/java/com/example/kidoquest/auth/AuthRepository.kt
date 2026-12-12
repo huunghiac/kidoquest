@@ -122,7 +122,11 @@ class RememberedCredentialsStore(private val prefs: SharedPreferences) {
 
 sealed interface AuthResult {
     data class Success(val session: AuthSession) : AuthResult
-    data class Error(val message: String, val unauthorized: Boolean = false) : AuthResult
+    data class Error(
+        val message: String,
+        val unauthorized: Boolean = false,
+        val verificationPendingEmail: String? = null,
+    ) : AuthResult
 }
 
 data class LogoutResult(
@@ -269,6 +273,42 @@ class AuthRepository(
         }
     }
 
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        expectedUserId: String,
+    ): Result<Unit> {
+        if (currentPassword.isEmpty() || currentPassword.toByteArray(Charsets.UTF_8).size > 256 ||
+            newPassword.codePointCount(0, newPassword.length) < 8 ||
+            newPassword.toByteArray(Charsets.UTF_8).size > 256
+        ) {
+            return Result.failure(IllegalArgumentException("Mật khẩu hiện tại hoặc mật khẩu mới không hợp lệ."))
+        }
+        if (currentPassword == newPassword) {
+            return Result.failure(IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại."))
+        }
+        if (baseUrl.isBlank()) return Result.failure(IOException("Máy chủ chưa được cấu hình."))
+        return try {
+            val response = authorizedRequest(
+                path = "/api/v1/auth/password/change",
+                method = "POST",
+                bodyJson = jsonObjectOf(
+                    "currentPassword" to currentPassword,
+                    "newPassword" to newPassword,
+                ),
+                expectedUserId = expectedUserId,
+            )
+            if (response.code in 200..299) Result.success(Unit)
+            else Result.failure(IllegalStateException(response.errorMessage ?: "Chưa đổi được mật khẩu."))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            Result.failure(IOException("Không kết nối được máy chủ để đổi mật khẩu."))
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Chưa đổi được mật khẩu."))
+        }
+    }
+
     suspend fun signup(displayName: String, email: String, password: String): AuthResult {
         val startedAt = System.nanoTime()
         Log.i(logTag, "Signup: request started")
@@ -280,10 +320,11 @@ class AuthRepository(
         val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
         when (result) {
             is AuthResult.Success -> Log.i(logTag, "Signup: succeeded in ${elapsedMs}ms; session saved")
-            is AuthResult.Error -> Log.w(
-                logTag,
-                "Signup: failed in ${elapsedMs}ms; unauthorized=${result.unauthorized}",
-            )
+            is AuthResult.Error -> if (result.verificationPendingEmail != null) {
+                Log.i(logTag, "Signup: email verification pending after ${elapsedMs}ms; no session issued")
+            } else {
+                Log.w(logTag, "Signup: failed in ${elapsedMs}ms; unauthorized=${result.unauthorized}")
+            }
         }
         return result
     }
@@ -296,6 +337,42 @@ class AuthRepository(
             bodyJson = jsonObjectOf("email" to normalizedEmail, "password" to password),
             displayName = preservedName,
         )
+    }
+
+    suspend fun requestPasswordReset(email: String): Result<Unit> = passwordRecoveryRequest(
+        path = "/api/v1/auth/password/forgot",
+        body = JSONObject().put("email", email.trim().lowercase()),
+    )
+
+    suspend fun resendVerificationEmail(email: String): Result<Unit> = passwordRecoveryRequest(
+        path = "/api/v1/auth/email/resend-verification",
+        body = JSONObject().put("email", email.trim().lowercase()),
+    )
+
+    suspend fun verifyEmail(email: String, code: String): Result<Unit> = passwordRecoveryRequest(
+        path = "/api/v1/auth/email/verify",
+        body = JSONObject().put("email", email.trim().lowercase()).put("code", code),
+    )
+
+    private suspend fun passwordRecoveryRequest(path: String, body: JSONObject): Result<Unit> {
+        if (baseUrl.isBlank()) return Result.failure(IOException("Máy chủ xác thực chưa được cấu hình."))
+        return try {
+            val response = transport.request(
+                url = baseUrl + path,
+                method = "POST",
+                bodyJson = body.toString(),
+            )
+            if (response.code in 200..299) Result.success(Unit)
+            else Result.failure(IllegalStateException(response.errorMessage ?: "Yêu cầu chưa hoàn tất."))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SocketTimeoutException) {
+            Result.failure(IOException("Máy chủ xác thực phản hồi quá lâu."))
+        } catch (_: IOException) {
+            Result.failure(IOException("Không kết nối được máy chủ xác thực."))
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException(error.message ?: "Yêu cầu chưa hoàn tất."))
+        }
     }
 
     suspend fun socialSignin(provider: SocialProvider, credential: String): AuthResult {
@@ -328,6 +405,14 @@ class AuthRepository(
                 method = "POST",
                 bodyJson = bodyJson,
             )
+            if (path == "/api/v1/auth/signup" && response.code == 202 &&
+                response.json?.optString("status") == "verification_required") {
+                val pendingEmail = response.json.optString("email").takeIf { it.isNotBlank() }
+                return AuthResult.Error(
+                    message = response.json.optString("message", "Hãy xác minh email để hoàn tất đăng ký."),
+                    verificationPendingEmail = pendingEmail,
+                )
+            }
             Log.i(logTag, "Authentication: response HTTP ${response.code}, errorCode=${response.errorCode ?: "none"}")
             val payload = response.authPayload
             if (response.code in 200..299 && payload?.userId != null && payload.email != null) {

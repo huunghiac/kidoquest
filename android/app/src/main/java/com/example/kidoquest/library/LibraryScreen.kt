@@ -11,16 +11,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,17 +85,41 @@ fun LibraryScreen(
     isLoading: Boolean = false,
     loadError: String? = null,
     archived: Boolean = false,
-    onToggleArchive: (() -> Unit)? = null,
     onSetArchived: (String) -> Unit = {},
     onLoadMore: (() -> Unit)? = null,
     onReload: () -> Unit = {},
+    favoriteIds: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val displayStories = stories ?: sampleLibraryStories()
     var searchText by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("all") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val searchQuery = searchText.trim()
     val visibleStories = displayStories.filter { story ->
-        story.title.contains(searchQuery, ignoreCase = true)
+        val themeLabel = when (story.themeId) { "forest" -> "rừng"; "fantasy" -> "kỳ ảo"; "galaxy" -> "vũ trụ"; else -> "" }
+        val goalLabel = when (story.goalId) {
+            "help" -> "giúp đỡ bạn bè"
+            "sharing" -> "sẻ chia"
+            "honesty" -> "trung thực"
+            "ask_help" -> "nhờ giúp đỡ"
+            else -> ""
+        }
+        val filterMatches = when {
+            selectedFilter == "all" -> true
+            selectedFilter.startsWith("theme:") -> story.themeId == selectedFilter.removePrefix("theme:")
+            selectedFilter.startsWith("goal:") -> story.goalId == selectedFilter.removePrefix("goal:")
+            selectedFilter.startsWith("custom:") -> {
+                val value = selectedFilter.removePrefix("custom:")
+                story.customTheme.equals(value, ignoreCase = true) || story.customGoal.equals(value, ignoreCase = true)
+            }
+            else -> true
+        }
+        filterMatches &&
+            (!favoritesOnly || story.id in favoriteIds) &&
+            (searchQuery.isBlank() || "${story.title} $themeLabel $goalLabel ${story.customTheme.orEmpty()} ${story.customGoal.orEmpty()}"
+                .contains(searchQuery, ignoreCase = true))
     }
 
     Scaffold(
@@ -118,13 +147,42 @@ fun LibraryScreen(
                 searchText = searchText,
                 onSearchTextChange = { searchText = it }
             )
-            if (onToggleArchive != null) {
-                TextButton(
-                    onClick = onToggleArchive,
-                    enabled = !isLoading,
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                ) {
-                    Text(if (archived) "Về hành trình đang hiện" else "Xem hành trình đã ẩn")
+            TextButton(
+                onClick = { favoritesOnly = !favoritesOnly },
+                enabled = !isLoading,
+                modifier = Modifier.align(Alignment.Start).padding(horizontal = 14.dp),
+            ) {
+                Icon(
+                    imageVector = if (favoritesOnly) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (favoritesOnly) MaterialTheme.colorScheme.error else KidoGreen,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (favoritesOnly) "Yêu thích" else "Yêu thích")
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val builtInFilters = listOf(
+                    "all" to "Tất cả",
+                    "theme:forest" to "Rừng",
+                    "theme:fantasy" to "Kỳ ảo",
+                    "theme:galaxy" to "Vũ trụ",
+                    "goal:help" to "Giúp đỡ bạn bè",
+                    "goal:sharing" to "Sẻ chia",
+                    "goal:honesty" to "Trung thực",
+                    "goal:ask_help" to "Nhờ giúp đỡ",
+                )
+                val customFilters = displayStories
+                    .flatMap { listOfNotNull(it.customTheme, it.customGoal) }
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .distinctBy { it.lowercase() }
+                    .map { "custom:${it.lowercase()}" to it }
+                val filters = builtInFilters + customFilters
+                filters.forEach { (id, label) ->
+                    FilterChip(selected = selectedFilter == id, onClick = { selectedFilter = id }, label = { Text(label) })
                 }
             }
             loadError?.let { message ->
@@ -142,13 +200,16 @@ fun LibraryScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     androidx.compose.material3.CircularProgressIndicator(color = KidoGreen)
                 }
-            } else if (visibleStories.isEmpty() && onLoadMore == null) {
+            } else if (visibleStories.isEmpty() &&
+                (onLoadMore == null || (favoritesOnly && favoriteIds.isEmpty()))
+            ) {
                 LibraryEmptyState(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     isSearchEmpty = searchQuery.isNotEmpty(),
                     archived = archived,
+                    favoritesEmpty = favoritesOnly && favoriteIds.isEmpty() && searchQuery.isBlank(),
                 )
             } else {
                 LazyColumn(
@@ -169,6 +230,8 @@ fun LibraryScreen(
                             onOpen = { onOpenStory(story.id) },
                             archived = archived,
                             onSetArchived = { onSetArchived(story.id) },
+                            isFavorite = story.id in favoriteIds,
+                            onToggleFavorite = { onToggleFavorite(story.id) },
                         )
                     }
                     if (onLoadMore != null) {
@@ -235,7 +298,6 @@ private fun LibraryHeader(
             value = searchText,
             onValueChange = onSearchTextChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.library_search_label)) },
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             leadingIcon = {
                 Icon(
@@ -262,6 +324,7 @@ private fun LibraryEmptyState(
     modifier: Modifier,
     isSearchEmpty: Boolean,
     archived: Boolean = false,
+    favoritesEmpty: Boolean = false,
 ) {
     Box(modifier.padding(20.dp), contentAlignment = Alignment.Center) {
         Card(
@@ -281,7 +344,7 @@ private fun LibraryEmptyState(
                     fontSize = 42.sp
                 )
                 Text(
-                    if (archived && !isSearchEmpty) "Chưa có hành trình đã ẩn" else stringResource(
+                    if (favoritesEmpty) "Chưa có truyện yêu thích" else if (archived && !isSearchEmpty) "Chưa có hành trình đã ẩn" else stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results_title
                         else R.string.library_empty_title
                     ),
@@ -289,8 +352,8 @@ private fun LibraryEmptyState(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                if (!archived || isSearchEmpty) Text(
-                    stringResource(
+                if (!archived || isSearchEmpty || favoritesEmpty) Text(
+                    if (favoritesEmpty) "Chạm biểu tượng trái tim trên một hành trình để lưu truyện yêu thích trên thiết bị này." else stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results
                         else R.string.library_empty_state
                     ),
@@ -309,6 +372,8 @@ private fun LibraryStoryCard(
     onOpen: () -> Unit,
     archived: Boolean,
     onSetArchived: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val optionsDescription = stringResource(R.string.library_options_description)
@@ -353,6 +418,13 @@ private fun LibraryStoryCard(
                         stringResource(R.string.library_saved_session),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Bỏ khỏi yêu thích" else "Thêm vào yêu thích",
+                        tint = KidoGreen,
                     )
                 }
                 Box {
@@ -412,7 +484,6 @@ internal fun LibraryScreenPreview() {
             onHome = {},
             onOpenStory = { _ -> },
             onProfile = {},
-            onToggleArchive = {},
             onLoadMore = {},
         )
     }

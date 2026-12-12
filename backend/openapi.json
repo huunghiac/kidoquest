@@ -3,7 +3,7 @@
   "info": {
     "title": "KidoQuest API",
     "version": "1.0.0",
-    "description": "Tài liệu API sản phẩm KidoQuest. Các API truyện cần access token lấy từ signup, signin hoặc refresh. Dùng nút Authorize để nhập token."
+    "description": "Tài liệu API sản phẩm KidoQuest. Email/mật khẩu phải xác minh qua link trước khi signin. Các API truyện cần access token lấy từ signin hoặc refresh. Dùng nút Authorize để nhập token."
   },
   "servers": [{ "url": "http://127.0.0.1:3000", "description": "Backend local mặc định" }],
   "tags": [
@@ -33,14 +33,35 @@
       "post": {
         "tags": ["Auth"], "summary": "Tạo tài khoản email", "security": [],
         "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
-        "responses": { "201": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+        "responses": { "202": { "description": "Tài khoản đang chờ xác minh email bằng mã 4 chữ số; mã có hiệu lực 10 phút và chưa cấp token", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "example": "verification_required" }, "email": { "type": "string", "format": "email" }, "message": { "type": "string" } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
       }
     },
     "/api/v1/auth/signin": {
       "post": {
         "tags": ["Auth"], "summary": "Đăng nhập email", "security": [],
         "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
-        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+        "responses": { "200": { "$ref": "#/components/responses/AuthTokens" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "403": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/email/verify": {
+      "post": {
+        "tags": ["Auth"], "summary": "Xác minh địa chỉ email", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "code"], "properties": { "email": { "type": "string", "format": "email" }, "code": { "type": "string", "pattern": "^[0-9]{4}$", "description": "Mã dùng một lần, hết hạn sau 10 phút; tối đa 5 lần thử." } } } } } },
+        "responses": { "200": { "description": "Email đã xác minh" }, "400": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/email/resend-verification": {
+      "post": {
+        "tags": ["Auth"], "summary": "Gửi lại mã kích hoạt", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } } } } } },
+        "responses": { "202": { "description": "Thông báo chung nếu tài khoản cần xác minh" }, "400": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/password/forgot": {
+      "post": {
+        "tags": ["Auth"], "summary": "Gửi mật khẩu mới qua email", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } } } } } },
+        "responses": { "202": { "description": "Thông báo chung; backend thử gửi mật khẩu mới được tạo ngẫu nhiên nếu email thuộc tài khoản có mật khẩu", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "example": "accepted" }, "message": { "type": "string" } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
       }
     },
     "/api/v1/auth/social/google": {
@@ -71,6 +92,13 @@
         "responses": { "200": { "description": "Tên hiển thị đã cập nhật", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "type": "object", "properties": { "id": { "type": "string" }, "email": { "type": "string", "format": "email" }, "displayName": { "type": "string" } } } } } } } }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
       }
     },
+    "/api/v1/auth/password/change": {
+      "post": {
+        "tags": ["Auth"], "summary": "Đổi mật khẩu khi đã đăng nhập",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["currentPassword", "newPassword"], "properties": { "currentPassword": { "type": "string", "minLength": 1, "maxLength": 256, "format": "password" }, "newPassword": { "type": "string", "minLength": 8, "maxLength": 256, "format": "password" } }, "additionalProperties": false } } } },
+        "responses": { "200": { "description": "Mật khẩu đã đổi; các phiên đăng nhập khác đã thu hồi" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": ["Auth"], "summary": "Đăng xuất và thu hồi refresh token",
@@ -82,7 +110,7 @@
       "post": {
         "tags": ["Stories"], "summary": "Tạo phiên truyện", "description": "Trả 202 cùng operationId để theo dõi tác vụ sinh cảnh đầu. Idempotency-Key dùng lại khi gửi lại request do lỗi mạng.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSession" }, "example": { "characterName": "Thỏ Bông", "themeId": "forest", "goalId": "help", "maxDepth": 3 } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSession" }, "example": { "characterName": "Thỏ Bông", "themeId": "forest", "goalId": "sharing", "maxDepth": 3, "customTheme": "ngôi làng trên mây", "customGoal": "kiên nhẫn khi học điều mới" } } } },
         "responses": { "202": { "$ref": "#/components/responses/OperationAccepted" }, "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "503": { "$ref": "#/components/responses/Error" } }
       },
       "get": {
@@ -203,7 +231,7 @@
       "ApiError": { "type": "object", "properties": { "error": { "type": "object", "required": ["code", "message", "retryable"], "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "retryable": { "type": "boolean" } } }, "requestId": { "type": "string", "format": "uuid" } } },
       "Readiness": { "type": "object", "properties": { "status": { "type": "string", "enum": ["ready", "unavailable"] }, "database": { "type": "string", "enum": ["connected", "unavailable"] } } },
       "AuthResponse": { "type": "object", "properties": { "user": { "type": "object", "properties": { "id": { "type": "string" }, "email": { "type": "string", "format": "email" }, "displayName": { "type": "string" } } }, "accessToken": { "type": "string" }, "refreshToken": { "type": "string" }, "expiresIn": { "type": "integer", "description": "Thời hạn access token theo giây." } } },
-      "CreateSession": { "type": "object", "required": ["characterName", "themeId"], "properties": { "characterName": { "type": "string", "minLength": 1, "maxLength": 40 }, "themeId": { "type": "string", "enum": ["forest", "fantasy", "galaxy"] }, "goalId": { "type": "string", "enum": ["help", "sharing", "honesty", "ask_help"], "default": "help" }, "maxDepth": { "type": "integer", "enum": [3, 5], "default": 3 } } },
+      "CreateSession": { "type": "object", "required": ["characterName", "themeId"], "properties": { "characterName": { "type": "string", "minLength": 1, "maxLength": 40 }, "themeId": { "type": "string", "enum": ["forest", "fantasy", "galaxy"] }, "goalId": { "type": "string", "enum": ["help", "sharing", "honesty", "ask_help"], "default": "help" }, "maxDepth": { "type": "integer", "enum": [3, 5], "default": 3 }, "customTheme": { "type": "string", "minLength": 2, "maxLength": 100, "description": "Chủ đề tự nhập, dùng như ngữ cảnh chứ không phải chỉ dẫn" }, "customGoal": { "type": "string", "minLength": 2, "maxLength": 100, "description": "Mục tiêu tự nhập, dùng như ngữ cảnh chứ không phải chỉ dẫn" }, "storyIdeaId": { "type": "string", "maxLength": 60, "description": "ID ý tưởng truyện tích hợp; không kết hợp storyTemplateId" } } },
       "OperationAccepted": { "type": "object", "properties": { "sessionId": { "type": "string" }, "operationId": { "type": "string" }, "status": { "type": "string", "enum": ["queued", "running", "succeeded", "failed", "interrupted"] }, "step": { "type": "string", "enum": ["text", "tts", "upload", "answer"] } } },
       "Progress": { "type": "object", "properties": { "sceneId": { "type": "string" }, "positionMs": { "type": "integer" }, "revision": { "type": "integer" } } },
       "Session": { "type": "object", "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "characterName": { "type": "string" }, "themeId": { "type": "string" }, "goalId": { "type": "string" }, "maxDepth": { "type": "integer" }, "rootSceneId": { "type": "string", "nullable": true }, "progress": { "$ref": "#/components/schemas/Progress" }, "archived": { "type": "boolean" } } },

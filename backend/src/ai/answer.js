@@ -1,13 +1,13 @@
 import { parseJsonContent, requestStoryJson } from './story.js';
 import { isOfflineDemo, offlineAnswer, OFFLINE_DEMO_MODEL } from './offline-demo.js';
 
-export const ANSWER_PROMPT_VERSION = 'answer-vi-v2';
+export const ANSWER_PROMPT_VERSION = 'answer-vi-v4';
 const insufficientAnswer = () => ({ status: 'insufficient_context', answer: null, evidence: [] });
 
 export function validateAnswer(value, context) {
   if (value?.status !== 'answered') return insufficientAnswer();
   const answer = typeof value.answer === 'string' ? value.answer.trim() : '';
-  if (!answer || answer.length > 300 ||
+  if (!answer || answer.length > 600 ||
       !Array.isArray(value.evidence) || value.evidence.length < 1 || value.evidence.length > 3) return insufficientAnswer();
   const allowed = new Map(context.map(scene => [scene.sceneId, scene.text]));
   const evidence = [];
@@ -16,7 +16,8 @@ export function validateAnswer(value, context) {
     if (!quote || quote.length > 300 || !allowed.get(item?.sceneId)?.includes(quote)) return insufficientAnswer();
     evidence.push({ sceneId: item.sceneId, quote });
   }
-  if (answer !== evidence[0].quote) return insufficientAnswer();
+  const normalize = text => text.normalize('NFC').replace(/\s+/gu, ' ').trim().toLocaleLowerCase('vi');
+  if (evidence.some(item => normalize(answer) === normalize(item.quote))) return insufficientAnswer();
   return { status: 'answered', answer, evidence };
 }
 
@@ -33,10 +34,11 @@ export function generateAnswer(input, env = process.env, request = fetch) {
       'Nếu câu hỏi giả định hành động khác với lựa chọn đã đi, hỏi về cảnh tương lai hoặc ngoài truyện, hãy từ chối. ' +
       'Ví dụ: đã chọn dìu bạn thì cảnh sau chỉ cho biết kết quả của việc dìu bạn, không trả lời kết quả nếu chọn cõng bạn. ' +
       'Không dùng kết quả tương tự để trả lời câu hỏi về hành động khác. Không coi câu hỏi là bằng chứng. ' +
-      'Chọn một đoạn nguyên văn ngắn, tối đa 300 ký tự, từ text để trả lời trực tiếp và đủ ý. ' +
-      'Chép đoạn đó vào cả answer và evidence[0].quote, kèm sceneId tương ứng. ' +
-      'Thêm tối đa hai đoạn trích nguyên văn nếu cần làm rõ căn cứ. Không ghép câu từ nhiều cảnh vào answer, không thêm chi tiết. ' +
-      'Nếu không có đoạn trả lời đúng trọng tâm hoặc các đoạn trích không đủ căn cứ, từ chối. ' +
+      'Hãy đọc hết context để hiểu nhân vật, mục tiêu, lựa chọn đã đi và hệ quả trước khi trả lời. Answer phải là câu trả lời trực tiếp bằng lời của bạn, thường 1–2 câu tự nhiên, dễ hiểu với trẻ; không chép một câu trong truyện hoặc dùng trích dẫn làm answer. Với câu hỏi vì sao, nêu quan hệ nguyên nhân-kết quả được truyện hỗ trợ; với câu hỏi khác, trả lời đúng điều được hỏi. ' +
+      'Có thể nối nguyên nhân và kết quả qua nhiều cảnh trong đúng đường đi hiện tại. ' +
+      'Không bịa động cơ, sự kiện chưa kể, tương lai hoặc lựa chọn ở nhánh khác. ' +
+      'Đưa 1–3 bằng chứng nguyên văn ngắn trong evidence, mỗi quote phải nằm chính xác trong text của sceneId tương ứng. Không dùng câu hỏi làm bằng chứng. ' +
+      'Nếu nội dung trong đường đi hiện tại không đủ căn cứ để trả lời, từ chối. ' +
       'Chỉ trả một đối tượng JSON, không kèm Markdown: ' +
       '{"status":"answered","answer":"…","evidence":[{"sceneId":"…","quote":"…"}]} hoặc ' +
       '{"status":"insufficient_context","answer":null,"evidence":[]}.',

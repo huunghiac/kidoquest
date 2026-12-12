@@ -72,6 +72,7 @@ fun WhyQuestionSheetContent(
     modifier: Modifier = Modifier,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    var expandedEvidence by rememberSaveable { mutableStateOf(setOf<String>()) }
     Surface(
         modifier = modifier.fillMaxWidth().imePadding(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -138,24 +139,36 @@ fun WhyQuestionSheetContent(
                                 WhyAnswerStatus.ANSWERED -> {
                                     Text(item.answer.orEmpty(), color = KidoInk, style = MaterialTheme.typography.bodyMedium)
                                     if (!item.evidenceQuote.isNullOrBlank()) {
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = MaterialTheme.shapes.small,
-                                            color = KidoBlueLight,
+                                        val evidenceKey = item.question
+                                        TextButton(
+                                            onClick = {
+                                                expandedEvidence = if (evidenceKey in expandedEvidence) expandedEvidence - evidenceKey
+                                                else expandedEvidence + evidenceKey
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
                                         ) {
-                                            Column(modifier = Modifier.padding(10.dp)) {
-                                                Text(
-                                                    text = item.evidenceSceneLabel ?: stringResource(R.string.story_why_evidence_label),
-                                                    color = KidoBlueDark,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                                Text(
-                                                    text = "“${item.evidenceQuote}”",
-                                                    color = KidoInk,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontStyle = FontStyle.Italic,
-                                                )
+                                            Text(if (evidenceKey in expandedEvidence) "Ẩn câu trích làm căn cứ" else "Xem câu trích làm căn cứ")
+                                        }
+                                        if (evidenceKey in expandedEvidence) {
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = MaterialTheme.shapes.small,
+                                                color = KidoBlueLight,
+                                            ) {
+                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                    Text(
+                                                        text = item.evidenceSceneLabel ?: stringResource(R.string.story_why_evidence_label),
+                                                        color = KidoBlueDark,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                    Text(
+                                                        text = "“${item.evidenceQuote}”",
+                                                        color = KidoInk,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontStyle = FontStyle.Italic,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -209,7 +222,13 @@ fun WhyQuestionSheetContent(
                     shape = MaterialTheme.shapes.medium,
                 )
                 Button(
-                    onClick = { onSubmitQuestion(draft.trim()) },
+                    onClick = {
+                        val question = draft.trim()
+                        if (question.isNotEmpty() && !isSubmitting) {
+                            draft = ""
+                            onSubmitQuestion(question)
+                        }
+                    },
                     enabled = !isSubmitting && draft.isNotBlank(),
                     modifier = Modifier.size(52.dp),
                     shape = CircleShape,
@@ -226,7 +245,7 @@ fun WhyQuestionSheetContent(
     }
 }
 
-@Preview(name = "Sheet Hỏi Vì sao? đủ trạng thái", showBackground = true)
+@Preview(name = "Sheet Hỏi và đáp · đủ trạng thái", showBackground = true)
 @Composable
 fun WhyQuestionSheetPreview() {
     KidoQuestTheme {
@@ -252,7 +271,7 @@ fun WhyQuestionSheetPreview() {
     }
 }
 
-@Preview(name = "Sheet Hỏi Vì sao? (đang tìm & lỗi)", showBackground = true, fontScale = 1.5f)
+@Preview(name = "Sheet Hỏi và đáp · đang tìm và lỗi", showBackground = true, fontScale = 1.5f)
 @Composable
 private fun WhyQuestionSheetLoadingErrorPreview() {
     KidoQuestTheme {

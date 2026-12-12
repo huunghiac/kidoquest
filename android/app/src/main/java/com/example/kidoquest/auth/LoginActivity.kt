@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 class LoginActivity : ComponentActivity() {
     private val authLogTag = "KidoQuestAuth"
     private val callbackManager = CallbackManager.Factory.create()
+    companion object {
+        const val EXTRA_VERIFIED_EMAIL = "extra_verified_email"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,13 +81,15 @@ class LoginActivity : ComponentActivity() {
                 }
 
                 LoginScreen(
-                    initialEmail = rememberedCredentials?.email.orEmpty(),
+                    initialEmail = rememberedCredentials?.email
+                        ?: intent.getStringExtra(EXTRA_VERIFIED_EMAIL).orEmpty(),
                     initialPassword = rememberedCredentials?.password.orEmpty(),
                     initialRememberPassword = rememberedCredentials != null,
                     onOpenRegister = {
                         startActivity(Intent(this, RegisterActivity::class.java))
                         finish()
                     },
+                    onForgotPassword = { startActivity(Intent(this, ForgotPasswordActivity::class.java)) },
                     onLogin = { email, password, rememberPassword ->
                         isLoading = true
                         serverError = null

@@ -12,6 +12,9 @@ export function createStoryModels(connection) {
     ownerId: id, characterName: { ...string, maxlength: 40 },
     themeId: { ...string, enum: ['forest', 'fantasy', 'galaxy'] },
     goalId: { ...string, default: 'help' },
+    customTheme: { type: String, default: null, maxlength: 100 },
+    customGoal: { type: String, default: null, maxlength: 100 },
+    storyIdeaId: { type: String, default: null, maxlength: 60 },
     maxDepth: { type: Number, enum: [3, 5], default: 3 },
     title: { ...string, maxlength: 72 }, rootSceneId: optionalId, archived: { type: Boolean, default: false },
     progress: {
@@ -72,7 +75,8 @@ export function createStoryModels(connection) {
     step: { ...string, enum: ['text', 'tts', 'upload', 'answer'] },
     attempt: { type: Number, min: 1, max: 3, default: 1, validate: Number.isInteger },
     openingInput: { type: new Schema({
-      characterName: String, themeId: String, goalId: String, maxDepth: Number, storyTemplateId: String,
+      characterName: String, themeId: String, goalId: String, customTheme: String, customGoal: String,
+      storyIdeaId: String, maxDepth: Number, storyTemplateId: String,
     }, { _id: false }), default: undefined },
     questionInput: { type: new Schema({ sceneId: id, question: { ...string, maxlength: 300 } }, { _id: false }),
       required() { return this.kind === 'answer_question'; } },

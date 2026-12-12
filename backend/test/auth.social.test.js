@@ -7,10 +7,19 @@ import { createAuth } from '../src/auth.js';
 function fakeConnection() {
   const users = [];
   const sessions = [];
+  const verifications = [];
+  const matches = (document, query) => Object.entries(query).every(([key, value]) => {
+    if (value && typeof value === 'object' && '$exists' in value) {
+      return (document[key] !== undefined) === value.$exists;
+    }
+    if (value && typeof value === 'object' && '$gt' in value) return document[key] > value.$gt;
+    if (value && typeof value === 'object' && '$lt' in value) return document[key] < value.$lt;
+    return document[key] === value;
+  });
   const User = {
     async createIndexes() {},
     async findOne(query) {
-      return users.find(user => Object.entries(query).every(([key, value]) => user[key] === value)) ?? null;
+      return users.find(user => matches(user, query)) ?? null;
     },
     async findOneAndUpdate(query, update) {
       const field = Object.keys(update.$set).find(key => key === 'googleSub' || key === 'facebookId');
@@ -31,6 +40,18 @@ function fakeConnection() {
       users.push(user);
       return user;
     },
+    async updateOne(query, update) {
+      const user = users.find(candidate => matches(candidate, query));
+      if (!user) return { matchedCount: 0, modifiedCount: 0 };
+      Object.assign(user, update.$set);
+      return { matchedCount: 1, modifiedCount: 1 };
+    },
+    async deleteOne(query) {
+      const index = users.findIndex(candidate => matches(candidate, query));
+      if (index < 0) return { deletedCount: 0 };
+      users.splice(index, 1);
+      return { deletedCount: 1 };
+    },
   };
   const Session = {
     async create(fields) {
@@ -38,16 +59,60 @@ function fakeConnection() {
     },
     async createIndexes() {},
   };
+  const EmailVerification = {
+    async createIndexes() {},
+    async create(fields) {
+      const id = `verification-${verifications.length + 1}`;
+      const verification = { _id: id, id, ...fields };
+      verifications.push(verification);
+      return verification;
+    },
+    async findOne(query) {
+      return verifications.find(item => matches(item, query)) ?? null;
+    },
+    async deleteMany(query) {
+      const remaining = verifications.filter(item => !matches(item, query));
+      const deletedCount = verifications.length - remaining.length;
+      verifications.splice(0, verifications.length, ...remaining);
+      return { deletedCount };
+    },
+    async deleteOne(query) {
+      const index = verifications.findIndex(item => matches(item, query));
+      if (index < 0) return { deletedCount: 0 };
+      verifications.splice(index, 1);
+      return { deletedCount: 1 };
+    },
+    async updateOne(query, update) {
+      const verification = verifications.find(item => matches(item, query));
+      if (!verification) return { matchedCount: 0, modifiedCount: 0 };
+      for (const [field, amount] of Object.entries(update.$inc ?? {})) {
+        verification[field] = (verification[field] ?? 0) + amount;
+      }
+      return { matchedCount: 1, modifiedCount: 1 };
+    },
+    async findOneAndDelete(query) {
+      const index = verifications.findIndex(item => matches(item, query));
+      if (index < 0) return null;
+      return verifications.splice(index, 1)[0];
+    },
+  };
   return {
-    connection: { readyState: 1, models: { AuthUser: User, AuthSession: Session } },
+    connection: { readyState: 1, models: {
+      AuthUser: User,
+      AuthSession: Session,
+      AuthEmailVerification: EmailVerification,
+    } },
     users,
     sessions,
+    verifications,
   };
 }
 
 test('social sign-in verifies provider credentials, creates sessions and rejects email conflicts', async () => {
   const { connection, users, sessions } = fakeConnection();
+  const verificationEmails = [];
   const auth = createAuth(connection, {
+    sendEmailVerification: async message => verificationEmails.push(message),
     googleCredentialVerifier: async credential => {
       if (credential === 'google-valid') {
         return { subject: 'google-sub', email: ' Google@example.com ', displayName: 'Google User' };
@@ -90,10 +155,26 @@ test('social sign-in verifies provider credentials, creates sessions and rejects
     const emailSignup = await post('/signup', {
       email: 'linked@example.com', password: 'a-valid-password',
     });
-    const emailUser = await emailSignup.json();
+    assert.equal(emailSignup.status, 202);
+    const pending = await emailSignup.json();
+    assert.equal(pending.status, 'verification_required');
+    assert.equal((await post('/signin', { email: pending.email, password: 'a-valid-password' })).status, 403);
+    const verificationCode = verificationEmails[0].code;
+    assert.match(verificationCode, /^\d{4}$/);
+    const verified = await post('/email/verify', {
+      email: pending.email,
+      code: verificationCode,
+    });
+    assert.equal(verified.status, 200);
+    assert.equal((await post('/email/verify', {
+      email: pending.email,
+      code: verificationCode,
+    })).status, 400);
+    const emailUser = users.find(user => user.email === pending.email);
+    assert.equal(emailUser.emailVerified, true);
     const linkedGoogle = await post('/social/google', { credential: 'google-link' });
     assert.equal(linkedGoogle.status, 200);
-    assert.equal((await linkedGoogle.json()).user.id, emailUser.user.id);
+    assert.equal((await linkedGoogle.json()).user.id, emailUser.id);
 
     const facebookSignup = await post('/social/facebook', { credential: 'facebook-valid' });
     assert.equal(facebookSignup.status, 201);
@@ -102,7 +183,7 @@ test('social sign-in verifies provider credentials, creates sessions and rejects
     assert.equal((await post('/social/facebook', { credential: 'facebook-collision' })).status, 409);
     assert.equal((await post('/social/facebook', { credential: 'x'.repeat(3073) })).status, 400);
     assert.equal(users.length, 3);
-    assert.equal(sessions.length, 6);
+    assert.equal(sessions.length, 5);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

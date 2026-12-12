@@ -29,15 +29,28 @@ import com.example.kidoquest.ui.configureKidoSystemBars
 
 class CreateStoryActivity : ComponentActivity() {
     private val story by viewModels<PilotStoryViewModel>()
+    private var initialIdeaId: String? = null
+    private var favoriteIds by mutableStateOf<Set<String>>(emptySet())
+    private var favoritesOwner = "guest"
     companion object {
         const val EXTRA_SESSION_ID = "extra_session_id"
         const val EXTRA_TEMPLATE_ID = "extra_template_id"
+        const val EXTRA_STORY_IDEA_ID = "extra_story_idea_id"
     }
+
+    override fun onResume() {
+        super.onResume()
+        favoritesOwner = AuthSessionStore(this).read()?.userId ?: "guest"
+        favoriteIds = getSharedPreferences("library_local_favorites", MODE_PRIVATE)
+            .getStringSet("user_$favoritesOwner", emptySet()).orEmpty().toSet()
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         configureKidoSystemBars()
+        initialIdeaId = intent.getStringExtra(EXTRA_STORY_IDEA_ID)?.takeIf { it.isNotBlank() }
         if (savedInstanceState == null) {
             val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)?.takeIf { it.isNotBlank() }
             val templateId = intent.getStringExtra(EXTRA_TEMPLATE_ID)?.takeIf { it.isNotBlank() }
@@ -95,6 +108,10 @@ class CreateStoryActivity : ComponentActivity() {
                         rootSceneId = current.rootSceneId.orEmpty(),
                         currentSceneId = current.sceneId.orEmpty(),
                         scenes = current.scenes,
+                        accountId = current.accountId,
+                        sessionId = current.sessionId,
+                        progressRevision = current.progressRevision,
+                        usesAccount = current.usesAccount,
                         onBack = { showJourney = false },
                         onOpenScene = { sceneId ->
                             story.openSavedScene(sceneId)
@@ -117,17 +134,29 @@ class CreateStoryActivity : ComponentActivity() {
                         onBack = { finish() },
                         onRetry = story::retry,
                         onChoose = story::choose,
+                        onAutoPlayStarted = story::onAutoPlayStarted,
                         onOpenParent = story::openParent,
                         onOpenJourney = { showJourney = true },
                         onOpenWhy = { showWhy = true },
                         onSessionExpired = {
                             AuthActions.openLogin(this@CreateStoryActivity, sessionExpired = true, expectedUserId = current.accountId)
                         },
+                        isFavorite = current.sessionId in favoriteIds,
+                        onToggleFavorite = {
+                            current.sessionId?.let { sessionId ->
+                                val updated = favoriteIds.toMutableSet()
+                                if (!updated.add(sessionId)) updated.remove(sessionId)
+                                favoriteIds = updated
+                                getSharedPreferences("library_local_favorites", MODE_PRIVATE)
+                                    .edit().putStringSet("user_$favoritesOwner", updated.toSet()).apply()
+                            }
+                        },
                     )
                 } else {
                     CreateStoryScreen(
+                        initialIdeaId = initialIdeaId,
                         onBack = { finish() },
-                        onCreate = { name, topic, goal, length ->
+                        onCreate = { name, topic, goal, length, customTopic, customGoal, ideaId ->
                             val theme = when (topic) {
                                 R.string.topic_forest -> "forest"
                                 R.string.topic_fantasy -> "fantasy"
@@ -135,6 +164,7 @@ class CreateStoryActivity : ComponentActivity() {
                                 else -> null
                             }
                             val goalId = when (goal) {
+                                R.string.story_goal_help_friends -> "help"
                                 R.string.story_goal_sharing -> "sharing"
                                 R.string.story_goal_honesty -> "honesty"
                                 R.string.story_goal_ask_help -> "ask_help"
@@ -146,7 +176,12 @@ class CreateStoryActivity : ComponentActivity() {
                                 AuthSessionStore(this).read() == null ->
                                     AuthActions.openLogin(this, sessionExpired = true)
                                 theme != null && goalId != null ->
-                                    story.create(name, theme, maxDepth = length, goalId = goalId)
+                                    story.create(
+                                        name, theme, maxDepth = length, goalId = goalId,
+                                        customTheme = customTopic,
+                                        customGoal = customGoal,
+                                        storyIdeaId = ideaId,
+                                    )
                                 else ->
                                     Toast.makeText(this, R.string.story_setup_not_supported, Toast.LENGTH_LONG).show()
                             }

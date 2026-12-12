@@ -193,8 +193,8 @@
 <string name="story_scene_continue_party">Rùa con tiếp tục đi đến bữa tiệc. Trên đường, Rùa vẫn nghĩ về Sóc và tự hỏi liệu mình có thể quay lại giúp bạn hay không. Rùa quyết định kể với các bạn ở bữa tiệc để cùng tìm cách giúp Sóc.</string>
 <string name="story_view_journey">Xem hành trình</string>
 <string name="story_journey_short">Hành trình</string>
-<string name="story_why_button">Vì sao?</string>
-<string name="story_why_title">Hỏi “Vì sao?”</string>
+<string name="story_why_button">Hỏi và đáp</string>
+<string name="story_why_title">Hỏi và đáp</string>
 <string name="story_why_demo_notice">Bản minh họa · chưa kết nối AI</string>
 <string name="story_why_question_label">Câu hỏi của bé</string>
 <string name="story_why_question_hint">Bạn muốn hỏi gì?</string>

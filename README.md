@@ -2,6 +2,10 @@
 
 Ứng dụng Android nghe truyện tương tác bằng AI: chọn hành động, khám phá các nhánh và hỏi đáp dựa trên nội dung câu chuyện.
 
+## Chạy trên máy mới
+
+Làm theo [hướng dẫn cài đặt và chạy trên máy khác](docs/SETUP.md). Hướng dẫn có cả demo cục bộ không dùng AI cloud và demo kết nối MongoDB/9Router/Azure thật, kèm cấu hình Android Emulator hoặc điện thoại USB. Mỗi máy cần tự tạo `backend/.env` và cấu hình credential riêng; không dùng/copy file `.env` hay `android/local.properties` từ máy khác.
+
 ## Trạng thái và bắt đầu
 
 Phần E Android (KQ-019–KQ-028) đã triển khai và kiểm chứng trên Pixel_8 AVD. Bằng chứng playback nền/audio focus, tiếp tục đúng vị trí sau force-stop, thư viện và UI được ghi trong [checklist tích hợp](docs/integration-checks.md); trạng thái đầy đủ nằm ở [bảng task](TASKS_KidoQuest.md).
@@ -12,6 +16,7 @@ Các hạng mục còn mở về máy thật/LAN, nghiệm thu toàn sản phẩ
 
 ## Tài liệu
 
+- [Cài đặt và chạy trên máy mới](docs/SETUP.md)
 - [Kế hoạch triển khai](PLAN_KidoQuest.md)
 - [Checklist công việc](TASKS_KidoQuest.md)
 - [Ca kiểm thử tích hợp và chuẩn bị nghiệm thu](docs/integration-checks.md)
@@ -33,20 +38,20 @@ Các hạng mục còn mở về máy thật/LAN, nghiệm thu toàn sản phẩ
 2. Trong PowerShell trên máy tính, kiểm tra điện thoại đã được ADB nhận. Trạng thái thiết bị cần là `device` (nếu là `unauthorized`, mở khóa điện thoại và chấp nhận lời nhắc):
 
    ```powershell
-   & "C:\Users\LENOVO\AppData\Local\Android\Sdk\platform-tools\adb.exe" devices
+   adb devices
    ```
 
 3. Tạo đường chuyển tiếp cổng USB để app trên điện thoại gọi backend đang chạy trên máy tính bằng `127.0.0.1:3000`:
 
    ```powershell
-   & "C:\Users\LENOVO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
+   adb reverse tcp:3000 tcp:3000
    ```
 
-   Hai lệnh trên dùng đường dẫn SDK của máy LENOVO trong nhóm; nếu máy khác cài Android SDK ở nơi khác, thay bằng `adb.exe` trong thư mục `platform-tools` của SDK đó. Chạy lại `adb reverse` sau khi rút cáp, khởi động lại điện thoại hoặc ADB.
+   Chạy lệnh trong Terminal Android Studio hoặc dùng `adb.exe` trong thư mục `platform-tools` của Android SDK. Chạy lại `adb reverse` sau khi rút cáp, khởi động lại điện thoại hoặc ADB.
 4. Trong `%USERPROFILE%\.gradle\gradle.properties`, đặt `kidoquestApiUrl=http://127.0.0.1:3000`, rồi Sync Gradle trong Android Studio. Chọn điện thoại thật làm thiết bị đích và bấm **Run**. Khi chuyển lại emulator, đổi giá trị thành `http://10.0.2.2:3000`, Sync Gradle và không cần `adb reverse`.
 
 [Hợp đồng API](docs/api.md) mô tả luồng sản phẩm và có dữ liệu mẫu cho Compose Preview.
 
-Đăng nhập Google/Facebook cần tạo OAuth apps và cấu hình riêng theo [hướng dẫn xác thực](docs/api.md#xác-thực-đã-triển-khai-kq-005). Không cấu hình thì hai nút báo trạng thái chưa sẵn sàng; email/mật khẩu vẫn dùng bình thường. Không đưa Facebook App Secret vào Android hoặc Git.
+Đăng nhập Google/Facebook cần tạo OAuth apps và cấu hình riêng theo [hướng dẫn xác thực](docs/api.md#xác-thực-đã-triển-khai-kq-005). Không cấu hình thì hai nút báo trạng thái chưa sẵn sàng. Đăng ký email/mật khẩu cần SMTP để gửi mã kích hoạt; tài khoản chờ kích hoạt chưa đăng nhập được. Không đưa Facebook App Secret vào Android hoặc Git.
 
 Thư mục `tk/` chứa tài liệu và mã tham khảo cục bộ, được bỏ qua bởi Git. Các tài liệu này không nằm trong bản clone của repository KidoQuest.

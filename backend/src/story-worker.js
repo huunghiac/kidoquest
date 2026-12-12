@@ -139,10 +139,10 @@ export function createStoryWorker({ StorySession, StoryScene, GenerationOperatio
         const depth = parent.depth + 1;
         const isEnding = depth === session.maxDepth;
         const history = await branchContext(session, parent, sourceChoiceId);
-        const { characterName, themeId, goalId, maxDepth } = session;
+        const { characterName, themeId, goalId, customTheme, customGoal, maxDepth, storyIdeaId } = session;
         const { output, result: story } = await trackUsage(AiUsage, job,
           { kind: 'branch', promptVersion: BRANCH_PROMPT_VERSION },
-          () => generateNext({ characterName, themeId, goalId, maxDepth, depth, isEnding, history }),
+          () => generateNext({ characterName, themeId, goalId, customTheme, customGoal, storyIdeaId, maxDepth, depth, isEnding, history }),
           output => ({ result: parseBranchScene(JSON.stringify(output.scene), isEnding) }));
         if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
         scene = await StoryScene.create({

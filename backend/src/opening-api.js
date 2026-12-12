@@ -12,6 +12,7 @@ import { generateAnswer } from './ai/answer.js';
 import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
 import { generateBranch, generatePilotOpening } from './ai/story.js';
 import { getStoryTemplate } from './story-templates.js';
+import { getStoryIdea } from './story-ideas.js';
 
 const themes = new Set(['forest', 'fantasy', 'galaxy']);
 const goals = new Set(['help', 'sharing', 'honesty', 'ask_help']);
@@ -25,8 +26,9 @@ function sceneResponse({ id, parentSceneId, sourceChoiceId, depth, text, isEndin
     audio: { status, url, voice, bytes: bytes ?? null, operationId: operationId ?? null } };
 }
 
-function sessionResponse({ id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived }) {
-  return { id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived };
+function sessionResponse({ id, title, characterName, themeId, goalId, customTheme, customGoal, storyIdeaId, maxDepth, rootSceneId, progress, archived }) {
+  return { id, title, characterName, themeId, goalId, customTheme: customTheme ?? null,
+    customGoal: customGoal ?? null, storyIdeaId: storyIdeaId ?? null, maxDepth, rootSceneId, progress, archived };
 }
 
 function hasFields(req, ...fields) {
@@ -41,6 +43,13 @@ function hasBody(req) {
 
 function isIdempotencyKey(key) {
   return /^[a-zA-Z0-9_-]{1,100}$/.test(key ?? '');
+}
+
+function normalizeCustomSetting(value) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().normalize('NFC');
+  return normalized.length >= 2 && normalized.length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(normalized)
+    ? normalized : null;
 }
 
 export function createOpeningApi(connection, requireAuth,
@@ -134,19 +143,29 @@ export function createOpeningApi(connection, requireAuth,
     const raw = req.body;
     const storyTemplateId = raw?.storyTemplateId;
     const storyTemplate = storyTemplateId === undefined ? null : getStoryTemplate(storyTemplateId);
+    const storyIdeaId = raw?.storyIdeaId;
+    const storyIdea = storyIdeaId === undefined ? null : getStoryIdea(storyIdeaId);
     const characterName = typeof raw?.characterName === 'string' ? raw.characterName.trim().normalize('NFC') : '';
     const themeId = raw?.themeId;
     const goalId = raw?.goalId === undefined ? 'help' : raw.goalId;
+    const customTheme = raw?.customTheme === undefined ? null : normalizeCustomSetting(raw.customTheme);
+    const customGoal = raw?.customGoal === undefined ? null : normalizeCustomSetting(raw.customGoal);
     const maxDepth = raw?.maxDepth === undefined ? 3 : raw.maxDepth;
     const idempotencyKey = req.get('Idempotency-Key');
     if (!characterName || characterName.length > 40 || /[\p{Cc}\p{Cf}]/u.test(characterName) ||
         !themes.has(themeId) || !goals.has(goalId) || ![3, 5].includes(maxDepth) ||
         (storyTemplateId !== undefined && (!storyTemplate || characterName !== storyTemplate.characterName ||
           themeId !== storyTemplate.themeId || goalId !== storyTemplate.goalId)) ||
+        (raw?.customTheme !== undefined && !customTheme) || (raw?.customGoal !== undefined && !customGoal) ||
+        (storyIdeaId !== undefined && !storyIdea) ||
+        (storyTemplate && (customTheme || customGoal || storyIdea)) ||
+        (storyIdea && (themeId !== storyIdea.themeId || goalId !== storyIdea.goalId)) ||
         !isIdempotencyKey(idempotencyKey)) return invalid(req, res);
     const openingInput = {
       characterName, themeId, goalId, maxDepth,
       ...(storyTemplate && { storyTemplateId: storyTemplate.id }),
+      ...(customTheme && { customTheme }), ...(customGoal && { customGoal }),
+      ...(storyIdea && { storyIdeaId: storyIdea.id }),
     };
     const fingerprint = createHash('sha256').update(JSON.stringify(openingInput)).digest('hex');
     const selector = { ownerId, scopeKey: 'sessions', idempotencyKey };

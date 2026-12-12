@@ -1,10 +1,12 @@
 # KidoQuest backend
 
+> Thiết lập đầy đủ trên máy mới (bao gồm Android Emulator/USB, `.env`, MongoDB, demo offline và demo AI thật): [docs/SETUP.md](../docs/SETUP.md).
+
 ## Trạng thái backend
 
 - **Đã xong:** KQ-002 đã kiểm tra `/health` và `/ready` với MongoDB thật. KQ-003 đã chạy pilot sinh truyện, tạo MP3 và phục vụ file qua HTTP cục bộ. Xem kết quả và cách chạy ở bên dưới.
 - **Hợp đồng bàn giao:** [API sản phẩm](../docs/api.md) ghi đường dẫn đã chạy, payload, response, lỗi và cách nối Android. `GET /story-options` còn là đề xuất.
-- **Đã triển khai xác thực:** Bốn API ở `/api/v1/auth` chạy qua `npm start` với MongoDB. Xem [ví dụ gọi và mã lỗi](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
+- **Đã triển khai xác thực:** Các API ở `/api/v1/auth` chạy qua `npm start` với MongoDB. Xem [ví dụ gọi và mã lỗi](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
 - **Đã triển khai KQ-011:** API có xác thực tạo phiên và lưu cảnh đầu vào MongoDB. Chạy bằng `npm start` với MongoDB và 9Router. Xem [hợp đồng](../docs/api.md#trạng-thái-triển-khai-kq-011).
 - **Đã triển khai KQ-012:** [API chọn nhánh](../docs/api.md#chọn-nhánh-đã-triển-khai-kq-012) sinh cảnh con theo lựa chọn và trả ngay cảnh đã lưu khi chọn lại.
 - **Đã triển khai KQ-014:** Cảnh đầu và cảnh con mới tự tạo MP3 từ text đã lưu. API phát có xác thực và hỗ trợ seek. Xem [audio theo cảnh](../docs/api.md#audio-theo-cảnh-kq-014).
@@ -24,6 +26,8 @@ npm start
 Trước khi chạy `npm start`, nếu máy chưa có `.env`, sao chép `.env.example` thành `.env`. Không ghi đè cấu hình đang dùng. Điền `MONGODB_URI` trỏ đến MongoDB local hoặc database demo của nhóm, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` theo 9Router và `AZURE_SPEECH_REGION`, `AZURE_SPEECH_KEY` cho MP3. Dùng alias Gemini có trên router của nhóm; kiểm tra model thực tế trong kết quả test. Mặc định `HOST=127.0.0.1`, `PORT=3000`.
 
 Để bật đăng nhập xã hội, điền `GOOGLE_CLIENT_ID` (Web OAuth client ID), `FACEBOOK_APP_ID` và `FACEBOOK_APP_SECRET` trong `.env`. App Android cần Gradle properties `kidoquestGoogleWebClientId`, `kidoquestFacebookAppId`, `kidoquestFacebookClientToken` trong `%USERPROFILE%\.gradle\gradle.properties` hoặc khi build riêng bằng `-P...`; không ghi các giá trị này vào file Gradle được Git theo dõi. Không dùng chung Firebase; backend tự xác minh credential từ Google/Meta và cấp session KidoQuest. Facebook App Secret chỉ ở backend. Hướng dẫn API, lỗi email xung đột và yêu cầu OAuth app nằm trong [hợp đồng xác thực](../docs/api.md#xác-thực-đã-triển-khai-kq-005).
+
+Để gửi mã kích hoạt đăng ký email/mật khẩu và mật khẩu mới khi quên mật khẩu, điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` và `SMTP_FROM` trong `.env` (mẫu trong `.env.example`). Đăng ký email/mật khẩu gửi mã 4 chữ số có hiệu lực 10 phút; mỗi mã cho tối đa 5 lần thử. Người dùng có thể gửi lại mã từ màn hình chờ xác minh. Backend chưa cấp phiên cho tài khoản email/mật khẩu chờ kích hoạt. Đăng nhập Google/Facebook tiếp tục xác thực qua provider. Quên mật khẩu gửi mật khẩu mới ngẫu nhiên qua email; backend chỉ lưu mật khẩu dưới dạng băm. Không gửi thông tin SMTP qua chat hoặc commit vào Git. Nếu SMTP chưa cấu hình, đăng ký email trả lỗi dịch vụ email chưa sẵn sàng.
 
 - `GET http://127.0.0.1:3000/health` trả 200 khi Express đang chạy.
 - `GET http://127.0.0.1:3000/ready` trả 200 sau khi khởi tạo index và ping MongoDB thành công; trả 503 nếu DB chưa sẵn sàng. Nếu đã cấu hình `MONGODB_URI` nhưng MongoDB chưa sẵn sàng lúc khởi động, backend thử lại sau mỗi lần lỗi 5 giây.

@@ -19,6 +19,7 @@ import com.example.kidoquest.profile.AvatarSelection
 import com.example.kidoquest.profile.AvatarStore
 import com.example.kidoquest.profile.ProfileActivity
 import com.example.kidoquest.story.CreateStoryActivity
+import com.example.kidoquest.story.StoryIdeasActivity
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.ui.configureKidoSystemBars
 
@@ -67,6 +68,11 @@ class MainActivity : ComponentActivity() {
                             Intent(this, CreateStoryActivity::class.java)
                                 .putExtra(CreateStoryActivity.EXTRA_TEMPLATE_ID, templateId),
                         )
+                    },
+                    onExploreStoryIdeas = { startActivity(Intent(this, StoryIdeasActivity::class.java)) },
+                    onStartStoryIdea = { ideaId ->
+                        startActivity(Intent(this, CreateStoryActivity::class.java)
+                            .putExtra(CreateStoryActivity.EXTRA_STORY_IDEA_ID, ideaId))
                     },
                     journeys = libraryState.stories,
                     onContinueJourney = { sessionId ->

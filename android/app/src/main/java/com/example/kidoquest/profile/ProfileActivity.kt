@@ -100,6 +100,20 @@ class ProfileActivity : ComponentActivity() {
                             profile.updateDisplayName(newName, userId).onSuccess { displayName = it }
                         }
                     },
+                    onChangePassword = { currentPassword, newPassword ->
+                        if (userId == null) {
+                            Result.failure(IllegalStateException("Cần đăng nhập để đổi mật khẩu."))
+                        } else {
+                            profile.changePassword(currentPassword, newPassword, userId)
+                        }
+                    },
+                    onChangePasswordSucceeded = {
+                        Toast.makeText(
+                            this@ProfileActivity,
+                            "Đổi mật khẩu thành công.",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     onSelectPresetAvatar = { presetId ->
                         avatar = avatarStore.savePreset(userId, presetId)
                     },

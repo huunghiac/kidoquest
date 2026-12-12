@@ -84,7 +84,7 @@ data class JourneyBranchNode(
 )
 
 @Composable
-fun JourneyTreeScreen(
+internal fun JourneyTreeScreen(
     storyTitle: String,
     totalScenes: Int,
     sceneCap: Int,
@@ -95,6 +95,14 @@ fun JourneyTreeScreen(
     onTryAlternative: (String) -> Unit,
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier,
+    pathSceneCount: Int = 0,
+    pathIsComplete: Boolean = false,
+    playbackConnected: Boolean = false,
+    playback: StoryPlaybackSnapshot = StoryPlaybackSnapshot(),
+    onPlaybackToggle: () -> Unit = {},
+    onPlaybackRewind: () -> Unit = {},
+    onPlaybackSeek: (Long) -> Unit = {},
+    onPlaybackSpeed: (Float) -> Unit = {},
 ) {
     val capReached = totalScenes >= sceneCap
     val visual = storyThemeVisual(themeId)
@@ -121,21 +129,36 @@ fun JourneyTreeScreen(
             }
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier.navigationBarsPadding(),
-                color = Color.White,
-                shadowElevation = 6.dp,
-            ) {
-                Button(
-                    onClick = onBackHome,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = KidoGreen, contentColor = Color.White),
-                ) {
-                    Text(stringResource(R.string.journey_back_home))
+            Surface(modifier = Modifier.navigationBarsPadding(), color = Color.White, shadowElevation = 6.dp) {
+                Column {
+                    if (playback.mediaId != null || (pathSceneCount > 0 && playbackConnected)) {
+                        PilotAudioCard(
+                            playing = playback.playWhenReady,
+                            positionMs = playback.positionMs,
+                            durationMs = playback.durationMs,
+                            speedLabel = StoryPlaybackSpeed.options.firstOrNull { it.value == playback.speed }?.label ?: "1×",
+                            playerAvailable = playbackConnected,
+                            isBuffering = playback.isBuffering,
+                            error = playback.error,
+                            progressError = playback.progressError,
+                            onPlayPause = onPlaybackToggle,
+                            onRewind = onPlaybackRewind,
+                            onSeek = onPlaybackSeek,
+                            onSpeed = onPlaybackSpeed,
+                            mediaId = playback.mediaId,
+                        )
+                    }
+                    Button(
+                        onClick = onBackHome,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = KidoGreen, contentColor = Color.White),
+                    ) {
+                        Text(stringResource(R.string.journey_back_home))
+                    }
                 }
             }
         },
@@ -147,6 +170,17 @@ fun JourneyTreeScreen(
         ) {
             item {
                 JourneyStoryHeader(storyTitle, visual, totalScenes, sceneCap)
+            }
+            if (pathSceneCount > 0) {
+                item {
+                    Text(
+                        if (pathIsComplete) "Nhánh đã chọn có $pathSceneCount cảnh. Dùng nút ▶ bên dưới để nghe lại toàn bộ."
+                        else "Nhánh đã chọn có $pathSceneCount cảnh. Dùng nút ▶ bên dưới để nghe từ đầu đến hiện tại.",
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        color = KidoInkSoft,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (nodes.isEmpty()) {
                 item {

@@ -53,15 +53,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoBlueDark
-import com.example.kidoquest.theme.KidoCream
-import com.example.kidoquest.theme.KidoCreamDark
 import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.theme.KidoErrorLight
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
-import com.example.kidoquest.theme.KidoInk
-import com.example.kidoquest.theme.KidoInkSoft
 import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoOrangeLight
 import com.example.kidoquest.theme.KidoQuestTheme
@@ -117,7 +112,7 @@ fun StoryScenePrototypeScreen(
     val visual = storyThemeVisual(state.themeId)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Row(
@@ -131,13 +126,13 @@ fun StoryScenePrototypeScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back_button),
-                        tint = KidoInk,
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(visual.labelRes),
                     modifier = Modifier.weight(1f),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 OutlinedButton(
@@ -185,7 +180,7 @@ fun StoryScenePrototypeScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
                         Row(
                             modifier = Modifier.padding(18.dp),
@@ -193,7 +188,7 @@ fun StoryScenePrototypeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), color = visual.accent)
-                            Text("Đang viết cảnh tiếp theo…", color = KidoInk)
+                            Text("Đang viết cảnh tiếp theo…", color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -210,13 +205,13 @@ fun StoryScenePrototypeScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
                     Text(
                         text = storyBody,
                         modifier = Modifier.padding(18.dp),
-                        color = KidoInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -226,7 +221,7 @@ fun StoryScenePrototypeScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    color = KidoOrangeLight,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -234,12 +229,12 @@ fun StoryScenePrototypeScreen(
                     ) {
                         Text(
                             text = "Đã đạt giới hạn ${state.sceneCap} cảnh cho câu chuyện này",
-                            color = KidoInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             text = "Bé vẫn có thể nghe lại các cảnh đã có và mở hành trình để khám phá lại các nhánh cũ.",
-                            color = KidoInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -250,7 +245,7 @@ fun StoryScenePrototypeScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    color = KidoGreenLight,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -263,7 +258,7 @@ fun StoryScenePrototypeScreen(
                         )
                         Text(
                             text = "Bé có thể xem lại toàn bộ đường đi hoặc quay lại một cảnh trước để thử lựa chọn khác.",
-                            color = KidoInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -278,7 +273,7 @@ fun StoryScenePrototypeScreen(
                                 onClick = onOpenJourney,
                                 modifier = Modifier.weight(1f).height(48.dp),
                             ) {
-                                Text(stringResource(R.string.journey_try_alternative), color = KidoInk)
+                                Text(stringResource(R.string.journey_try_alternative), color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -287,7 +282,7 @@ fun StoryScenePrototypeScreen(
                 Text(
                     text = "Bé chọn hành động nào tiếp theo?",
                     modifier = Modifier.semantics { heading() },
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 state.choices.forEachIndexed { index, choice ->
@@ -300,11 +295,11 @@ fun StoryScenePrototypeScreen(
                         contentPadding = PaddingValues(14.dp),
                         border = BorderStroke(
                             width = 1.5.dp,
-                            color = if (choice.isSending || enabled) visual.accent else KidoCreamDark,
+                            color = if (choice.isSending || enabled) visual.accent else MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.White,
-                            contentColor = KidoInk,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                     ) {
                         Row(
@@ -374,14 +369,14 @@ private fun StoryAudioDock(
                         PrototypeAudioStatus.READY -> "Giọng đọc sẵn sàng"
                         PrototypeAudioStatus.FAILED -> "Chưa tạo được giọng đọc"
                     },
-                    color = if (state.audioStatus == PrototypeAudioStatus.FAILED) KidoError else KidoBlueDark,
+                    color = if (state.audioStatus == PrototypeAudioStatus.FAILED) KidoError else MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Button(
                     onClick = onOpenWhySheet,
                     modifier = Modifier.height(48.dp),
                     shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = KidoOrange, contentColor = KidoInk),
+                    colors = ButtonDefaults.buttonColors(containerColor = KidoOrange, contentColor = MaterialTheme.colorScheme.onSurface),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_question_bubble),
@@ -402,7 +397,7 @@ private fun StoryAudioDock(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = KidoBlue)
                         Text(
                             text = "Bé vẫn có thể đọc truyện trong lúc chờ giọng kể.",
-                            color = KidoInkSoft,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -423,7 +418,7 @@ private fun StoryAudioDock(
                         colors = SliderDefaults.colors(
                             thumbColor = KidoGreen,
                             activeTrackColor = KidoGreen,
-                            inactiveTrackColor = KidoGreenLight,
+                            inactiveTrackColor = MaterialTheme.colorScheme.tertiaryContainer,
                         ),
                     )
                     Row(
@@ -439,11 +434,11 @@ private fun StoryAudioDock(
                             Icon(
                                 painter = painterResource(R.drawable.ic_replay_10),
                                 contentDescription = stringResource(R.string.story_rewind_10),
-                                tint = KidoBlueDark,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("10 giây", color = KidoBlueDark, maxLines = 1)
+                            Text("10 giây", color = MaterialTheme.colorScheme.primary, maxLines = 1)
                         }
                         Button(
                             onClick = onTogglePlay,
@@ -473,7 +468,7 @@ private fun StoryAudioDock(
                             modifier = Modifier.height(48.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp),
                         ) {
-                            Text(state.speedLabel, color = KidoBlueDark, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text(state.speedLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         }
                     }
                 }

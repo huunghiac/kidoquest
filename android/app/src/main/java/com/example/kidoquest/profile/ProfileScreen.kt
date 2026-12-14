@@ -67,14 +67,9 @@ import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
 import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoBlueDark
-import com.example.kidoquest.theme.KidoCream
-import com.example.kidoquest.theme.KidoCreamDark
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
-import com.example.kidoquest.theme.KidoSkyBottom
-import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.theme.KidoPageBrush
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import kotlinx.coroutines.CancellationException
@@ -133,7 +128,7 @@ fun ProfileScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             Column {
@@ -151,9 +146,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        listOf(KidoSkyTop, KidoSkyBottom, KidoCream),
-                    ),
+                    KidoPageBrush(),
                 )
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
@@ -168,12 +161,12 @@ fun ProfileScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back_button),
-                        tint = KidoInk,
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(R.string.profile),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -182,7 +175,7 @@ fun ProfileScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                color = KidoCream.copy(alpha = 0.97f),
+                color = MaterialTheme.colorScheme.background.copy(alpha = 0.97f),
                 shadowElevation = 8.dp,
             ) {
                 Column(
@@ -236,7 +229,7 @@ fun ProfileScreen(
                             )
                             Text(
                                 stringResource(R.string.profile_welcome, visibleName),
-                                color = KidoInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -251,7 +244,7 @@ fun ProfileScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -288,7 +281,7 @@ fun ProfileScreen(
                             }
                             Surface(
                                 modifier = Modifier.fillMaxWidth().height(1.dp),
-                                color = KidoCreamDark,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                             ) {}
                             ProfileInfoRow(
                                 label = R.string.email_label,
@@ -316,23 +309,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    Button(
-                        onClick = onLogout,
-                        enabled = !isLoggingOut,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = KidoCreamDark,
-                            contentColor = KidoInk,
-                        ),
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isLoggingOut) R.string.logging_out else R.string.logout,
-                            ),
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
                 }
             }
         }
@@ -358,7 +334,7 @@ fun ProfileScreen(
             title = {
                 Text(
                     stringResource(R.string.profile_edit_name),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
             },
@@ -472,7 +448,7 @@ private fun ChangePasswordDialog(
     AlertDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
         title = {
-            Text("Đổi mật khẩu", color = KidoInk, fontWeight = FontWeight.Bold)
+            Text("Đổi mật khẩu", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(
@@ -571,7 +547,7 @@ private fun AvatarPickerDialog(
         title = {
             Text(
                 text = stringResource(R.string.profile_choose_avatar_title),
-                color = KidoInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
             )
         },
@@ -593,7 +569,7 @@ private fun AvatarPickerDialog(
                                     .clip(CircleShape)
                                     .border(
                                         width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) KidoGreen else KidoCreamDark,
+                                        color = if (isSelected) KidoGreen else MaterialTheme.colorScheme.surfaceVariant,
                                         shape = CircleShape,
                                     )
                                     .clickable { onSelectPreset(preset.id) },
@@ -629,7 +605,7 @@ private fun ProfileInfoRow(label: Int, value: String) {
         )
         Text(
             value,
-            color = KidoInk,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
         )
@@ -638,7 +614,7 @@ private fun ProfileInfoRow(label: Int, value: String) {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-internal fun ProfileScreenPreview() {
+internal fun ProfileEditScreenPreview() {
     KidoQuestTheme {
         ProfileScreen(
             displayName = "Bé Na",
@@ -648,4 +624,10 @@ internal fun ProfileScreenPreview() {
             onLogout = {},
         )
     }
+}
+
+@Preview(name = "Hồ sơ chính", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+internal fun ProfileScreenPreview() {
+    ProfileHomeScreenPreview()
 }

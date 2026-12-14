@@ -65,9 +65,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.ui.StorySceneBanner
@@ -106,7 +104,7 @@ fun PilotStoryScreen(
     }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             PilotStoryTopBar(
@@ -160,13 +158,13 @@ fun PilotStoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     ) {
                         Text(
                             text = story,
                             modifier = Modifier.padding(18.dp),
-                            color = KidoInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.25f),
                         )
                     }
@@ -192,7 +190,7 @@ fun PilotStoryScreen(
                 if (state.isEnding) {
                     Text("Hành trình đã kết thúc", style = MaterialTheme.typography.titleMedium, color = KidoGreen)
                 } else if (state.choices.isNotEmpty() && choicesUnlocked) {
-                    Text("Hai lựa chọn đã sẵn sàng.", style = MaterialTheme.typography.titleMedium, color = KidoInk)
+                    Text("Hai lựa chọn đã sẵn sàng.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Button(
                         onClick = { showChoicesSheet = true },
                         enabled = !state.choicePending && !state.sessionExpired,
@@ -253,7 +251,7 @@ fun PilotStoryScreen(
         ModalBottomSheet(
             onDismissRequest = { showChoicesSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -261,7 +259,7 @@ fun PilotStoryScreen(
             ) {
                 Text(
                     "Bé muốn câu chuyện tiếp tục thế nào?",
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 state.choices.forEachIndexed { index, choice ->
@@ -288,7 +286,7 @@ private fun TextSavedAudioDeferredCard() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
         Text(
@@ -325,7 +323,7 @@ private fun PilotStoryTopBar(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = stringResource(R.string.back_button),
-                tint = KidoInk,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
         Spacer(Modifier.weight(1f))
@@ -337,7 +335,7 @@ private fun PilotStoryTopBar(
             Icon(
                 imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 contentDescription = if (isFavorite) "Bỏ khỏi yêu thích" else "Thêm vào yêu thích",
-                tint = if (isFavorite) KidoError else KidoInk,
+                tint = if (isFavorite) KidoError else MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -367,7 +365,7 @@ private fun AudioPendingCard() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         Row(
@@ -479,7 +477,7 @@ internal fun PilotAudioCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         Column(

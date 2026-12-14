@@ -59,15 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoBlueDark
-import com.example.kidoquest.theme.KidoBlueLight
-import com.example.kidoquest.theme.KidoCream
-import com.example.kidoquest.theme.KidoCreamDark
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
-import com.example.kidoquest.theme.KidoInkSoft
 import com.example.kidoquest.theme.KidoOrange
-import com.example.kidoquest.theme.KidoOrangeLight
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.ui.storyThemeVisual
 
@@ -108,7 +101,7 @@ internal fun JourneyTreeScreen(
     val visual = storyThemeVisual(themeId)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Row(
@@ -119,17 +112,17 @@ internal fun JourneyTreeScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back_button),
-                        tint = KidoInk,
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Hành trình", color = KidoInk, style = MaterialTheme.typography.titleMedium)
-                    Text("Những lựa chọn của bé", color = KidoInkSoft, style = MaterialTheme.typography.bodySmall)
+                    Text("Hành trình", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+                    Text("Những lựa chọn của bé", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         bottomBar = {
-            Surface(modifier = Modifier.navigationBarsPadding(), color = Color.White, shadowElevation = 6.dp) {
+            Surface(modifier = Modifier.navigationBarsPadding(), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                 Column {
                     if (playback.mediaId != null || (pathSceneCount > 0 && playbackConnected)) {
                         PilotAudioCard(
@@ -177,7 +170,7 @@ internal fun JourneyTreeScreen(
                         if (pathIsComplete) "Nhánh đã chọn có $pathSceneCount cảnh. Dùng nút ▶ bên dưới để nghe lại toàn bộ."
                         else "Nhánh đã chọn có $pathSceneCount cảnh. Dùng nút ▶ bên dưới để nghe từ đầu đến hiện tại.",
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        color = KidoInkSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -187,7 +180,7 @@ internal fun JourneyTreeScreen(
                     Text(
                         text = stringResource(R.string.saved_journey_empty),
                         modifier = Modifier.padding(12.dp),
-                        color = KidoInkSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -197,17 +190,17 @@ internal fun JourneyTreeScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = KidoOrangeLight),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "Đã khám phá đủ $sceneCap cảnh",
-                                color = KidoInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(
                                 "Bé vẫn có thể nghe lại các nhánh đã lưu. Những lựa chọn mới sẽ mở lại khi bắt đầu một hành trình khác.",
-                                color = KidoInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -222,9 +215,9 @@ internal fun JourneyTreeScreen(
                     shape = MaterialTheme.shapes.medium,
                     border = BorderStroke(
                         width = if (node.isCurrentPath) 1.5.dp else 1.dp,
-                        color = if (node.isCurrentPath) visual.accent else KidoCreamDark,
+                        color = if (node.isCurrentPath) visual.accent else MaterialTheme.colorScheme.surfaceVariant,
                     ),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = if (node.isCurrentPath) 2.dp else 1.dp),
                 ) {
                     Column(
@@ -239,12 +232,12 @@ internal fun JourneyTreeScreen(
                             Surface(
                                 modifier = Modifier.size(34.dp),
                                 shape = CircleShape,
-                                color = if (node.isCurrentPath) visual.softContainer else KidoBlueLight,
+                                color = if (node.isCurrentPath) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         node.depth.toString(),
-                                        color = if (node.isCurrentPath) visual.accent else KidoBlueDark,
+                                        color = if (node.isCurrentPath) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                         style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
@@ -252,16 +245,16 @@ internal fun JourneyTreeScreen(
                             Text(
                                 text = node.title,
                                 modifier = Modifier.weight(1f).semantics { heading() },
-                                color = KidoInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.titleSmall,
                             )
                         }
                         when {
-                            node.isCurrentScene -> JourneyStatusChip("Đang xem", visual.softContainer, visual.accent)
+                            node.isCurrentScene -> JourneyStatusChip("Đang xem", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                             node.isCurrentPath -> JourneyStatusChip("Trên nhánh đang xem", visual.softContainer, visual.accent)
                         }
                         if (node.isEnding) {
-                            JourneyStatusChip(stringResource(R.string.journey_complete_badge), KidoBlueLight, KidoBlueDark)
+                            JourneyStatusChip(stringResource(R.string.journey_complete_badge), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         node.choiceLabel?.let { label ->
                             Surface(
@@ -276,7 +269,7 @@ internal fun JourneyTreeScreen(
                                 )
                             }
                         }
-                        Text(node.summary, color = KidoInkSoft, style = MaterialTheme.typography.bodyMedium)
+                        Text(node.summary, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -289,7 +282,7 @@ internal fun JourneyTreeScreen(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = visual.accent)
                                 Spacer(Modifier.width(2.dp))
-                                Text("Nghe lại", color = KidoInk)
+                                Text("Nghe lại", color = MaterialTheme.colorScheme.onSurface)
                             }
                             node.unexploredChoiceLabel?.let { altLabel ->
                                 Button(
@@ -299,9 +292,9 @@ internal fun JourneyTreeScreen(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = KidoOrange,
-                                        contentColor = KidoInk,
-                                        disabledContainerColor = KidoCreamDark,
-                                        disabledContentColor = KidoInkSoft,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     ),
                                 ) {
                                     Text("Thử lựa chọn khác")

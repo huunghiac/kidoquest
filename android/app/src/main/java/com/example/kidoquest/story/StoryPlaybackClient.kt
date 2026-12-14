@@ -51,7 +51,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.ExecutionException
@@ -380,7 +379,7 @@ internal fun StoryPlaybackMiniPlayerContent(
                 Text(
                     text = playback.title,
                     modifier = Modifier.weight(1f),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,

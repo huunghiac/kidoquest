@@ -51,7 +51,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
 import kotlin.math.max
 import kotlin.math.min
@@ -85,7 +84,7 @@ internal fun AvatarCropDialog(
             ) {
                 Text(
                     text = stringResource(R.string.profile_crop_title),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Box(

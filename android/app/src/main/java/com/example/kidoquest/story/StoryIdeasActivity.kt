@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.auth.AuthSessionStore
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.ui.configureKidoSystemBars
 
@@ -69,7 +69,7 @@ private fun StoryIdeasScreen(
         (theme == "all" || idea.themeId == theme) && (!onlyFavorites || idea.id in favorites) &&
             (query.isBlank() || "${idea.title} ${idea.premise}".contains(query.trim(), ignoreCase = true))
     }
-    Scaffold(containerColor = KidoCream, topBar = {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         TopAppBar(title = { Text("Ý tưởng truyện") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại") }
         })

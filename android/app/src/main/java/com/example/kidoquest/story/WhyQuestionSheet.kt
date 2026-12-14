@@ -41,14 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoBlueDark
 import com.example.kidoquest.theme.KidoBlueLight
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.theme.KidoErrorLight
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
-import com.example.kidoquest.theme.KidoInkSoft
 import com.example.kidoquest.theme.KidoOrangeLight
 import com.example.kidoquest.theme.KidoQuestTheme
 
@@ -76,7 +72,7 @@ fun WhyQuestionSheetContent(
     Surface(
         modifier = modifier.fillMaxWidth().imePadding(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = KidoCream,
+        color = MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -90,17 +86,17 @@ fun WhyQuestionSheetContent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.story_why_title),
-                        color = KidoInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
                         "Trả lời chỉ dựa trên các cảnh của nhánh hiện tại",
-                        color = KidoInkSoft,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
-                    Text(stringResource(R.string.setup_close), color = KidoBlueDark)
+                    Text(stringResource(R.string.setup_close), color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -115,7 +111,7 @@ fun WhyQuestionSheetContent(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -123,7 +119,7 @@ fun WhyQuestionSheetContent(
                         ) {
                             Text(
                                 text = "Hỏi: ${item.question}",
-                                color = KidoBlueDark,
+                                color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             when (item.status) {
@@ -133,11 +129,11 @@ fun WhyQuestionSheetContent(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                        Text("Đang tìm căn cứ trong truyện…", color = KidoInkSoft)
+                                        Text("Đang tìm căn cứ trong truyện…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 WhyAnswerStatus.ANSWERED -> {
-                                    Text(item.answer.orEmpty(), color = KidoInk, style = MaterialTheme.typography.bodyMedium)
+                                    Text(item.answer.orEmpty(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
                                     if (!item.evidenceQuote.isNullOrBlank()) {
                                         val evidenceKey = item.question
                                         TextButton(
@@ -153,18 +149,18 @@ fun WhyQuestionSheetContent(
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 shape = MaterialTheme.shapes.small,
-                                                color = KidoBlueLight,
+                                                color = MaterialTheme.colorScheme.primaryContainer,
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
                                                     Text(
                                                         text = item.evidenceSceneLabel ?: stringResource(R.string.story_why_evidence_label),
-                                                        color = KidoBlueDark,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.Bold,
                                                     )
                                                     Text(
                                                         text = "“${item.evidenceQuote}”",
-                                                        color = KidoInk,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         style = MaterialTheme.typography.bodySmall,
                                                         fontStyle = FontStyle.Italic,
                                                     )
@@ -177,12 +173,12 @@ fun WhyQuestionSheetContent(
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = MaterialTheme.shapes.small,
-                                        color = KidoOrangeLight,
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
                                     ) {
                                         Text(
                                             text = item.answer ?: stringResource(R.string.story_why_no_evidence),
                                             modifier = Modifier.padding(10.dp),
-                                            color = KidoInk,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }

@@ -43,8 +43,13 @@ class ProfileActivity : ComponentActivity() {
         } ?: intent.getStringExtra(AuthActions.EXTRA_DISPLAY_NAME).orEmpty()
         val email = session?.email ?: intent.getStringExtra(AuthActions.EXTRA_EMAIL).orEmpty()
         val avatarStore = AvatarStore(this)
+        val settings = getSharedPreferences("kidoquest_profile_settings", MODE_PRIVATE)
         setContent {
-            KidoQuestTheme {
+            var editingProfile by remember { mutableStateOf(false) }
+            var notificationsEnabled by remember { mutableStateOf(settings.getBoolean("notifications", true)) }
+            var fontScale by remember { mutableStateOf(settings.getFloat("font_scale", 1f)) }
+            var darkMode by remember { mutableStateOf(settings.getBoolean("dark_mode", false)) }
+            KidoQuestTheme(darkTheme = darkMode, fontScale = fontScale) {
                 val authState by profile.authState.collectAsStateWithLifecycle()
                 var displayName by remember { mutableStateOf(initialDisplayName) }
                 var avatar by remember { mutableStateOf(avatarStore.read(userId)) }
@@ -86,7 +91,7 @@ class ProfileActivity : ComponentActivity() {
                         AuthActions.openLogin(this@ProfileActivity)
                     }
                 }
-                ProfileScreen(
+                if (editingProfile) ProfileScreen(
                     displayName = displayName,
                     email = email,
                     isConnected = session != null,
@@ -149,7 +154,7 @@ class ProfileActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onBack = { finish() },
+                    onBack = { editingProfile = false },
                     onHome = {
                         startActivity(
                             Intent(this, MainActivity::class.java).apply {
@@ -169,6 +174,44 @@ class ProfileActivity : ComponentActivity() {
                         finish()
                     },
                     onLogout = profile::logout,
+                ) else ProfileHomeScreen(
+                    displayName = displayName.ifBlank { email.substringBefore("@").ifBlank { "Bạn nhỏ" } },
+                    email = email,
+                    avatar = avatar,
+                    onBack = { finish() },
+                    onEditProfile = { editingProfile = true },
+                    onLogout = profile::logout,
+                    isLoggingOut = authState.isLoggingOut,
+                    onHome = {
+                        startActivity(Intent(this, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        })
+                        finish()
+                    },
+                    onLibrary = {
+                        startActivity(Intent(this, LibraryActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            putExtra(AuthActions.EXTRA_DISPLAY_NAME, displayName)
+                            putExtra(AuthActions.EXTRA_EMAIL, email)
+                        })
+                        finish()
+                    },
+                    notificationsEnabled = notificationsEnabled,
+                    onNotificationsChanged = { enabled ->
+                        notificationsEnabled = enabled
+                        settings.edit().putBoolean("notifications", enabled).apply()
+                    },
+                    fontScale = fontScale,
+                    onFontScaleChanged = { scale ->
+                        fontScale = scale
+                        settings.edit().putFloat("font_scale", scale).apply()
+                    },
+                    isDarkMode = darkMode,
+                    onDarkModeChanged = { enabled ->
+                        darkMode = enabled
+                        settings.edit().putBoolean("dark_mode", enabled).apply()
+                        configureKidoSystemBars(enabled)
+                    },
                 )
             }
         }

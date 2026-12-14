@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,12 +69,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoBlueDark
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.theme.KidoErrorLight
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoQuestTheme
 
@@ -166,12 +164,12 @@ fun LoginScreen(
                         enabled = !isLoading,
                         colors = CheckboxDefaults.colors(
                             checkedColor = KidoGreen,
-                            uncheckedColor = KidoBlueDark,
+                            uncheckedColor = MaterialTheme.colorScheme.primary,
                         ),
                     )
                     Text(
                         text = stringResource(R.string.auth_remember_password),
-                        color = KidoInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -241,14 +239,14 @@ fun RegisterScreen(
                 AuthErrorBanner(serverError)
             }
             if (!verificationPendingEmail.isNullOrBlank()) {
-                Text("Đã gửi mã kích hoạt đến:", color = KidoInk)
+                Text("Đã gửi mã kích hoạt đến:", color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     verificationPendingEmail,
-                    color = KidoBlueDark,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text("Nhập mã 4 chữ số trong email. Mã có hiệu lực trong 10 phút.", color = KidoInk)
+                Text("Nhập mã 4 chữ số trong email. Mã có hiệu lực trong 10 phút.", color = MaterialTheme.colorScheme.onSurface)
                 BasicTextField(
                     value = verificationCode,
                     onValueChange = { value ->
@@ -277,17 +275,17 @@ fun RegisterScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(58.dp)
-                                            .background(Color.White, RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
                                             .border(
                                                 width = if (isCurrent) 2.dp else 1.dp,
-                                                color = if (isCurrent) KidoGreen else Color(0xFFD6DDE0),
+                                                color = if (isCurrent) KidoGreen else MaterialTheme.colorScheme.outline,
                                                 shape = RoundedCornerShape(14.dp),
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = verificationCode.getOrNull(index)?.toString().orEmpty(),
-                                            color = KidoInk,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.headlineSmall,
                                         )
@@ -447,12 +445,16 @@ internal fun AuthBackdrop(
 
 @Composable
 private fun AuthLandscape(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val darkMode = colors.background.luminance() < 0.5f
     Canvas(modifier) {
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF42BDEB), Color(0xFF9BE6EF), Color(0xFF62C56F))
+                colors = if (darkMode) listOf(colors.background, colors.surface)
+                else listOf(Color(0xFF42BDEB), Color(0xFF9BE6EF), Color(0xFF62C56F))
             )
         )
+        if (!darkMode) {
         drawCircle(
             color = Color(0xFFFFD75E),
             radius = size.minDimension * 0.055f,
@@ -484,6 +486,7 @@ private fun AuthLandscape(modifier: Modifier = Modifier) {
             Offset(size.width * 0.76f, size.height * 0.48f)
         ).forEach {
             drawCircle(Color(0xFFFFF3A3), size.minDimension * 0.006f, it)
+        }
         }
     }
 }
@@ -554,7 +557,7 @@ private fun BrandHeader() {
         )
         Text(
             text = stringResource(R.string.welcome_tagline),
-            color = Color(0xFF123C50),
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodyMedium
@@ -572,7 +575,7 @@ private fun AuthCard(
             .fillMaxWidth()
             .shadow(10.dp, RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
-        color = KidoCream.copy(alpha = 0.98f)
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.98f)
     ) {
         Column(
             modifier = Modifier
@@ -583,7 +586,7 @@ private fun AuthCard(
         ) {
             Text(
                 text = title,
-                color = KidoBlueDark,
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -602,13 +605,14 @@ private fun AuthTextField(
     trailingAction: (() -> Unit)? = null,
     trailingIconText: String? = null,
     trailingContentDescription: String? = null,
-    containerColor: Color = Color(0xFFFFEBC7),
+    containerColor: Color? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     isError: Boolean = false,
     errorMessage: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next
 ) {
+    val fieldContainerColor = containerColor ?: MaterialTheme.colorScheme.surfaceVariant
     Column(modifier = modifier) {
         TextField(
             value = value,
@@ -617,7 +621,7 @@ private fun AuthTextField(
             placeholder = {
                 Text(
                     placeholder,
-                    color = Color(0xFF887858),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -634,7 +638,7 @@ private fun AuthTextField(
                                 contentDescription = trailingContentDescription.orEmpty()
                             }
                     ) {
-                        Text(trailingIconText, color = KidoBlueDark)
+                        Text(trailingIconText, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             } else {
@@ -646,14 +650,14 @@ private fun AuthTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             shape = RoundedCornerShape(18.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = containerColor,
-                unfocusedContainerColor = containerColor,
-                errorContainerColor = Color(0xFFFFE4D9),
+                focusedContainerColor = fieldContainerColor,
+                unfocusedContainerColor = fieldContainerColor,
+                errorContainerColor = MaterialTheme.colorScheme.errorContainer,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 errorIndicatorColor = Color.Transparent,
-                focusedTextColor = KidoInk,
-                unfocusedTextColor = KidoInk
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
         if (errorMessage != null) {

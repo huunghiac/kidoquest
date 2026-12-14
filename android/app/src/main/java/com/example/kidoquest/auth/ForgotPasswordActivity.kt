@@ -37,9 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.kidoquest.theme.KidoBlueDark
 import com.example.kidoquest.theme.KidoBlueLight
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.ui.configureKidoSystemBars
 import kotlinx.coroutines.launch
@@ -75,7 +73,7 @@ internal fun ForgotPasswordScreen(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    Scaffold(containerColor = KidoCream, modifier = modifier.fillMaxSize()) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -83,12 +81,12 @@ internal fun ForgotPasswordScreen(
             IconButton(
                 onClick = onBack,
                 enabled = !isLoading,
-                modifier = Modifier.size(52.dp).clip(CircleShape).background(KidoBlueLight),
+                modifier = Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Quay lại đăng nhập",
-                    tint = KidoBlueDark,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
             Text("Quên mật khẩu", style = MaterialTheme.typography.headlineSmall)

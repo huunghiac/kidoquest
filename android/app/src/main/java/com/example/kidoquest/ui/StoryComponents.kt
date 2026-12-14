@@ -51,7 +51,6 @@ import com.example.kidoquest.theme.KidoFantasy
 import com.example.kidoquest.theme.KidoFantasyLight
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoNavUnselected
 import java.text.Normalizer
 import java.util.Locale
@@ -356,7 +355,7 @@ fun StorySceneBanner(
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = KidoInk.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
             ) {
                 Text(
                     text = progressLabel,
@@ -382,12 +381,12 @@ fun KidoBottomNavBar(
     val navColors = NavigationBarItemDefaults.colors(
         selectedIconColor = KidoGreen,
         selectedTextColor = KidoGreen,
-        indicatorColor = KidoGreenLight,
+        indicatorColor = MaterialTheme.colorScheme.tertiaryContainer,
         unselectedIconColor = KidoNavUnselected,
         unselectedTextColor = KidoNavUnselected,
     )
     NavigationBar(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
     ) {
         NavigationBarItem(

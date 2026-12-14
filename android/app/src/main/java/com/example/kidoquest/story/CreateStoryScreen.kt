@@ -56,14 +56,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOutlineMuted
 import com.example.kidoquest.theme.KidoQuestTheme
-import com.example.kidoquest.theme.KidoSkyBottom
-import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.theme.KidoPageBrush
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import com.example.kidoquest.ui.storyThemeVisual
@@ -118,10 +115,10 @@ fun CreateStoryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            Column(modifier = Modifier.background(Color.White)) {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                 Button(
                     onClick = {
                         onCreate(
@@ -154,8 +151,8 @@ fun CreateStoryScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = KidoGreen,
                         contentColor = Color.White,
-                        disabledContainerColor = KidoGreenLight,
-                        disabledContentColor = KidoInk
+                        disabledContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Text(stringResource(R.string.create_journey))
@@ -190,7 +187,7 @@ fun CreateStoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(17.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         val trimmedLength = childNickname.trim().length
                         val nameTooLong = trimmedLength > 40
@@ -278,7 +275,7 @@ fun CreateStoryScreen(
             if (initialIdeaId != null || useCustomTopic || useCustomGoal) item {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Bản nháp ý tưởng", style = MaterialTheme.typography.titleSmall)
@@ -310,7 +307,7 @@ fun CreateStoryScreen(
                                     ),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) KidoGreenLight else Color.White
+                                    containerColor = if (isSelected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface
                                 ),
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -325,7 +322,7 @@ fun CreateStoryScreen(
                                 ) {
                                     Text(
                                         text = stringResource(labelRes),
-                                        color = KidoInk,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }
@@ -374,19 +371,19 @@ private fun SetupCreateOption(label: String, selected: Boolean, imageHeight: and
     Card(
         modifier = Modifier.width(108.dp).selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) KidoGreen else KidoOutlineMuted),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(imageHeight).background(KidoGreenLight),
+                modifier = Modifier.fillMaxWidth().height(imageHeight).background(MaterialTheme.colorScheme.tertiaryContainer),
                 contentAlignment = Alignment.Center,
             ) { Text("+", color = KidoGreen, style = MaterialTheme.typography.headlineMedium) }
             Box(
                 modifier = Modifier.fillMaxWidth().height(SetupChoiceLabelHeight)
-                    .background(if (selected) KidoGreenLight else Color.White).padding(horizontal = 6.dp),
+                    .background(if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = KidoInk, style = MaterialTheme.typography.labelMedium, maxLines = 2) }
+            ) { Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 2) }
         }
     }
 }
@@ -397,9 +394,7 @@ private fun SetupHeader(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    listOf(KidoSkyTop, KidoSkyBottom)
-                )
+                KidoPageBrush()
             )
             .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -408,7 +403,7 @@ private fun SetupHeader(onBack: () -> Unit) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = stringResource(R.string.back_button),
-                tint = KidoInk
+                tint = MaterialTheme.colorScheme.onSurface
             )
         }
         Text(
@@ -416,7 +411,7 @@ private fun SetupHeader(onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 4.dp),
-            color = KidoInk,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium
         )
     }
@@ -427,7 +422,7 @@ private fun SetupSectionTitle(title: Int, modifier: Modifier = Modifier) {
     Text(
         text = stringResource(title),
         modifier = modifier,
-        color = KidoInk,
+        color = MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.titleMedium
     )
 }
@@ -450,7 +445,7 @@ private fun SetupImageChoice(
                 role = Role.RadioButton
             ),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) KidoGreen else KidoOutlineMuted
@@ -488,13 +483,13 @@ private fun SetupImageChoice(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(SetupChoiceLabelHeight)
-                    .background(if (selected) KidoGreenLight else Color.White)
+                    .background(if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(option.title),
-                    color = if (option.enabled) KidoInk else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (option.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 2
                 )

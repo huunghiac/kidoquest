@@ -62,15 +62,11 @@ import com.example.kidoquest.library.LibraryStory
 import com.example.kidoquest.profile.AvatarPresets
 import com.example.kidoquest.profile.AvatarSelection
 import com.example.kidoquest.profile.UserAvatarImage
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOrange
-import com.example.kidoquest.theme.KidoOrangeLight
 import com.example.kidoquest.theme.KidoOutlineMuted
 import com.example.kidoquest.theme.KidoQuestTheme
-import com.example.kidoquest.theme.KidoSkyBottom
-import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.theme.KidoPageBrush
 import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.story.StoryIdea
 import com.example.kidoquest.story.StoryIdeas
@@ -104,7 +100,7 @@ fun HomeScreen(
     var showGoalFilters by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             Column {
@@ -121,7 +117,7 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(KidoCream)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -191,9 +187,7 @@ private fun HomeHeroHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    listOf(KidoSkyTop, KidoSkyBottom, KidoCream)
-                )
+                KidoPageBrush()
             )
             .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp)
     ) {
@@ -207,7 +201,7 @@ private fun HomeHeroHeader(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.TextButton(
@@ -230,13 +224,13 @@ private fun HomeHeroHeader(
                         R.string.home_greeting_short,
                         displayName.ifBlank { stringResource(R.string.default_home_name) }
                     ) + " 👋",
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "Cùng đọc và sáng tạo truyện nhé!",
-                    color = KidoInk.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -258,7 +252,7 @@ private fun MyJourneysSection(
         ) {
             Text(
                 text = stringResource(R.string.home_my_journeys),
-                color = KidoInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -291,11 +285,11 @@ private fun CreateJourneyCard(onCreateStory: () -> Unit) {
             verticalArrangement = Arrangement.Center,
         ) {
             Box(
-                modifier = Modifier.size(76.dp).clip(CircleShape).background(Color.White),
+                modifier = Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center,
             ) { Text("+", color = KidoGreen, style = MaterialTheme.typography.displaySmall) }
-            Text("Tạo hành trình", color = KidoInk, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Bắt đầu truyện mới", color = KidoInk, style = MaterialTheme.typography.bodySmall)
+            Text("Tạo hành trình", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Bắt đầu truyện mới", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -305,7 +299,7 @@ private fun ContinueCard(story: LibraryStory, modifier: Modifier = Modifier, onC
     Card(
         modifier = modifier.fillMaxWidth().height(218.dp),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
@@ -325,7 +319,7 @@ private fun ContinueCard(story: LibraryStory, modifier: Modifier = Modifier, onC
                     title = story.title,
                     overrideCoverRes = story.coverRes,
                 )
-                Text(story.title, style = MaterialTheme.typography.titleMedium, color = KidoInk, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Text(story.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
             Button(
                 onClick = onContinue,
@@ -353,7 +347,7 @@ private fun HomeStorySearchBar(
     showGoalFilters: Boolean,
     onToggleGoalFilters: () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().background(KidoCream).zIndex(1f).padding(top = 4.dp, bottom = 2.dp)) {
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).zIndex(1f).padding(top = 4.dp, bottom = 2.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
@@ -396,16 +390,16 @@ private fun HomeStoryFilters(
                 selected = selectedTheme == "all",
                 onClick = { onThemeChange("all") },
                 label = { Text("✓ Tất cả") },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = KidoOrangeLight, selectedLabelColor = KidoInk),
-                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedTheme == "all", borderColor = KidoOutlineMuted, selectedBorderColor = KidoOrangeLight),
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedTheme == "all", borderColor = KidoOutlineMuted, selectedBorderColor = MaterialTheme.colorScheme.secondaryContainer),
             )
             listOf("forest" to "🌳 Rừng", "fantasy" to "🪄 Kỳ ảo", "galaxy" to "🪐 Vũ trụ").forEach { (id, label) ->
                 FilterChip(
                     selected = selectedTheme == id,
                     onClick = { onThemeChange(id) },
                     label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = KidoOrangeLight, selectedLabelColor = KidoInk),
-                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedTheme == id, borderColor = KidoOutlineMuted, selectedBorderColor = KidoOrangeLight),
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer),
+                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedTheme == id, borderColor = KidoOutlineMuted, selectedBorderColor = MaterialTheme.colorScheme.secondaryContainer),
                 )
             }
         }
@@ -415,7 +409,7 @@ private fun HomeStoryFilters(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Mục tiêu", color = KidoInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("Mục tiêu", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 FilterChip(selected = selectedGoal == "all", onClick = { onGoalChange("all") }, label = { Text("Mọi mục tiêu") })
                 listOf("help" to "Giúp đỡ", "sharing" to "Sẻ chia", "honesty" to "Trung thực", "ask_help" to "Nhờ giúp đỡ").forEach { (id, label) ->
                     FilterChip(selected = selectedGoal == id, onClick = { onGoalChange(id) }, label = { Text(label) })
@@ -456,7 +450,7 @@ private fun DiscoverStoriesSection(
             Text(
                 stringResource(R.string.discover_new_stories),
                 modifier = Modifier.weight(1f),
-                color = KidoInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -499,7 +493,7 @@ private fun StoryIdeasSection(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "Ý tưởng dành cho bé",
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -527,7 +521,7 @@ private fun StoryIdeaCard(idea: StoryIdea, onStart: () -> Unit) {
     Card(
         modifier = Modifier.width(HOME_STORY_CARD_WIDTH),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(
@@ -573,7 +567,7 @@ private fun StoryPreviewCard(story: com.example.kidoquest.story.StoryTemplate, o
     Card(
         modifier = Modifier.width(HOME_STORY_CARD_WIDTH),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(

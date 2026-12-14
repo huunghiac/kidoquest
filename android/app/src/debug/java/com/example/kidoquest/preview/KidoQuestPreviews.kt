@@ -6,7 +6,10 @@ import com.example.kidoquest.auth.LoginScreenPreview
 import com.example.kidoquest.auth.RegisterScreenPreview
 import com.example.kidoquest.home.HomeScreenPreview
 import com.example.kidoquest.library.LibraryScreenPreview
-import com.example.kidoquest.profile.ProfileScreenPreview
+import com.example.kidoquest.profile.ProfileEditScreenPreview
+import com.example.kidoquest.profile.ProfileHomeScreenPreview
+import com.example.kidoquest.profile.ProfileSettingsPreview
+import com.example.kidoquest.profile.ProfileHelpPreview
 import com.example.kidoquest.story.CreateStoryScreenPreview
 import com.example.kidoquest.story.PilotStoryLoadingPreview
 import com.example.kidoquest.story.PilotStoryRetryPreview
@@ -23,9 +26,21 @@ private fun LoginScreen() = LoginScreenPreview()
 @Composable
 private fun RegisterScreen() = RegisterScreenPreview()
 
-@Preview(name = "Hồ sơ", group = "Tài khoản", widthDp = 393, heightDp = 852, showBackground = true)
+@Preview(name = "Chỉnh sửa hồ sơ", group = "Tài khoản", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
-private fun ProfileScreen() = ProfileScreenPreview()
+private fun ProfileScreen() = ProfileEditScreenPreview()
+
+@Preview(name = "Hồ sơ chính", group = "Tài khoản", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+private fun ProfileHomeScreen() = ProfileHomeScreenPreview()
+
+@Preview(name = "Cài đặt hồ sơ", group = "Tài khoản", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+private fun ProfileSettings() = ProfileSettingsPreview()
+
+@Preview(name = "Trợ giúp và hỗ trợ", group = "Tài khoản", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+private fun ProfileHelp() = ProfileHelpPreview()
 
 @Preview(name = "Trang chủ", group = "Khám phá", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable

@@ -97,7 +97,9 @@ Kiểm tra bổ sung: 15 unit test Android đạt, `lintDebug` thành công. B�
 
 - So sáu giọng Azure trên cùng cảnh mở đầu KQ-031; cả sáu trả MP3 giải mã được. Nhóm chọn mẫu 03, `vi-VN-Harper:MAI-Voice-2.1` với style `audiobook`. Đây là đổi mặc định phía backend, không thêm màn chọn giọng KQ-038. MP3 cũ giữ nguyên.
 - Gọi lại qua `synthesize()` bằng cấu hình mặc định: nhận MP3 24 kHz dài 30,84 giây trong 3.825 ms. Mẫu so và lần chạy lại giữ cục bộ trong `backend/build/tts-compare/` và `backend/build/tts-harper-live/`.
-- Suite backend với MongoDB thử riêng và `KIDOQUEST_TEST_AUDIO_LIVE=1`: 26 đạt, 0 lỗi, 16 bỏ qua. Ca Azure live dùng text fixture, trả 20.736 byte MP3 qua API sản phẩm, không gọi Gemini. Chưa nghe lại Harper trên Pixel_8; bằng chứng KQ-031 phía trên vẫn là lượt chạy với giọng cũ.
+- Trước merge: suite backend với MongoDB thử riêng và `KIDOQUEST_TEST_AUDIO_LIVE=1` đạt 26, lỗi 0, bỏ qua 16. Ca Azure live dùng text fixture, trả 20.736 byte MP3 qua API sản phẩm, không gọi Gemini.
+- Sau merge và cập nhật fixture xác minh email/hỏi đáp: suite MongoDB riêng đạt 30, lỗi 0, bỏ qua 17 ca live. Chạy riêng ca Azure với Harper `audiobook`: đạt, trả 21.888 byte MP3 qua API sản phẩm, không gọi Gemini. Android `assembleDebug testDebugUnitTest lintDebug` đạt, 16 unit test và 0 lỗi lint.
+- Chưa nghe Harper trên Pixel_8 hoặc thử chọn ảnh đại diện trên API 24–27. Bằng chứng KQ-031 phía trên vẫn là lượt chạy với giọng cũ.
 
 ## KQ-033–KQ-035/KQ-040 — Kịch bản và đầu ra
 

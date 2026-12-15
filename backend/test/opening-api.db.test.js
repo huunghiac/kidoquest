@@ -9,6 +9,7 @@ import { createAuth } from '../src/auth.js';
 import { AI_TIMEOUT_MS } from '../src/ai/story.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { summarizeUsage, usageProjection, usageReportOptions } from '../src/usage-report.js';
+import { createSignupFixture } from '../fixtures/verified-signup.js';
 
 const operationTimeoutMs = AI_TIMEOUT_MS + 10_000;
 
@@ -20,7 +21,8 @@ test('opening API claims a repeated request once and persists a private first sc
     });
     let server;
     let calls = 0;
-    const auth = createAuth(connection);
+    const signupFixture = createSignupFixture();
+    const auth = createAuth(connection, { sendEmailVerification: signupFixture.sendEmailVerification });
     const opening = createOpeningApi(connection, auth.requireAuth, process.env.KIDOQUEST_TEST_LIVE === '1' ? undefined : async () => {
       calls++;
       await delay(50);
@@ -43,13 +45,8 @@ test('opening API claims a repeated request once and persists a private first sc
           body: data ? JSON.stringify(data) : undefined,
         });
       }
-      async function signup(name) {
-        const response = await request('/auth/signup', { data: { email: name + '@example.com', password: 'test-password' } });
-        assert.equal(response.status, 201);
-        return (await response.json()).accessToken;
-      }
-      const token = await signup('owner');
-      const stranger = await signup('stranger');
+      const { accessToken: token } = await signupFixture.signup(request, 'owner');
+      const { accessToken: stranger } = await signupFixture.signup(request, 'stranger');
       const data = { characterName: 'Bông', themeId: 'forest' };
       assert.equal((await request('/sessions', { data, key: 'one' })).status, 401);
       assert.equal((await request('/sessions', { token, data: { ...data, themeId: 'ocean' }, key: 'one' })).status, 400);

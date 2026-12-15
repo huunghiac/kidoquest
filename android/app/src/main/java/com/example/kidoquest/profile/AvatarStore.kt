@@ -10,6 +10,7 @@ import android.media.ExifInterface
 import android.os.Build
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -89,6 +90,7 @@ class AvatarStore(context: Context) {
         return runCatching { decodeLegacyForCrop(uri) }.getOrNull()
     }
 
+    @RequiresApi(Build.VERSION_CODES.P)
     private fun decodeWithImageDecoder(uri: Uri): Bitmap {
         val source = ImageDecoder.createSource(appContext.contentResolver, uri)
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->

@@ -14,6 +14,7 @@ import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { createOpeningApi } from '../src/opening-api.js';
 import { createSceneMedia, textHash } from '../src/scene-media.js';
+import { createSignupFixture } from '../fixtures/verified-signup.js';
 
 const dbOptions = { skip: !process.env.MONGODB_TEST_URI, timeout: 25_000 };
 const rootText = 'Ở bìa rừng, Thỏ Bông gặp Sóc đang tìm đường về nhà.';
@@ -27,7 +28,8 @@ async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, 
     dbName: 'kidoquest_test_audio_' + randomUUID().replaceAll('-', ''), serverSelectionTimeoutMS: 5000,
   });
   const media = createSceneMedia(directory);
-  const auth = createAuth(connection);
+  const signupFixture = createSignupFixture();
+  const auth = createAuth(connection, { sendEmailVerification: signupFixture.sendEmailVerification });
   const spoken = [];
   const calls = { opening: 0, branch: 0 };
   const options = { voice: selectedVoice, autoAudio, media: save ? { ...media, save: (...args) => save(media, ...args) } : media,
@@ -78,9 +80,7 @@ async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, 
     });
   }
   async function signup(name) {
-    const response = await request('/auth/signup', { method: 'POST', data: { email: `${name}@example.com`, password: 'test-password' } });
-    assert.equal(response.status, 201);
-    return (await response.json()).accessToken;
+    return (await signupFixture.signup(request, name)).accessToken;
   }
   async function post(path, token, key, data) {
     const response = await request(path, { token, key, method: 'POST', data });
@@ -326,12 +326,7 @@ for (const maxDepth of [3, 5]) {
       speak: synthesize,
       selectedVoice: runtimeVoice,
     });
-    await api.signup('journey');
-    const login = await api.request('/auth/signin', {
-      method: 'POST', data: { email: 'journey@example.com', password: 'test-password' },
-    });
-    assert.equal(login.status, 200);
-    const { accessToken: token } = await login.json();
+    const token = await api.signup('journey');
     const stranger = await api.signup('stranger');
     const journeyStarted = performance.now();
     let started = journeyStarted;

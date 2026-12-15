@@ -14,6 +14,7 @@ import { createSceneMedia } from '../src/scene-media.js';
 import { ANSWER_PROMPT_VERSION, generateAnswer, validateAnswer } from '../src/ai/answer.js';
 import { AI_TIMEOUT_MS, BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
 import { answerCases, groundingRegressions, journeyCases, journeyQuestions } from '../fixtures/story-evaluation.js';
+import { createSignupFixture } from '../fixtures/verified-signup.js';
 
 const operationTimeoutMs = AI_TIMEOUT_MS + 10_000;
 
@@ -22,7 +23,8 @@ async function setup(t, generateNext, { cleanup, generate, ...audio } = {}) {
     dbName: 'kidoquest_test_branch_' + randomUUID().replaceAll('-', ''),
     serverSelectionTimeoutMS: 5000,
   });
-  const auth = createAuth(connection);
+  const signupFixture = createSignupFixture();
+  const auth = createAuth(connection, { sendEmailVerification: signupFixture.sendEmailVerification });
   const opening = createOpeningApi(connection, auth.requireAuth, generate ?? (async () => ({
     scene: { text: 'Ở bìa rừng, Thỏ Bông gặp Sóc bị lạc. Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn.',
       choices: ['Nhờ Bác Gấu dời cành cây', 'Dẫn Sóc đi theo lối ven suối'] },
@@ -54,11 +56,7 @@ async function setup(t, generateNext, { cleanup, generate, ...audio } = {}) {
       ...(data && { 'Content-Type': 'application/json' }),
     }, body: data ? JSON.stringify(data) : undefined });
   }
-  async function signup(name) {
-    const response = await request('/auth/signup', { data: { email: name + '@example.com', password: 'test-password' } });
-    assert.equal(response.status, 201);
-    return response.json();
-  }
+  const signup = name => signupFixture.signup(request, name);
   async function detail(sessionId, token) {
     const response = await request(`/sessions/${sessionId}`, { token });
     assert.equal(response.status, 200);
@@ -342,18 +340,21 @@ test('expired story leases reconcile saved text and leave unknown work interrupt
 
 test('question API stores only validated evidence from viewed path and never regenerates on read', dbOptions, async t => {
   const inputs = [];
+  const [grounded, missing, nonLocal] = answerCases;
+  const groundedAnswer = 'Sóc không đi được vì một cành cây to chắn đường về nhà.';
+  const fakeQuoteQuestion = 'Sóc đang làm gì?';
+  const copiedQuoteQuestion = 'Điều gì cản Sóc về nhà?';
   let sibling;
   const api = await setup(t, fixtureBranch, { answerQuestion(input) {
     inputs.push(input);
     const root = input.context[0];
-    const [grounded, missing, nonLocal] = answerCases;
     if (input.question === missing.question) return {
       value: { status: 'insufficient_context', answer: null, evidence: [] }, model: 'fixture',
     };
     const evidence = input.question === nonLocal.question
       ? { sceneId: sibling.id, quote: sibling.text }
-      : { sceneId: root.sceneId, quote: input.question === 'Sóc đang làm gì?' ? 'Câu trích bịa.' : grounded.quote };
-    const answer = input.question === 'Sóc đi bằng xe màu gì?' ? 'Xe màu xanh.' : evidence.quote;
+      : { sceneId: root.sceneId, quote: input.question === fakeQuoteQuestion ? 'Câu trích bịa.' : grounded.quote };
+    const answer = input.question === copiedQuoteQuestion ? evidence.quote : groundedAnswer;
     return { value: { status: 'answered', answer, evidence: [evidence] }, model: 'fixture' };
   } });
   const { connection, signup, startStory, follow, request, poll } = api;
@@ -364,7 +365,6 @@ test('question API stores only validated evidence from viewed path and never reg
   sibling = await follow(sessionId, root, root.choices[1].id, token, 'second-branch');
   const path = `/sessions/${sessionId}/scenes/${child.id}/questions`;
   const ask = (key, question, auth = token, extra = {}) => request(path, { token: auth, key, data: { question, ...extra } });
-  const [grounded, ...others] = answerCases;
   assert.equal((await ask('foreign', grounded.question, other)).status, 404);
   assert.equal((await request(path, { token: other })).status, 404);
   assert.equal((await ask('injected-path', grounded.question, token, { context: [] })).status, 400);
@@ -378,12 +378,12 @@ test('question API stores only validated evidence from viewed path and never reg
   assert.equal(done.result.questionId, done.id);
   const readPath = `${path}/${done.result.questionId}`;
   const expected = { id: done.id, sceneId: child.id, question: grounded.question, status: 'answered',
-    answer: grounded.quote, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
+    answer: groundedAnswer, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
   assert.deepEqual(await (await request(readPath, { token })).json(), { question: expected });
   assert.equal((await request(readPath, { token: other })).status, 404);
   assert.equal((await request(readPath.replace(child.id, sibling.id), { token })).status, 404);
-  for (const { id, question } of [...others, { id: 'fake-quote', question: 'Sóc đang làm gì?' },
-    { id: 'real-quote-unsupported-answer', question: 'Sóc đi bằng xe màu gì?' }]) {
+  for (const { id, question } of [missing, nonLocal, { id: 'fake-quote', question: fakeQuoteQuestion },
+    { id: 'copied-quote', question: copiedQuoteQuestion }]) {
     const job = await (await ask(id, question)).json();
     const operation = await poll(job.operationId, token);
     assert.equal(operation.status, 'succeeded');

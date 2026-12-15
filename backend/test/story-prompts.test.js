@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heavyObjectBranchRegression } from '../fixtures/story-evaluation.js';
 import { AI_TIMEOUT_MS, BRANCH_PROMPT_VERSION, generateBranch, generatePilotOpening } from '../src/ai/story.js';
+import { getStoryIdea } from '../src/story-ideas.js';
 
 const fixtureEnv = {
   AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'https://example.test/v1',
@@ -13,7 +14,7 @@ function fixtureRequest(checkMessages) {
     const { messages } = JSON.parse(body);
     assert.deepEqual(messages.map(message => message.role), ['system', 'user']);
     checkMessages(messages);
-    const scene = { text: 'Vịt Mưa và Sóc lùi lại và gọi bác gác hải đăng.',
+    const scene = { title: 'Tín hiệu an toàn', text: 'Vịt Mưa và Sóc lùi lại và gọi bác gác hải đăng.',
       choices: ['Báo vị trí qua bộ đàm', 'Chờ bác ở trạm gần đó'] };
     return Response.json({ choices: [{ message: { content: JSON.stringify(scene) } }] });
   };
@@ -31,6 +32,33 @@ test('opening prompt forbids unsafe choices involving heavy objects', async () =
     checkSharedSafety(system);
     assert.deepEqual(JSON.parse(user.content), input);
   }), input);
+});
+
+test('opening prompt treats a selected story idea as the required story premise', async () => {
+  const input = {
+    characterName: 'Thỏ Bông', themeId: 'forest', goalId: 'help', maxDepth: 3,
+    storyIdeaId: 'forest_glow_seed',
+  };
+  await generatePilotOpening(fixtureEnv, fixtureRequest(([system, user]) => {
+    assert.match(system.content, /cốt truyện gốc bắt buộc phải bám sát/u);
+    assert.match(system.content, /phải thể hiện ngay tình huống trung tâm/u);
+    assert.match(system.content, /Tên truyện cần gợi đúng ý tưởng đó/u);
+    assert.deepEqual(JSON.parse(user.content), { ...input, storyIdea: getStoryIdea(input.storyIdeaId) });
+  }), input);
+});
+
+test('branch prompt keeps developing the selected idea along the chosen history', async () => {
+  const input = {
+    characterName: 'Thỏ Bông', themeId: 'forest', goalId: 'help', maxDepth: 3, depth: 2,
+    isEnding: false, history: [{ depth: 1, text: 'Thỏ Bông thấy các hạt sáng.', selectedChoice: 'Quan sát dấu sáng cùng bạn' }],
+    storyIdeaId: 'forest_glow_seed',
+  };
+  await generateBranch(input, fixtureEnv, fixtureRequest(([system, user]) => {
+    assert.match(system.content, /giữ vấn đề, nhân vật hoặc sự vật quan trọng và mục tiêu chính/u);
+    assert.match(system.content, /nối với lịch sử và lựa chọn vừa chọn/u);
+    assert.match(system.content, /Không chuyển sang một cốt truyện độc lập/u);
+    assert.deepEqual(JSON.parse(user.content), { ...input, storyIdea: getStoryIdea(input.storyIdeaId) });
+  }));
 });
 
 test('branch prompt puts safety first without rewriting the saved choice', async () => {

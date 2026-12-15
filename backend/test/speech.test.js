@@ -8,7 +8,7 @@ const hoaiMy = 'vi-VN-HoaiMyNeural';
 const fixtureAudio = Buffer.from('ID3 fixture');
 
 function mockAzure(t, configuredVoice) {
-  const keys = ['AZURE_SPEECH_REGION', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_VOICE'];
+  const keys = ['AZURE_SPEECH_REGION', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_VOICE', 'KIDOQUEST_DEMO_MODE'];
   const previous = keys.map(key => [key, process.env[key]]);
   t.after(() => {
     for (const [key, value] of previous) {
@@ -16,6 +16,7 @@ function mockAzure(t, configuredVoice) {
       else process.env[key] = value;
     }
   });
+  delete process.env.KIDOQUEST_DEMO_MODE;
   process.env.AZURE_SPEECH_REGION = 'eastus';
   process.env.AZURE_SPEECH_KEY = 'fixture-key';
   if (configuredVoice === undefined) delete process.env.AZURE_SPEECH_VOICE;
@@ -48,6 +49,12 @@ test('Azure TTS retains configured and stored voice choices', async t => {
   assert.doesNotMatch(fetchMock.mock.calls[1].arguments[1].body, /mstts/);
   assert.equal((await synthesize('Sóc Nâu.', 'vi-VN-Grant:MAI-Voice-2.1')).voice, 'vi-VN-Grant:MAI-Voice-2.1');
   assert.match(fetchMock.mock.calls[2].arguments[1].body, /<mstts:express-as style="narrator">Sóc Nâu\.<\/mstts:express-as>/);
+});
+
+test('Offline demo uses Windows speech instead of the Azure voice', t => {
+  mockAzure(t, harper);
+  process.env.KIDOQUEST_DEMO_MODE = '1';
+  assert.equal(speechVoice(), 'offline-windows-sapi');
 });
 
 test('Azure TTS rejects unsupported voice names before sending a request', async t => {

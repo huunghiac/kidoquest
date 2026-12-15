@@ -20,6 +20,12 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     private val mutableAuthState = MutableStateFlow(ProfileAuthState())
     val authState = mutableAuthState.asStateFlow()
 
+    suspend fun updateDisplayName(displayName: String, userId: String): Result<String> =
+        authRepository.updateDisplayName(displayName, userId)
+
+    suspend fun changePassword(currentPassword: String, newPassword: String, userId: String): Result<Unit> =
+        authRepository.changePassword(currentPassword, newPassword, userId)
+
     fun logout() {
         if (mutableAuthState.value.isLoggingOut || mutableAuthState.value.logoutCompleted) return
         mutableAuthState.value = ProfileAuthState(isLoggingOut = true)

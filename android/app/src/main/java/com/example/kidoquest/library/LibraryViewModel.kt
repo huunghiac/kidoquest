@@ -2,6 +2,7 @@ package com.example.kidoquest.library
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kidoquest.auth.AuthRepository
@@ -11,7 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
-data class LibraryStory(val id: String, val title: String, val themeId: String?)
+data class LibraryStory(
+    val id: String,
+    val title: String,
+    val themeId: String?,
+    val goalId: String? = "help",
+    @param:DrawableRes val coverRes: Int? = null,
+    val customTheme: String? = null,
+    val customGoal: String? = null,
+)
 
 internal data class LibraryState(
     val stories: List<LibraryStory> = emptyList(),
@@ -81,6 +90,9 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
                         "Chuyến phiêu lưu của ${item.optString("characterName").ifBlank { "bé" }}"
                     },
                     themeId = item.optString("themeId").takeIf { it.isNotBlank() },
+                    goalId = item.optString("goalId").takeIf { it.isNotBlank() },
+                    customTheme = item.optString("customTheme").takeIf { !item.isNull("customTheme") && it.isNotBlank() },
+                    customGoal = item.optString("customGoal").takeIf { !item.isNull("customGoal") && it.isNotBlank() },
                 )
             }
             val stories = if (cursor == null) page else (current.stories + page).distinctBy { it.id }

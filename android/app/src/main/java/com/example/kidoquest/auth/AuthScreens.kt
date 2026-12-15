@@ -3,11 +3,13 @@ package com.example.kidoquest.auth
 import android.util.Patterns
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,10 +25,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,12 +46,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,28 +69,29 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoBlueDark
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.theme.KidoErrorLight
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOrange
 import com.example.kidoquest.theme.KidoQuestTheme
 
 @Composable
 fun LoginScreen(
     onOpenRegister: () -> Unit,
-    onLogin: (String, String) -> Unit,
-    onForgotPassword: () -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onForgotPassword: () -> Unit = {},
+    onLogin: (String, String, Boolean) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
+    initialEmail: String = "",
+    initialPassword: String = "",
+    initialRememberPassword: Boolean = false,
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable(initialEmail) { mutableStateOf(initialEmail) }
+    var password by rememberSaveable(initialPassword) { mutableStateOf(initialPassword) }
+    var rememberPassword by rememberSaveable(initialRememberPassword) { mutableStateOf(initialRememberPassword) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var emailError by rememberSaveable { mutableIntStateOf(0) }
     var passwordError by rememberSaveable { mutableIntStateOf(0) }
@@ -138,12 +146,38 @@ fun LoginScreen(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             )
-            TextButton(
-                onClick = onForgotPassword,
-                enabled = !isLoading,
-                modifier = Modifier.align(Alignment.End)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(stringResource(R.string.auth_forgot_password))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !isLoading) { rememberPassword = !rememberPassword }
+                        .padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = rememberPassword,
+                        onCheckedChange = { rememberPassword = it },
+                        enabled = !isLoading,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = KidoGreen,
+                            uncheckedColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.auth_remember_password),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                TextButton(
+                    onClick = onForgotPassword,
+                    enabled = !isLoading,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) { Text("Quên mật khẩu?") }
             }
             PrimaryActionButton(
                 text = stringResource(
@@ -161,11 +195,11 @@ fun LoginScreen(
                         passwordError = R.string.error_required_password
                     password.toByteArray(Charsets.UTF_8).size > 256 ->
                         passwordError = R.string.error_password_too_long
-                    else -> onLogin(trimmedEmail, password)
+                    else -> onLogin(trimmedEmail, password, rememberPassword)
                 }
             }
         }
-        SocialLoginRow(onSocialLogin)
+        SocialLoginRow(onSocialLogin, enabled = !isLoading)
         AccountSwitch(
             prompt = stringResource(R.string.auth_no_account),
             action = stringResource(R.string.register),
@@ -178,7 +212,10 @@ fun LoginScreen(
 fun RegisterScreen(
     onOpenLogin: () -> Unit,
     onRegister: (String, String, String) -> Unit,
-    onSocialLogin: (String) -> Unit,
+    onSocialLogin: (SocialProvider) -> Unit,
+    verificationPendingEmail: String? = null,
+    onVerifyEmail: (String, String) -> Unit = { _, _ -> },
+    onResendVerification: (String) -> Unit = {},
     isLoading: Boolean = false,
     serverError: String? = null,
     onClearServerError: () -> Unit = {},
@@ -193,6 +230,7 @@ fun RegisterScreen(
     var emailError by rememberSaveable { mutableIntStateOf(0) }
     var passwordError by rememberSaveable { mutableIntStateOf(0) }
     var confirmPasswordError by rememberSaveable { mutableIntStateOf(0) }
+    var verificationCode by rememberSaveable(verificationPendingEmail) { mutableStateOf("") }
 
     AuthBackdrop(modifier) {
         BrandHeader()
@@ -200,230 +238,134 @@ fun RegisterScreen(
             if (!serverError.isNullOrBlank()) {
                 AuthErrorBanner(serverError)
             }
-            AuthTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    nameError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.display_name_hint),
-                leadingIcon = stringResource(R.string.auth_user_icon),
-                isError = nameError != 0,
-                errorMessage = if (nameError != 0) stringResource(nameError) else null,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    emailError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.email_hint),
-                leadingIcon = stringResource(R.string.auth_email_icon),
-                isError = emailError != 0,
-                errorMessage = if (emailError != 0) stringResource(emailError) else null,
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    passwordError = 0
-                    onClearServerError()
-                },
-                placeholder = stringResource(R.string.password_length_hint),
-                leadingIcon = stringResource(R.string.auth_key_icon),
-                trailingAction = { passwordVisible = !passwordVisible },
-                trailingIconText = stringResource(
-                    if (passwordVisible) R.string.auth_eye_open
-                    else R.string.auth_eye_closed
-                ),
-                trailingContentDescription = stringResource(
-                    if (passwordVisible) R.string.auth_hide_password
-                    else R.string.auth_show_password
-                ),
-                visualTransformation = if (passwordVisible) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                isError = passwordError != 0,
-                errorMessage = if (passwordError != 0) stringResource(passwordError) else null,
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Next
-            )
-            AuthTextField(
-                value = confirmPassword,
-                onValueChange = {
-                    confirmPassword = it
-                    confirmPasswordError = 0
-                },
-                placeholder = stringResource(R.string.confirm_password_hint),
-                leadingIcon = stringResource(R.string.auth_key_icon),
-                visualTransformation = PasswordVisualTransformation(),
-                isError = confirmPasswordError != 0,
-                errorMessage = if (confirmPasswordError != 0) {
-                    stringResource(confirmPasswordError)
-                } else {
-                    null
-                },
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            )
-            PrimaryActionButton(
-                text = stringResource(
-                    if (isLoading) R.string.auth_registering else R.string.register
-                ),
-                enabled = !isLoading
-            ) {
-                val trimmedEmail = email.trim()
-                when {
-                    name.isBlank() -> nameError = R.string.error_required_name
-                    !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
-                        emailError = R.string.error_invalid_email
-                    trimmedEmail.length > 254 ->
-                        emailError = R.string.error_email_too_long
-                    password.isBlank() -> passwordError = R.string.error_required_password
-                    password.codePointCount(0, password.length) < 8 -> passwordError = R.string.error_short_password
-                    password.toByteArray(Charsets.UTF_8).size > 256 ->
-                        passwordError = R.string.error_password_too_long
-                    password != confirmPassword ->
-                        confirmPasswordError = R.string.error_password_mismatch
-                    else -> onRegister(name.trim(), trimmedEmail, password)
-                }
-            }
-        }
-        SocialLoginRow(onSocialLogin)
-        AccountSwitch(
-            prompt = stringResource(R.string.auth_has_account),
-            action = stringResource(R.string.login),
-            onClick = { if (!isLoading) onOpenLogin() }
-        )
-    }
-}
-
-@Composable
-fun ForgotPasswordScreen(
-    onBackToLogin: () -> Unit,
-    onResetAttempt: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
-    var newPassword by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
-    var emailError by rememberSaveable { mutableIntStateOf(0) }
-    var codeError by rememberSaveable { mutableIntStateOf(0) }
-    var passwordError by rememberSaveable { mutableIntStateOf(0) }
-    var confirmPasswordError by rememberSaveable { mutableIntStateOf(0) }
-
-    RecoveryBackdrop(modifier) {
-        Text(
-            text = stringResource(
-                when (step) {
-                    0 -> R.string.auth_forgot_title
-                    1 -> R.string.auth_otp_title
-                    else -> R.string.auth_new_password_title
-                }
-            ),
-            color = Color(0xFF593D2A),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = when (step) {
-                0 -> stringResource(R.string.auth_forgot_description)
-                1 -> stringResource(R.string.auth_otp_description, email)
-                else -> stringResource(R.string.auth_new_password_description)
-            },
-            color = Color(0xFF684F3C),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
-        )
-
-        if (step > 0) {
-            DemoNotice(
-                text = stringResource(
-                    if (step == 1) R.string.auth_otp_demo_notice
-                    else R.string.auth_reset_demo_notice
+            if (!verificationPendingEmail.isNullOrBlank()) {
+                Text("Đã gửi mã kích hoạt đến:", color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    verificationPendingEmail,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                 )
-            )
-        }
-
-        when (step) {
-            0 -> {
+                Text("Nhập mã 4 chữ số trong email. Mã có hiệu lực trong 10 phút.", color = MaterialTheme.colorScheme.onSurface)
+                BasicTextField(
+                    value = verificationCode,
+                    onValueChange = { value ->
+                        verificationCode = value.filter { it in '0'..'9' }.take(4)
+                        onClearServerError()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                repeat(4) { index ->
+                                    val isCurrent = index == verificationCode.length && verificationCode.length < 4
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp)
+                                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+                                            .border(
+                                                width = if (isCurrent) 2.dp else 1.dp,
+                                                color = if (isCurrent) KidoGreen else MaterialTheme.colorScheme.outline,
+                                                shape = RoundedCornerShape(14.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = verificationCode.getOrNull(index)?.toString().orEmpty(),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                        )
+                                    }
+                                }
+                            }
+                            Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
+                        }
+                    },
+                )
+                PrimaryActionButton("Kích hoạt tài khoản", enabled = !isLoading && verificationCode.length == 4) {
+                    if (!isLoading && verificationCode.length == 4) {
+                        onVerifyEmail(verificationPendingEmail, verificationCode)
+                    }
+                }
+                PrimaryActionButton("Gửi lại mã xác minh", enabled = !isLoading) {
+                    if (!isLoading) {
+                        verificationCode = ""
+                        onClearServerError()
+                        onResendVerification(verificationPendingEmail)
+                    }
+                }
+                AccountSwitch(
+                    prompt = "Đã xác minh email?",
+                    action = stringResource(R.string.login),
+                    onClick = { if (!isLoading) onOpenLogin() },
+                )
+            } else {
+                AuthTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        nameError = 0
+                        onClearServerError()
+                    },
+                    placeholder = stringResource(R.string.display_name_hint),
+                    leadingIcon = stringResource(R.string.auth_user_icon),
+                    isError = nameError != 0,
+                    errorMessage = if (nameError != 0) stringResource(nameError) else null,
+                    imeAction = ImeAction.Next
+                )
                 AuthTextField(
                     value = email,
                     onValueChange = {
                         email = it
                         emailError = 0
+                        onClearServerError()
                     },
                     placeholder = stringResource(R.string.email_hint),
                     leadingIcon = stringResource(R.string.auth_email_icon),
-                    containerColor = Color(0xFFFFFEF8),
                     isError = emailError != 0,
-                    errorMessage = if (emailError != 0) {
-                        stringResource(emailError)
-                    } else {
-                        null
-                    },
+                    errorMessage = if (emailError != 0) stringResource(emailError) else null,
                     keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done
+                    imeAction = ImeAction.Next
                 )
-                PrimaryActionButton(text = stringResource(R.string.auth_send_request)) {
-                    if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-                        emailError = R.string.error_invalid_email
-                    } else {
-                        step = 1
-                    }
-                }
-            }
-
-            1 -> {
                 AuthTextField(
-                    value = code,
+                    value = password,
                     onValueChange = {
-                        code = it.filter(Char::isDigit).take(6)
-                        codeError = 0
-                    },
-                    placeholder = stringResource(R.string.auth_code_hint),
-                    leadingIcon = stringResource(R.string.auth_key_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    isError = codeError != 0,
-                    errorMessage = if (codeError != 0) stringResource(codeError) else null,
-                    keyboardType = KeyboardType.NumberPassword,
-                    imeAction = ImeAction.Done
-                )
-                PrimaryActionButton(text = stringResource(R.string.auth_verify_code)) {
-                    if (code.length != 6) {
-                        codeError = R.string.error_invalid_otp
-                    } else {
-                        step = 2
-                    }
-                }
-            }
-
-            else -> {
-                AuthTextField(
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
+                        password = it
                         passwordError = 0
+                        onClearServerError()
                     },
-                    placeholder = stringResource(R.string.auth_new_password_hint),
-                    leadingIcon = stringResource(R.string.auth_lock_icon),
-                    containerColor = Color(0xFFFFFEF8),
-                    visualTransformation = PasswordVisualTransformation(),
-                    isError = passwordError != 0,
-                    errorMessage = if (passwordError != 0) {
-                        stringResource(passwordError)
+                    placeholder = stringResource(R.string.password_length_hint),
+                    leadingIcon = stringResource(R.string.auth_key_icon),
+                    trailingAction = { passwordVisible = !passwordVisible },
+                    trailingIconText = stringResource(
+                        if (passwordVisible) R.string.auth_eye_open
+                        else R.string.auth_eye_closed
+                    ),
+                    trailingContentDescription = stringResource(
+                        if (passwordVisible) R.string.auth_hide_password
+                        else R.string.auth_show_password
+                    ),
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
                     } else {
-                        null
+                        PasswordVisualTransformation()
                     },
+                    isError = passwordError != 0,
+                    errorMessage = if (passwordError != 0) stringResource(passwordError) else null,
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Next
                 )
@@ -434,8 +376,7 @@ fun ForgotPasswordScreen(
                         confirmPasswordError = 0
                     },
                     placeholder = stringResource(R.string.confirm_password_hint),
-                    leadingIcon = stringResource(R.string.auth_lock_icon),
-                    containerColor = Color(0xFFFFFEF8),
+                    leadingIcon = stringResource(R.string.auth_key_icon),
                     visualTransformation = PasswordVisualTransformation(),
                     isError = confirmPasswordError != 0,
                     errorMessage = if (confirmPasswordError != 0) {
@@ -446,100 +387,38 @@ fun ForgotPasswordScreen(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done
                 )
-                PrimaryActionButton(text = stringResource(R.string.auth_reset_password)) {
+                PrimaryActionButton(
+                    text = stringResource(
+                        if (isLoading) R.string.auth_registering else R.string.register
+                    ),
+                    enabled = !isLoading
+                ) {
+                    val trimmedEmail = email.trim()
                     when {
-                        newPassword.length < 8 ->
-                            passwordError = R.string.error_short_password
-                        newPassword != confirmPassword ->
+                        name.isBlank() -> nameError = R.string.error_required_name
+                        !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
+                            emailError = R.string.error_invalid_email
+                        trimmedEmail.length > 254 ->
+                            emailError = R.string.error_email_too_long
+                        password.isBlank() -> passwordError = R.string.error_required_password
+                        password.codePointCount(0, password.length) < 8 -> passwordError = R.string.error_short_password
+                        password.toByteArray(Charsets.UTF_8).size > 256 ->
+                            passwordError = R.string.error_password_too_long
+                        password != confirmPassword ->
                             confirmPasswordError = R.string.error_password_mismatch
-                        else -> onResetAttempt()
+                        else -> onRegister(name.trim(), trimmedEmail, password)
                     }
                 }
             }
         }
-
-        TextButton(
-            onClick = {
-                if (step == 0) onBackToLogin() else step -= 1
-            }
-        ) {
-            Text(
-                stringResource(
-                    if (step == 0) R.string.auth_back_to_login
-                    else R.string.auth_change_step
-                ),
-                color = Color(0xFF593D2A)
+        if (verificationPendingEmail.isNullOrBlank()) {
+            SocialLoginRow(onSocialLogin, enabled = !isLoading)
+            AccountSwitch(
+                prompt = stringResource(R.string.auth_has_account),
+                action = stringResource(R.string.login),
+                onClick = { if (!isLoading) onOpenLogin() }
             )
         }
-        Spacer(Modifier.height(4.dp))
-        RecoveryIllustration()
-    }
-}
-
-@Composable
-private fun RecoveryBackdrop(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Box(modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color(0xFFFFFCF3))
-            val hill = Path().apply {
-                moveTo(0f, size.height * 0.66f)
-                quadraticTo(
-                    size.width * 0.42f,
-                    size.height * 0.58f,
-                    size.width,
-                    size.height * 0.68f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(hill, Color(0xFFE7F1DC).copy(alpha = 0.72f))
-            drawCircle(
-                color = Color(0xFFF7E7BE).copy(alpha = 0.32f),
-                radius = size.minDimension * 0.34f,
-                center = Offset(size.width * 0.08f, size.height * 0.58f)
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 42.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun RecoveryIllustration() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.auth_envelope_illustration),
-            fontSize = 46.sp
-        )
-        Text(
-            text = stringResource(R.string.auth_mail_route_illustration),
-            modifier = Modifier.padding(horizontal = 14.dp),
-            color = Color(0xFF8F7351),
-            fontSize = 28.sp
-        )
-        Text(
-            text = stringResource(R.string.auth_mailbox_illustration),
-            fontSize = 46.sp
-        )
     }
 }
 
@@ -566,12 +445,16 @@ internal fun AuthBackdrop(
 
 @Composable
 private fun AuthLandscape(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val darkMode = colors.background.luminance() < 0.5f
     Canvas(modifier) {
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF42BDEB), Color(0xFF9BE6EF), Color(0xFF62C56F))
+                colors = if (darkMode) listOf(colors.background, colors.surface)
+                else listOf(Color(0xFF42BDEB), Color(0xFF9BE6EF), Color(0xFF62C56F))
             )
         )
+        if (!darkMode) {
         drawCircle(
             color = Color(0xFFFFD75E),
             radius = size.minDimension * 0.055f,
@@ -603,6 +486,7 @@ private fun AuthLandscape(modifier: Modifier = Modifier) {
             Offset(size.width * 0.76f, size.height * 0.48f)
         ).forEach {
             drawCircle(Color(0xFFFFF3A3), size.minDimension * 0.006f, it)
+        }
         }
     }
 }
@@ -673,7 +557,7 @@ private fun BrandHeader() {
         )
         Text(
             text = stringResource(R.string.welcome_tagline),
-            color = Color(0xFF123C50),
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodyMedium
@@ -691,7 +575,7 @@ private fun AuthCard(
             .fillMaxWidth()
             .shadow(10.dp, RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
-        color = KidoCream.copy(alpha = 0.98f)
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.98f)
     ) {
         Column(
             modifier = Modifier
@@ -702,7 +586,7 @@ private fun AuthCard(
         ) {
             Text(
                 text = title,
-                color = KidoBlueDark,
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -721,13 +605,14 @@ private fun AuthTextField(
     trailingAction: (() -> Unit)? = null,
     trailingIconText: String? = null,
     trailingContentDescription: String? = null,
-    containerColor: Color = Color(0xFFFFEBC7),
+    containerColor: Color? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     isError: Boolean = false,
     errorMessage: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next
 ) {
+    val fieldContainerColor = containerColor ?: MaterialTheme.colorScheme.surfaceVariant
     Column(modifier = modifier) {
         TextField(
             value = value,
@@ -736,7 +621,7 @@ private fun AuthTextField(
             placeholder = {
                 Text(
                     placeholder,
-                    color = Color(0xFF887858),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -753,7 +638,7 @@ private fun AuthTextField(
                                 contentDescription = trailingContentDescription.orEmpty()
                             }
                     ) {
-                        Text(trailingIconText, color = KidoBlueDark)
+                        Text(trailingIconText, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             } else {
@@ -765,14 +650,14 @@ private fun AuthTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             shape = RoundedCornerShape(18.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = containerColor,
-                unfocusedContainerColor = containerColor,
-                errorContainerColor = Color(0xFFFFE4D9),
+                focusedContainerColor = fieldContainerColor,
+                unfocusedContainerColor = fieldContainerColor,
+                errorContainerColor = MaterialTheme.colorScheme.errorContainer,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 errorIndicatorColor = Color.Transparent,
-                focusedTextColor = KidoInk,
-                unfocusedTextColor = KidoInk
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
         if (errorMessage != null) {
@@ -787,7 +672,7 @@ private fun AuthTextField(
 }
 
 @Composable
-private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
+private fun SocialLoginRow(onSocialLogin: (SocialProvider) -> Unit, enabled: Boolean) {
     val google = stringResource(R.string.auth_google)
     val facebook = stringResource(R.string.auth_facebook)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -804,14 +689,16 @@ private fun SocialLoginRow(onSocialLogin: (String) -> Unit) {
                 label = google,
                 color = Color.White,
                 letterColor = Color(0xFF4285F4),
-                onClick = { onSocialLogin(google) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.GOOGLE) }
             )
             SocialLoginButton(
                 letter = stringResource(R.string.auth_facebook_icon),
                 label = facebook,
                 color = Color(0xFF1877F2),
                 letterColor = Color.White,
-                onClick = { onSocialLogin(facebook) }
+                enabled = enabled,
+                onClick = { onSocialLogin(SocialProvider.FACEBOOK) }
             )
         }
     }
@@ -823,6 +710,7 @@ private fun SocialLoginButton(
     label: String,
     color: Color,
     letterColor: Color,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     Column(
@@ -832,6 +720,7 @@ private fun SocialLoginButton(
         Surface(
             modifier = Modifier.size(48.dp),
             onClick = onClick,
+            enabled = enabled,
             shape = CircleShape,
             color = color,
             shadowElevation = 4.dp
@@ -904,29 +793,13 @@ private fun PrimaryActionButton(
     }
 }
 
-@Composable
-private fun DemoNotice(text: String) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFFF1D4)
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(12.dp),
-            color = Color(0xFF765322),
-            style = MaterialTheme.typography.bodySmall
-        )
-    }
-}
-
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 internal fun LoginScreenPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
-            onLogin = { _, _ -> },
-            onForgotPassword = {},
+            onLogin = { _, _, _ -> },
             onSocialLogin = {}
         )
     }
@@ -938,8 +811,7 @@ private fun LoginErrorPreview() {
     KidoQuestTheme {
         LoginScreen(
             onOpenRegister = {},
-            onLogin = { _, _ -> },
-            onForgotPassword = {},
+            onLogin = { _, _, _ -> },
             onSocialLogin = {},
             serverError = "Email hoặc mật khẩu không đúng."
         )
@@ -947,14 +819,7 @@ private fun LoginErrorPreview() {
 }
 
 @Preview(showBackground = true, heightDp = 800)
-@Composable
-internal fun ForgotPasswordScreenPreview() {
-    KidoQuestTheme {
-        ForgotPasswordScreen(onBackToLogin = {}, onResetAttempt = {})
-    }
-}
-
-@Preview(showBackground = true, heightDp = 800)
+@Preview(name = "Đăng ký cỡ chữ lớn", showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.5f)
 @Composable
 internal fun RegisterScreenPreview() {
     KidoQuestTheme {
@@ -962,6 +827,20 @@ internal fun RegisterScreenPreview() {
             onOpenLogin = {},
             onRegister = { _, _, _ -> },
             onSocialLogin = {}
+        )
+    }
+}
+
+@Preview(name = "Nhập mã kích hoạt", showBackground = true, widthDp = 360, heightDp = 800)
+@Preview(name = "Nhập mã kích hoạt · chữ lớn", showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.3f)
+@Composable
+private fun RegisterVerificationCodePreview() {
+    KidoQuestTheme {
+        RegisterScreen(
+            onOpenLogin = {},
+            onRegister = { _, _, _ -> },
+            onSocialLogin = {},
+            verificationPendingEmail = "be@example.com",
         )
     }
 }

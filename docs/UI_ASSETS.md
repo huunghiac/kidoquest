@@ -7,7 +7,7 @@ Tài liệu thực hiện **KQ-008** và làm căn cứ cho **KQ-009**, **KQ-028
 Nhóm tách riêng hai phần để triển khai nhanh mà không cần kỹ năng vẽ tay hay Figma:
 
 - **Bố cục và thao tác:** dựng bằng code Kotlin/Compose, thành phần Material 3 (`KidoQuestTheme`) và bộ component dùng chung (`StoryCoverCard`, `KidoBottomNavBar`).
-- **Ảnh minh họa:** dùng một bộ ảnh vector phẳng đồng nhất làm bìa chủ đề và minh họa đại diện phiên; không sinh tranh riêng cho từng cảnh AI tạo ở bản P0.
+- **Ảnh minh họa:** dùng ảnh nền chủ đề và minh họa nhân vật đóng gói sẵn; app tự phối hai ảnh cục bộ thành bìa phiên và chèn tên truyện bằng Compose. Không tải ảnh lên và không gọi model tạo ảnh khi chạy app; không sinh tranh riêng cho từng cảnh AI tạo ở bản P0.
 
 Mọi `@Preview` dùng dữ liệu mẫu tiếng Việt thật (ví dụ từ [story-session.json](fixtures/story-session.json)), tuyệt đối không gọi backend, Gemini hay TTS.
 
@@ -50,17 +50,17 @@ Theo phạm vi KQ-008 (*ba bìa/chủ đề và tối đa một ảnh bổ sung*
 
 | Vai trò | `themeId` / ngữ cảnh | File resource (`drawable-nodpi/`) | Phong cách & Nguồn gốc thực tế |
 |---|---|---|---|
-| Bìa chủ đề 1 | `forest` (Rừng xanh) | `cover_squirrel_adventure.png` | Vector phẳng hình học (nền trời, đường mòn, sóc). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
-| Bìa chủ đề 2 | `fantasy` (Kỳ thú) | `cover_candy_kingdom.png` | Vector phẳng hình học (lâu đài kẹo, sao, mây). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
-| Bìa chủ đề 3 | `galaxy` (Dải ngân hà) | `topic_space.png` | Vector phẳng hình học (tên lửa, hành tinh, sao). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
+| Bìa chủ đề 1 | `forest` (Rừng xanh) | `cover_squirrel_adventure.jpg` | Tranh truyện thiếu nhi: sóc và nhím khám phá đường rừng, tạo một lần bằng ChatGPT ImageGen ngày 09/12/2026; ảnh được đóng gói trong app. |
+| Bìa chủ đề 2 | `fantasy` (Kỳ thú) | `cover_candy_kingdom.jpg` | Tranh truyện thiếu nhi: bạn nhỏ và rồng con khám phá vương quốc kỳ ảo, tạo một lần bằng ChatGPT ImageGen ngày 09/12/2026; ảnh được đóng gói trong app. |
+| Bìa chủ đề 3 | `galaxy` (Dải ngân hà) | `topic_space.jpg` | Tranh truyện thiếu nhi: phi hành gia nhỏ và robot khám phá vũ trụ, tạo một lần bằng ChatGPT ImageGen ngày 09/12/2026; ảnh được đóng gói trong app. |
 | Ảnh bổ sung (tối đa 1) | Phiên mẫu trang chủ / minh họa mặc định | `cover_turtle_journey.png` | Vector phẳng hình học (rùa con bên bờ nước). Tài nguyên nội bộ do nhóm tạo và đưa vào repo tại commit `0f32721`. |
 
 > [!NOTE]
-> Trong `drawable-nodpi/` còn có 2 ảnh `goal_help_friends.png` và `goal_courage_lion.png` cùng phong cách vector phẳng (commit `0f32721`) dùng cho thẻ chọn mục tiêu ở màn Thiết lập (và avatar mẫu ở Hồ sơ). Tất cả 6 tệp PNG này hiện thuộc nguồn nội bộ của nhóm trong repo; nếu trước khi nộp đồ án có thay thế bằng bộ ảnh từ nguồn ngoài (ví dụ [Storyset](https://storyset.com/faqs)), cần cập nhật ngay link nguồn và dòng attribution vào bảng trên.
+> Trong `drawable-nodpi/`, `cover_squirrel_adventure.jpg`, `cover_candy_kingdom.jpg`, `topic_space.jpg`, `goal_help_friends.png` và `goal_admit_mistake.jpg` là tranh truyện thiếu nhi tạo một lần bằng ChatGPT ImageGen ngày 09/12/2026. Ba ảnh mục tiêu mới `goal_sharing.jpg`, `goal_honesty.jpg` và `goal_ask_help.jpg` được tạo bằng ChatGPT ImageGen ngày 11/12/2026, lần lượt minh họa sẻ chia thức ăn, trung thực nhận lỗi nhỏ trong lớp và nhờ người lớn giúp sửa xe đồ chơi. Các ảnh được đóng gói trong app, không gọi dịch vụ tạo ảnh khi người dùng sử dụng.
 
 ### Cách hiển thị bìa truyện thống nhất (`StoryCoverCard`)
-- Ảnh chủ đề được trình bày dưới dạng bìa sách bo góc có dải gáy nhẹ bên trái, lớp scrim gradient ở đáy để in **tên truyện**, **nhân vật** và **badge mục tiêu/tiến độ** với độ tương phản cao.
-- Ảnh ở màn đọc là hình đại diện chủ đề + tiến độ cảnh đang xem (không ghi nhãn sai sự thật như thể ảnh được AI vẽ riêng cho từng cảnh). Sinh ảnh bìa AI riêng cho từng phiên giữ ở **KQ-039 (P1)**.
+- App chọn một ảnh chủ đề và một ảnh minh họa mục tiêu rồi đặt chúng thành hai vùng riêng, không chồng lấp: đặt cạnh nhau ở khung ngang và xếp dọc ở khung dọc. Bìa sách bo góc dùng dải gáy nhẹ bên trái và scrim gradient ở đáy để in **tên truyện**, **nhân vật** và **badge mục tiêu/tiến độ** với độ tương phản cao. Mục tiêu không nhận diện được dùng minh họa giúp đỡ làm mặc định.
+- Thư viện, trang chủ và màn đọc dùng chung cách phối ảnh. App bỏ dấu tiếng Việt trong tiêu đề rồi dò các cụm như “rùa”, “kẹo”, “rồng” hoặc “ngân hà”; chỉ khi tiêu đề khớp đúng một nhóm thì mới đổi ảnh theo tiêu đề. Tiêu đề mơ hồ hoặc có nhóm từ khóa mâu thuẫn sẽ dùng ảnh dự phòng theo `themeId`. Cách chọn này chạy cục bộ, không gọi AI; ảnh vẫn là tài nguyên đóng gói sẵn. KQ-039 (P1) chỉ cần nếu sau này nhóm muốn tạo ảnh bìa riêng cho từng phiên bằng AI.
 
 ## 4. Quy trình kiểm chứng giao diện trong Android Studio
 

@@ -25,6 +25,7 @@ data class PilotStoryState(
     val accountId: String? = null,
     val sessionId: String? = null,
     val themeId: String? = null,
+    val goalId: String? = "help",
     val title: String? = null,
     val maxDepth: Int = 3,
     val rootSceneId: String? = null,
@@ -34,6 +35,7 @@ data class PilotStoryState(
     val isEnding: Boolean = false,
     val usesAccount: Boolean = false,
     val choicePending: Boolean = false,
+    val autoPlaySceneId: String? = null,
     val text: String? = null,
     val choices: List<StoryChoice> = emptyList(),
     val audioUrl: String? = null,
@@ -63,19 +65,32 @@ class PilotStoryViewModel internal constructor(
     private var questionHistoryWork: Job? = null
     private var questionGeneration = 0
     private var retryOpensScene = false
+    private var autoPlayNextScene = false
     private var next: suspend () -> Unit = {}
     private val mutableQuestions = MutableStateFlow<List<WhyQuestionItem>>(emptyList())
     val questions = mutableQuestions.asStateFlow()
     private val mutableQuestionSubmitting = MutableStateFlow(false)
     val questionSubmitting = mutableQuestionSubmitting.asStateFlow()
 
-    fun create(name: String, theme: String, maxDepth: Int = 3) {
+    fun create(
+        name: String,
+        theme: String,
+        maxDepth: Int = 3,
+        goalId: String = "help",
+        storyTemplateId: String? = null,
+        storyTitle: String? = null,
+        customTheme: String? = null,
+        customGoal: String? = null,
+        storyIdeaId: String? = null,
+    ) {
         if (mutableState.value != null) return
         accountId = authRepository.currentSession()?.userId?.takeIf { authRepository.isConfigured() }
         mutableState.value = PilotStoryState(
             name = name,
             accountId = accountId,
             themeId = theme,
+            goalId = goalId,
+            title = storyTitle ?: "Chuyến phiêu lưu của $name",
             maxDepth = maxDepth,
             usesAccount = useAccountApi,
         )
@@ -88,8 +103,12 @@ class PilotStoryViewModel internal constructor(
         val input = JSONObject()
             .put("characterName", name)
             .put("themeId", theme)
-            .put("goalId", "help")
+            .put("goalId", goalId)
             .put("maxDepth", maxDepth)
+        storyTemplateId?.let { input.put("storyTemplateId", it) }
+        customTheme?.let { input.put("customTheme", it) }
+        customGoal?.let { input.put("customGoal", it) }
+        storyIdeaId?.let { input.put("storyIdeaId", it) }
         next = {
             val accepted = request(
                 path = "/api/v1/sessions",
@@ -115,7 +134,7 @@ class PilotStoryViewModel internal constructor(
     fun openParent() {
         val parent = mutableState.value?.parentSceneId ?: return
         if (mutableState.value?.choicePending == true) return
-        openChoice {
+        openChoice(autoPlayWhenReady = false) {
             val scene = readScene(requireNotNull(sessionId), parent)
             watchSceneAudio(scene)
         }
@@ -153,14 +172,14 @@ class PilotStoryViewModel internal constructor(
     fun openSavedScene(sceneId: String) {
         val session = sessionId ?: return
         if (mutableState.value?.choicePending == true) return
-        openChoice { watchSceneAudio(readScene(session, sceneId)) }
+        openChoice(autoPlayWhenReady = false) { watchSceneAudio(readScene(session, sceneId)) }
     }
 
     fun tryAlternative(sceneId: String, choiceId: String) {
         val session = sessionId ?: return
         if (!useAccountApi || mutableState.value?.choicePending == true) return
         val key = UUID.randomUUID().toString()
-        openChoice {
+        openChoice(autoPlayWhenReady = true) {
             val response = request(
                 "/api/v1/sessions/$session/scenes/$sceneId/choices/$choiceId",
                 JSONObject(),
@@ -239,7 +258,7 @@ class PilotStoryViewModel internal constructor(
         return WhyQuestionItem(
             text,
             WhyAnswerStatus.ERROR,
-            errorMessage = "Câu hỏi vẫn đang được xử lý. Mở lại mục Vì sao? để kiểm tra.",
+            errorMessage = "Câu hỏi vẫn đang được xử lý. Mở lại mục Hỏi và đáp để kiểm tra.",
         )
     }
 
@@ -285,10 +304,23 @@ class PilotStoryViewModel internal constructor(
         )
     }
 
-    private fun openChoice(action: suspend () -> Unit) {
+    fun onAutoPlayStarted(sceneId: String) {
+        val current = mutableState.value ?: return
+        if (current.autoPlaySceneId == sceneId) {
+            mutableState.value = current.copy(autoPlaySceneId = null)
+        }
+    }
+
+    private fun openChoice(autoPlayWhenReady: Boolean, action: suspend () -> Unit) {
         work?.cancel()
         val current = mutableState.value ?: return
-        mutableState.value = current.copy(choicePending = true, error = null, canRetry = false)
+        autoPlayNextScene = autoPlayWhenReady
+        mutableState.value = current.copy(
+            choicePending = true,
+            autoPlaySceneId = null,
+            error = null,
+            canRetry = false,
+        )
         retryOpensScene = true
         next = action
         runNext()
@@ -318,8 +350,11 @@ class PilotStoryViewModel internal constructor(
     }
 
     private fun showError(message: String, retryable: Boolean, unauthorized: Boolean = false) {
-        mutableState.value = mutableState.value?.copy(
+        val current = mutableState.value ?: return
+        if (!retryable) autoPlayNextScene = false
+        mutableState.value = current.copy(
             error = message, choicePending = false, audioPending = false,
+            autoPlaySceneId = if (retryable) current.autoPlaySceneId else null,
             canRetry = retryable, sessionExpired = unauthorized,
         )
     }
@@ -379,6 +414,7 @@ class PilotStoryViewModel internal constructor(
                 text = item.optString("text"),
                 isEnding = item.optBoolean("isEnding"),
                 choices = item.storyChoices(),
+                audioUrl = savedSceneAudioUrl(session, item),
             )
         }
         showScene(scene, payload.optJSONObject("session"), journeyScenes)
@@ -388,11 +424,14 @@ class PilotStoryViewModel internal constructor(
     private fun showScene(scene: JSONObject, session: JSONObject?, journeyScenes: List<JourneyScene>) {
         val current = mutableState.value ?: return
         val sceneId = scene.getString("id")
+        val autoPlaySceneId = when {
+            autoPlayNextScene -> sceneId.also { autoPlayNextScene = false }
+            current.autoPlaySceneId == sceneId -> sceneId
+            else -> null
+        }
         val audio = scene.getJSONObject("audio")
         val audioStatus = audio.getString("status")
-        val relativeUrl = audio.optString("url").takeIf { audioStatus == "ready" && it.isNotBlank() }
-        val audioPath = "/api/v1/sessions/$sessionId/scenes/$sceneId/audio.mp3"
-        val audioUrl = (BuildConfig.API_URL + audioPath).takeIf { relativeUrl == audioPath }
+        val audioUrl = savedSceneAudioUrl(sessionId.orEmpty(), scene)
         mutableState.value = current.copy(
             title = session?.optString("title")?.takeIf { it.isNotBlank() } ?: current.title,
             maxDepth = session?.optInt("maxDepth", current.maxDepth) ?: current.maxDepth,
@@ -401,7 +440,9 @@ class PilotStoryViewModel internal constructor(
                 ?: journeyScenes.singleOrNull { it.parentSceneId == null }?.id,
             name = session?.optString("characterName")?.takeIf { it.isNotBlank() } ?: current.name,
             themeId = session?.optString("themeId")?.takeIf { it.isNotBlank() } ?: current.themeId,
+            goalId = session?.optString("goalId")?.takeIf { it.isNotBlank() } ?: current.goalId,
             sceneId = sceneId,
+            autoPlaySceneId = autoPlaySceneId,
             parentSceneId = scene.optString("parentSceneId").takeUnless { scene.isNull("parentSceneId") },
             depth = scene.optInt("depth", 1),
             isEnding = scene.optBoolean("isEnding"),
@@ -438,6 +479,19 @@ class PilotStoryViewModel internal constructor(
             val choice = choices.getJSONObject(index)
             StoryChoice(choice.getString("id"), choice.getString("label"))
         }
+    }
+
+    private fun savedSceneAudioUrl(session: String, scene: JSONObject): String? {
+        if (BuildConfig.API_URL.isBlank()) return null
+        val sceneId = scene.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val audio = scene.optJSONObject("audio") ?: return null
+        if (audio.optString("status") != "ready") return null
+        val relativeUrl = audio.optString("url")
+        val allowedUrls = setOf(
+            "/api/v1/sessions/$session/scenes/$sceneId/audio.mp3",
+            "/api/v1/sessions/$session/scenes/$sceneId/audio.wav",
+        )
+        return relativeUrl.takeIf { it in allowedUrls }?.let(BuildConfig.API_URL::plus)
     }
 
     private suspend fun watchSceneAudio(scene: JSONObject, initialAudioId: String? = null) {

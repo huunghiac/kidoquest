@@ -161,7 +161,6 @@ class StoryPrototypeUiTest {
                     onBack = {},
                     onCreate = { _, _, _, _ -> },
                     onLibrary = {},
-                    onAchievements = {},
                     onProfile = {},
                     modifier = Modifier.fillMaxSize(),
                 )

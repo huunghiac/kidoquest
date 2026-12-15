@@ -1,6 +1,5 @@
 package com.example.kidoquest.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,16 +11,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,44 +64,63 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoBlueLight
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
-import com.example.kidoquest.theme.KidoLibraryBackground
+import com.example.kidoquest.theme.KidoPageBrush
 import com.example.kidoquest.theme.KidoQuestTheme
-import com.example.kidoquest.theme.KidoSkyBottom
-import com.example.kidoquest.theme.KidoSkyTop
 import com.example.kidoquest.story.StoryPlaybackMiniPlayer
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
-import com.example.kidoquest.ui.storyThemeVisual
+import com.example.kidoquest.ui.StoryCoverArtwork
 
 @Composable
 fun LibraryScreen(
     onHome: () -> Unit,
     onOpenStory: (String) -> Unit,
-    onAchievements: () -> Unit,
     onProfile: () -> Unit,
     stories: List<LibraryStory>? = null,
     isLoading: Boolean = false,
     loadError: String? = null,
     archived: Boolean = false,
-    onToggleArchive: (() -> Unit)? = null,
     onSetArchived: (String) -> Unit = {},
     onLoadMore: (() -> Unit)? = null,
     onReload: () -> Unit = {},
+    favoriteIds: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val displayStories = stories ?: sampleLibraryStories()
     var searchText by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("all") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val searchQuery = searchText.trim()
     val visibleStories = displayStories.filter { story ->
-        story.title.contains(searchQuery, ignoreCase = true)
+        val themeLabel = when (story.themeId) { "forest" -> "rừng"; "fantasy" -> "kỳ ảo"; "galaxy" -> "vũ trụ"; else -> "" }
+        val goalLabel = when (story.goalId) {
+            "help" -> "giúp đỡ bạn bè"
+            "sharing" -> "sẻ chia"
+            "honesty" -> "trung thực"
+            "ask_help" -> "nhờ giúp đỡ"
+            else -> ""
+        }
+        val filterMatches = when {
+            selectedFilter == "all" -> true
+            selectedFilter.startsWith("theme:") -> story.themeId == selectedFilter.removePrefix("theme:")
+            selectedFilter.startsWith("goal:") -> story.goalId == selectedFilter.removePrefix("goal:")
+            selectedFilter.startsWith("custom:") -> {
+                val value = selectedFilter.removePrefix("custom:")
+                story.customTheme.equals(value, ignoreCase = true) || story.customGoal.equals(value, ignoreCase = true)
+            }
+            else -> true
+        }
+        filterMatches &&
+            (!favoritesOnly || story.id in favoriteIds) &&
+            (searchQuery.isBlank() || "${story.title} $themeLabel $goalLabel ${story.customTheme.orEmpty()} ${story.customGoal.orEmpty()}"
+                .contains(searchQuery, ignoreCase = true))
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoLibraryBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             Column {
@@ -108,7 +129,6 @@ fun LibraryScreen(
                     selected = KidoNavTab.LIBRARY,
                     onHome = onHome,
                     onLibrary = {},
-                    onAchievements = onAchievements,
                     onProfile = onProfile
                 )
             }
@@ -123,13 +143,42 @@ fun LibraryScreen(
                 searchText = searchText,
                 onSearchTextChange = { searchText = it }
             )
-            if (onToggleArchive != null) {
-                TextButton(
-                    onClick = onToggleArchive,
-                    enabled = !isLoading,
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                ) {
-                    Text(if (archived) "Về hành trình đang hiện" else "Xem hành trình đã ẩn")
+            TextButton(
+                onClick = { favoritesOnly = !favoritesOnly },
+                enabled = !isLoading,
+                modifier = Modifier.align(Alignment.Start).padding(horizontal = 14.dp),
+            ) {
+                Icon(
+                    imageVector = if (favoritesOnly) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (favoritesOnly) MaterialTheme.colorScheme.error else KidoGreen,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (favoritesOnly) "Yêu thích" else "Yêu thích")
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val builtInFilters = listOf(
+                    "all" to "Tất cả",
+                    "theme:forest" to "Rừng",
+                    "theme:fantasy" to "Kỳ ảo",
+                    "theme:galaxy" to "Vũ trụ",
+                    "goal:help" to "Giúp đỡ bạn bè",
+                    "goal:sharing" to "Sẻ chia",
+                    "goal:honesty" to "Trung thực",
+                    "goal:ask_help" to "Nhờ giúp đỡ",
+                )
+                val customFilters = displayStories
+                    .flatMap { listOfNotNull(it.customTheme, it.customGoal) }
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .distinctBy { it.lowercase() }
+                    .map { "custom:${it.lowercase()}" to it }
+                val filters = builtInFilters + customFilters
+                filters.forEach { (id, label) ->
+                    FilterChip(selected = selectedFilter == id, onClick = { selectedFilter = id }, label = { Text(label) })
                 }
             }
             loadError?.let { message ->
@@ -147,13 +196,16 @@ fun LibraryScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     androidx.compose.material3.CircularProgressIndicator(color = KidoGreen)
                 }
-            } else if (visibleStories.isEmpty() && onLoadMore == null) {
+            } else if (visibleStories.isEmpty() &&
+                (onLoadMore == null || (favoritesOnly && favoriteIds.isEmpty()))
+            ) {
                 LibraryEmptyState(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     isSearchEmpty = searchQuery.isNotEmpty(),
                     archived = archived,
+                    favoritesEmpty = favoritesOnly && favoriteIds.isEmpty() && searchQuery.isBlank(),
                 )
             } else {
                 LazyColumn(
@@ -174,6 +226,8 @@ fun LibraryScreen(
                             onOpen = { onOpenStory(story.id) },
                             archived = archived,
                             onSetArchived = { onSetArchived(story.id) },
+                            isFavorite = story.id in favoriteIds,
+                            onToggleFavorite = { onToggleFavorite(story.id) },
                         )
                     }
                     if (onLoadMore != null) {
@@ -190,7 +244,12 @@ fun LibraryScreen(
 }
 
 private fun sampleLibraryStories(): List<LibraryStory> = listOf(
-    LibraryStory("sample-1", "Hành trình của Rùa con", "forest"),
+    LibraryStory(
+        "sample-1",
+        "Hành trình của Rùa con",
+        "forest",
+        coverRes = R.drawable.cover_turtle_journey,
+    ),
     LibraryStory("sample-2", "Cuộc phiêu lưu của Sóc", "forest"),
     LibraryStory("sample-3", "Vương quốc kẹo ngọt", "fantasy"),
 )
@@ -204,9 +263,7 @@ private fun LibraryHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    listOf(KidoSkyTop, KidoSkyBottom)
-                )
+                KidoPageBrush()
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -219,14 +276,14 @@ private fun LibraryHeader(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.9f)),
+                    .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
+                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
             }
             Text(
                 stringResource(R.string.library_title_for_child),
-                color = KidoInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -235,7 +292,6 @@ private fun LibraryHeader(
             value = searchText,
             onValueChange = onSearchTextChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.library_search_label)) },
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             leadingIcon = {
                 Icon(
@@ -247,10 +303,10 @@ private fun LibraryHeader(
             shape = RoundedCornerShape(15.dp),
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.White,
-                unfocusedBorderColor = Color.White,
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
+                focusedBorderColor = MaterialTheme.colorScheme.outline,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                 cursorColor = KidoBlue
             )
         )
@@ -262,12 +318,13 @@ private fun LibraryEmptyState(
     modifier: Modifier,
     isSearchEmpty: Boolean,
     archived: Boolean = false,
+    favoritesEmpty: Boolean = false,
 ) {
     Box(modifier.padding(20.dp), contentAlignment = Alignment.Center) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
                 modifier = Modifier
@@ -281,16 +338,16 @@ private fun LibraryEmptyState(
                     fontSize = 42.sp
                 )
                 Text(
-                    if (archived && !isSearchEmpty) "Chưa có hành trình đã ẩn" else stringResource(
+                    if (favoritesEmpty) "Chưa có truyện yêu thích" else if (archived && !isSearchEmpty) "Chưa có hành trình đã ẩn" else stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results_title
                         else R.string.library_empty_title
                     ),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                if (!archived || isSearchEmpty) Text(
-                    stringResource(
+                if (!archived || isSearchEmpty || favoritesEmpty) Text(
+                    if (favoritesEmpty) "Chạm biểu tượng trái tim trên một hành trình để lưu truyện yêu thích trên thiết bị này." else stringResource(
                         if (isSearchEmpty) R.string.library_no_search_results
                         else R.string.library_empty_state
                     ),
@@ -309,13 +366,15 @@ private fun LibraryStoryCard(
     onOpen: () -> Unit,
     archived: Boolean,
     onSetArchived: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val optionsDescription = stringResource(R.string.library_options_description)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -326,17 +385,16 @@ private fun LibraryStoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(storyThemeVisual(story.themeId).coverRes),
+                StoryCoverArtwork(
+                    themeId = story.themeId,
+                    goalId = story.goalId,
                     contentDescription = stringResource(
                         R.string.home_cover_description,
                         story.title
                     ),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(KidoBlueLight),
-                    contentScale = ContentScale.Crop
+                    modifier = Modifier.size(56.dp),
+                    title = story.title,
+                    overrideCoverRes = story.coverRes,
                 )
                 Spacer(Modifier.width(8.dp))
                 Column(
@@ -345,7 +403,7 @@ private fun LibraryStoryCard(
                 ) {
                     Text(
                         text = story.title,
-                        color = KidoInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -354,6 +412,13 @@ private fun LibraryStoryCard(
                         stringResource(R.string.library_saved_session),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Bỏ khỏi yêu thích" else "Thêm vào yêu thích",
+                        tint = KidoGreen,
                     )
                 }
                 Box {
@@ -366,7 +431,7 @@ private fun LibraryStoryCard(
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = null,
-                            tint = KidoInk
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     DropdownMenu(
@@ -412,9 +477,7 @@ internal fun LibraryScreenPreview() {
         LibraryScreen(
             onHome = {},
             onOpenStory = { _ -> },
-            onAchievements = {},
             onProfile = {},
-            onToggleArchive = {},
             onLoadMore = {},
         )
     }

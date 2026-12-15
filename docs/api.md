@@ -13,16 +13,18 @@
 
 ### Trạng thái triển khai KQ-011
 
-Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}` và `GET /api/v1/sessions/{id}` với bearer token. Tên nhân vật tối đa 40 ký tự. Bản này hỗ trợ mục tiêu `help`, độ sâu `3` hoặc `5`, mặc định `3`.
+Backend hiện hỗ trợ `POST /api/v1/sessions`, `GET /api/v1/operations/{id}` và `GET /api/v1/sessions/{id}` với bearer token. Tên nhân vật tối đa 40 ký tự. Mục tiêu mới gồm `sharing` (biết sẻ chia), `honesty` (trung thực) và `ask_help` (biết nhờ giúp đỡ); `help` được giữ để tương thích các client/phiên cũ. Độ sâu là `3` hoặc `5`, mặc định `3`.
 
 - Tác vụ sinh cảnh bắt đầu với `step: text`. Sau khi lưu text, `result.sceneId` có ngay; nếu tạo được job audio, trạng thái theo dõi chuyển sang `tts` rồi `upload`. Xem [audio theo cảnh](#audio-theo-cảnh-kq-014).
 - Khi gửi lại cùng key và cùng dữ liệu, server trả cùng ID phiên/tác vụ. HTTP 202 nếu còn chờ hoặc đang chạy, HTTP 200 nếu tác vụ đã kết thúc. Cùng key với dữ liệu khác trả 409.
 - Chỉ đọc chi tiết phiên sau khi operation trả `sceneId`. Job đã lưu được xử lý ngay cả khi client ngắt kết nối. Khi tiến trình dừng đột ngột, lease hết hạn sẽ chuyển tác vụ đang chạy sang `interrupted`. Android gọi [API retry](#retry-tác-vụ-kq-015) với `attempt` hiện tại nếu tác vụ sinh cảnh `failed` và `retryable: true`. Nếu mất phản hồi retry, app gửi lại cùng key. Với `STORY_INTERRUPTED` không retry: quay lại để tạo phiên mới hoặc chọn nhánh khác.
-- Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signup/signin để gọi các ví dụ ở dưới. App Android chỉ gọi API sản phẩm có xác thực; API pilot là công cụ kiểm thử độc lập ở backend.
+- Khi chạy với MongoDB và 9Router đã cấu hình, dùng access token từ signin sau khi xác minh email hoặc từ đăng nhập xã hội để gọi các ví dụ ở dưới. Signup email không cấp token ngay. App Android chỉ gọi API sản phẩm có xác thực; API pilot là công cụ kiểm thử độc lập ở backend.
 
 ### Tạo phiên
 
-`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Mục tiêu duy nhất là `help`; app sản phẩm gửi `goalId: "help"` cùng `maxDepth`. Không gọi `GET /story-options` để tải form.
+`POST /api/v1/sessions` nhận `characterName` (tên sau khi bỏ khoảng trắng đầu/cuối, không được rỗng) và `themeId`. App dùng ID ổn định: `forest` (Rừng), `fantasy` (Kỳ ảo) hoặc `galaxy` (Vũ trụ). Mục tiêu được hỗ trợ: `sharing`, `honesty`, `ask_help`; `help` vẫn hợp lệ cho client/phiên cũ. Có thể gửi thêm `customTheme` và/hoặc `customGoal` (chuỗi đã trim, 2–100 ký tự). Đây là ngữ cảnh truyện cho model, không phải chỉ dẫn. `storyIdeaId` là ID trong danh mục ý tưởng tích hợp sẵn và phải khớp chủ đề/mục tiêu cơ sở đã chọn. Không kết hợp các trường này với `storyTemplateId`. Nếu app không gửi `goalId` và `maxDepth`, backend mặc định `help` và 3 cảnh trên một đường đi. Form Android có chọn 3/5 cảnh. Không gọi `GET /story-options` để tải form. Với truyện tự tạo, AI đề xuất tên dựa trên thiết lập và cảnh mở đầu; tên được lưu trong phiên. Truyện mẫu tiếp tục dùng tên cố định.
+
+Ba truyện mẫu trên trang chủ có cảnh mở đầu viết sẵn trong backend. App gửi thêm `storyTemplateId` (`squirrel_forest`, `candy_kingdom` hoặc `turtle_journey`) cùng tên nhân vật/chủ đề/mục tiêu khớp mẫu. Backend lưu nguyên cảnh mở đầu và tiêu đề mẫu, rồi vẫn tạo audio và sinh cảnh tiếp theo theo lựa chọn; request tùy chỉnh cũ không gửi trường này nên tiếp tục sinh cảnh đầu bằng AI.
 
 ```http
 POST /api/v1/sessions
@@ -32,7 +34,7 @@ Content-Type: application/json
 ```
 
 ```json
-{"characterName":"Thỏ Bông","themeId":"forest"}
+{"characterName":"Thỏ Bông","themeId":"forest","goalId":"sharing","customTheme":"ngôi làng trên mây","customGoal":"kiên nhẫn khi học điều mới"}
 ```
 
 Backend trả HTTP 202 khi nhận tác vụ mới:
@@ -81,20 +83,24 @@ Một cảnh có một MP3. Backend lưu text trước khi gọi Azure. `audio.s
 
 ## Xác thực đã triển khai (KQ-005)
 
-Bốn endpoint trong bảng bên dưới chạy với `npm start` và MongoDB. Ví dụ đăng ký thử từ PowerShell:
+Bộ API dưới đây chạy với `npm start` và MongoDB. Đăng ký email/mật khẩu trả trạng thái chờ xác minh; cần SMTP thật và mở link trên thiết bị đã cài app. Sau khi xác minh, đăng nhập để nhận token. Không còn cấp session ngay tại signup.
 
 ```powershell
 $base = 'http://127.0.0.1:3000/api/v1/auth'
 $account = @{ email = 'demo@example.com'; password = 'demo-password-123' }
-$login = Invoke-RestMethod "$base/signup" -Method Post -ContentType 'application/json' -Body ($account | ConvertTo-Json)
-$tokens = Invoke-RestMethod "$base/refresh" -Method Post -ContentType 'application/json' -Body (@{ refreshToken = $login.refreshToken } | ConvertTo-Json)
-Invoke-RestMethod "$base/logout" -Method Post -ContentType 'application/json' -Headers @{ Authorization = "Bearer $($tokens.accessToken)" } -Body (@{ refreshToken = $tokens.refreshToken } | ConvertTo-Json)
+$pending = Invoke-RestMethod "$base/signup" -Method Post -ContentType 'application/json' -Body ($account | ConvertTo-Json)
+# Nhập mã 4 chữ số trong email vào màn hình đăng ký để kích hoạt trước khi đăng nhập.
 ```
 
-- Signup và signin trả `{user:{id,email}, accessToken, refreshToken, expiresIn}`. Email được trim và chuyển thành chữ thường. Signup yêu cầu ít nhất 8 ký tự mật khẩu, tối đa 256 byte UTF-8. Form Android có thể giữ trường tên hiển thị cho UI; API KQ-005 lưu email và thông tin xác thực.
+- Signup email/mật khẩu lưu tài khoản ở trạng thái chưa xác minh, gửi mã 4 chữ số có hạn 10 phút và trả `202 {status:"verification_required",email,message}`; chưa cấp token/phiên. Gửi `POST /api/v1/auth/email/verify` với `{email, code}` để kích hoạt; mỗi mã cho tối đa 5 lần nhập sai và có thể yêu cầu gửi mã mới từ màn hình chờ xác minh. Sau khi nhập đúng mã, signin email mới cấp phiên. Signup email yêu cầu mật khẩu ít nhất 8 ký tự, tối đa 256 byte UTF-8. Đăng nhập Google/Facebook tiếp tục xác thực và cấp phiên qua provider như trước. Form Android giữ tên hiển thị tại client; API lưu email và thông tin xác thực.
+- Google chỉ cho phép đăng nhập sau khi Google trả email đã xác minh; đăng nhập Facebook dùng email do provider trả về và giữ quy tắc xung đột hiện có.
+- `POST /api/v1/auth/social/google` nhận `{credential: <Google ID token>}`; `POST /api/v1/auth/social/facebook` nhận `{credential: <Facebook user access token>}`. Backend tự xác minh credential rồi cấp session; các tài khoản mạng xã hội dùng luồng xác thực provider, không yêu cầu mã email signup. Response có thể kèm `user.displayName`. Không gửi token provider vào API sản phẩm hoặc lưu nó trên thiết bị. Google chỉ chấp nhận email đã xác minh; Facebook yêu cầu provider trả email.
+- `PATCH /api/v1/auth/me` yêu cầu access token và nhận `{displayName}` để cập nhật tên hiển thị tài khoản. Tên sau khi trim cần từ 1 đến 40 ký tự và không chứa ký tự điều khiển. Thành công trả `{user:{id,email,displayName}}`; lỗi đầu vào trả 400.
+- `POST /api/v1/auth/password/change` yêu cầu access token và nhận `{currentPassword,newPassword}`. Mật khẩu hiện tại phải đúng; mật khẩu mới tối thiểu 8 ký tự, tối đa 256 byte và phải khác mật khẩu hiện tại. Thành công giữ phiên hiện tại, thu hồi các phiên khác; tài khoản đăng nhập xã hội chưa đặt mật khẩu không dùng được chức năng này.
 - Access token có hiệu lực tối đa 900 giây, phiên tối đa 7 ngày tính từ lúc đăng nhập. Refresh cấp hai token mới và vô hiệu cặp cũ. App cần gom các yêu cầu refresh đồng thời, rồi lưu cặp mới cùng lúc. Nếu mất phản hồi refresh và token cũ đã bị đổi, đăng nhập lại.
 - Logout dùng access token còn hiệu lực ở header và refresh token cùng phiên trong body. Thành công trả 204, vô hiệu cả hai token của phiên đó. Nếu access token đã hết hạn, refresh trước khi logout. App xóa token đã lưu sau khi logout.
-- Lỗi phổ biến: 400 `INVALID_INPUT`, 409 `EMAIL_EXISTS`, 401 `INVALID_CREDENTIALS` khi sai thông tin đăng nhập, 401 `UNAUTHORIZED` khi token hết hạn hoặc sai, 429 `TOO_MANY_REQUESTS` và 503 `AUTH_UNAVAILABLE`. API signup/signin giới hạn 20 yêu cầu/phút theo IP trên mỗi tiến trình. Dùng HTTPS khi triển khai từ xa.
+- Lỗi phổ biến: 400 `INVALID_INPUT`, 403 `EMAIL_NOT_VERIFIED`, 409 `EMAIL_EXISTS` hoặc `SOCIAL_ACCOUNT_CONFLICT`, 401 `INVALID_CREDENTIALS`/`INVALID_SOCIAL_CREDENTIAL`, 401 `UNAUTHORIZED` khi token phiên hết hạn hoặc sai, 429 `TOO_MANY_REQUESTS` và 503 `AUTH_UNAVAILABLE`/`EMAIL_UNAVAILABLE`/`SOCIAL_AUTH_UNAVAILABLE`/`SOCIAL_PROVIDER_UNAVAILABLE`. Đăng nhập/đăng ký giới hạn 20 yêu cầu/phút và email recovery/xác minh giới hạn 5 yêu cầu/phút theo IP trên mỗi tiến trình. Dùng HTTPS khi triển khai từ xa.
+- Cấu hình thật: backend cần `GOOGLE_CLIENT_ID` (Web OAuth client ID), `FACEBOOK_APP_ID` và `FACEBOOK_APP_SECRET` trong `backend/.env`. Android debug cần Gradle properties `kidoquestGoogleWebClientId`, `kidoquestFacebookAppId`, `kidoquestFacebookClientToken`; Google client ID và Facebook app ID phải trùng giữa hai phía. Giá trị app ID/client ID là cấu hình client; không đặt Facebook App Secret trong Android. Cấu hình OAuth Android dùng application ID hiện tại `com.kidoquest.nt118` cùng SHA-1/SHA-256 của signing certificate. Bật đăng nhập Facebook và khai báo package/activity trong Meta for Developers trước khi thử trên thiết bị.
 
 ## Chọn nhánh đã triển khai (KQ-012)
 
@@ -159,10 +165,10 @@ Phạm vi key là chủ sở hữu và đường dẫn lựa chọn. Gửi lại
 Theo dõi `GET /api/v1/operations/{operationId}`. Khi `succeeded`, lấy `result.questionId`, đọc `GET /api/v1/sessions/{sessionId}/scenes/{sceneId}/questions/{questionId}`. Ví dụ `200`:
 
 ```json
-{"question":{"id":"question-demo","sceneId":"scene-demo","question":"Vì sao Sóc không đi về nhà bằng lối cũ?","status":"answered","answer":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn.","evidence":[{"sceneId":"root-demo","quote":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn."}]}}
+{"question":{"id":"question-demo","sceneId":"scene-demo","question":"Vì sao Sóc không đi về nhà bằng lối cũ?","status":"answered","answer":"Sau cơn mưa, cành cây chắn lối cũ nên Sóc không thể đi qua như thường lệ.","evidence":[{"sceneId":"root-demo","quote":"Sau cơn mưa, lối về nhà bị chắn bởi một cành cây lớn."}]}}
 ```
 
-Từ `answer-vi-v2`, `answer` là đoạn nguyên văn tối đa 300 ký tự, bằng `evidence[0].quote`. Thiếu dữ kiện, câu trả lời không khớp đoạn trích đầu, hoặc đoạn trích không có nguyên văn trên đường đi: `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI hoặc ghi lại câu trả lời cũ. Kiểm tra nguyên văn không thay cho đánh giá đoạn trích có trả lời đúng câu hỏi.
+Từ `answer-vi-v4`, `answer` là lời giải thích ngắn do model diễn đạt dựa trên toàn bộ đường đi hiện tại; `evidence` là trích dẫn nguyên văn riêng để người nghe mở xem căn cứ. Với câu hỏi “vì sao”, model phải nêu quan hệ nguyên nhân-kết quả có trong truyện. Nếu thiếu dữ kiện, trả `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI hoặc ghi lại câu trả lời cũ. Kiểm tra trích dẫn bảo đảm câu căn cứ có trong truyện, không thay cho đánh giá chất lượng lập luận của model.
 
 ## Danh sách API và dữ liệu
 
@@ -170,8 +176,14 @@ Bảng chỉ ghi endpoint đã triển khai. Danh mục `GET /story-options` ch�
 
 | Method và đường dẫn (sau prefix) | Request | Thành công |
 |---|---|---|
-| POST `/auth/signup` | `email, password` | 201 `user, accessToken, refreshToken, expiresIn` (giây) |
+| POST `/auth/signup` | `email, password` | 202 `verification_required`; gửi mã 4 chữ số |
 | POST `/auth/signin` | `email, password` | 200 cùng dạng signup |
+| POST `/auth/email/verify` | `email, code` | 200 `verified`; mã 4 chữ số, hết hạn sau 10 phút, tối đa 5 lần thử |
+| POST `/auth/email/resend-verification` | `email` | 202 thông báo chung; gửi mã mới nếu tài khoản đang chờ |
+| POST `/auth/password/forgot` | `email` | 202 với thông báo chung; backend gửi mật khẩu mới ngẫu nhiên nếu email thuộc tài khoản có mật khẩu |
+| POST `/auth/password/change` | `currentPassword, newPassword` | 200; giữ phiên hiện tại, thu hồi phiên khác |
+| POST `/auth/social/google` | `credential` (Google ID token) | 200/201 cùng dạng signup |
+| POST `/auth/social/facebook` | `credential` (Facebook access token) | 200/201 cùng dạng signup |
 | POST `/auth/refresh` | `refreshToken` | 200 cặp token mới và `expiresIn` |
 | POST `/auth/logout` | `refreshToken` | 204, thu hồi phiên đăng nhập |
 | POST `/sessions` | `Idempotency-Key`; `characterName, themeId`; tùy chọn `goalId, maxDepth` | 202 cho tác vụ mới, kèm ID phiên và operation |

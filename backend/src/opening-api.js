@@ -6,13 +6,16 @@ import { createOnce } from './generation-operations.js';
 import { branchKind, createStoryWorker, limitError, maxAttempts, openingKind, sceneLimit } from './story-worker.js';
 import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
-import { createSceneMedia, textHash } from './scene-media.js';
+import { audioExtension, createSceneMedia, textHash } from './scene-media.js';
 import { audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
 import { generateAnswer } from './ai/answer.js';
 import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
 import { generateBranch, generatePilotOpening } from './ai/story.js';
+import { getStoryTemplate } from './story-templates.js';
+import { getStoryIdea } from './story-ideas.js';
 
 const themes = new Set(['forest', 'fantasy', 'galaxy']);
+const goals = new Set(['help', 'sharing', 'honesty', 'ask_help']);
 const leaseMs = 120_000;
 const pendingStatuses = ['queued', 'running'];
 const canRetry = job => ['failed', 'interrupted'].includes(job.status) && job.error?.retryable === true;
@@ -23,8 +26,9 @@ function sceneResponse({ id, parentSceneId, sourceChoiceId, depth, text, isEndin
     audio: { status, url, voice, bytes: bytes ?? null, operationId: operationId ?? null } };
 }
 
-function sessionResponse({ id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived }) {
-  return { id, title, characterName, themeId, goalId, maxDepth, rootSceneId, progress, archived };
+function sessionResponse({ id, title, characterName, themeId, goalId, customTheme, customGoal, storyIdeaId, maxDepth, rootSceneId, progress, archived }) {
+  return { id, title, characterName, themeId, goalId, customTheme: customTheme ?? null,
+    customGoal: customGoal ?? null, storyIdeaId: storyIdeaId ?? null, maxDepth, rootSceneId, progress, archived };
 }
 
 function hasFields(req, ...fields) {
@@ -39,6 +43,13 @@ function hasBody(req) {
 
 function isIdempotencyKey(key) {
   return /^[a-zA-Z0-9_-]{1,100}$/.test(key ?? '');
+}
+
+function normalizeCustomSetting(value) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().normalize('NFC');
+  return normalized.length >= 2 && normalized.length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(normalized)
+    ? normalized : null;
 }
 
 export function createOpeningApi(connection, requireAuth,
@@ -130,15 +141,32 @@ export function createOpeningApi(connection, requireAuth,
   router.post('/sessions', async (req, res) => {
     const ownerId = req.auth.ownerId;
     const raw = req.body;
+    const storyTemplateId = raw?.storyTemplateId;
+    const storyTemplate = storyTemplateId === undefined ? null : getStoryTemplate(storyTemplateId);
+    const storyIdeaId = raw?.storyIdeaId;
+    const storyIdea = storyIdeaId === undefined ? null : getStoryIdea(storyIdeaId);
     const characterName = typeof raw?.characterName === 'string' ? raw.characterName.trim().normalize('NFC') : '';
     const themeId = raw?.themeId;
     const goalId = raw?.goalId === undefined ? 'help' : raw.goalId;
+    const customTheme = raw?.customTheme === undefined ? null : normalizeCustomSetting(raw.customTheme);
+    const customGoal = raw?.customGoal === undefined ? null : normalizeCustomSetting(raw.customGoal);
     const maxDepth = raw?.maxDepth === undefined ? 3 : raw.maxDepth;
     const idempotencyKey = req.get('Idempotency-Key');
     if (!characterName || characterName.length > 40 || /[\p{Cc}\p{Cf}]/u.test(characterName) ||
-        !themes.has(themeId) || goalId !== 'help' || ![3, 5].includes(maxDepth) ||
+        !themes.has(themeId) || !goals.has(goalId) || ![3, 5].includes(maxDepth) ||
+        (storyTemplateId !== undefined && (!storyTemplate || characterName !== storyTemplate.characterName ||
+          themeId !== storyTemplate.themeId || goalId !== storyTemplate.goalId)) ||
+        (raw?.customTheme !== undefined && !customTheme) || (raw?.customGoal !== undefined && !customGoal) ||
+        (storyIdeaId !== undefined && !storyIdea) ||
+        (storyTemplate && (customTheme || customGoal || storyIdea)) ||
+        (storyIdea && (themeId !== storyIdea.themeId || goalId !== storyIdea.goalId)) ||
         !isIdempotencyKey(idempotencyKey)) return invalid(req, res);
-    const openingInput = { characterName, themeId, goalId, maxDepth };
+    const openingInput = {
+      characterName, themeId, goalId, maxDepth,
+      ...(storyTemplate && { storyTemplateId: storyTemplate.id }),
+      ...(customTheme && { customTheme }), ...(customGoal && { customGoal }),
+      ...(storyIdea && { storyIdeaId: storyIdea.id }),
+    };
     const fingerprint = createHash('sha256').update(JSON.stringify(openingInput)).digest('hex');
     const selector = { ownerId, scopeKey: 'sessions', idempotencyKey };
 
@@ -285,13 +313,15 @@ export function createOpeningApi(connection, requireAuth,
     wake();
   });
 
-  router.get('/sessions/:sessionId/scenes/:sceneId/audio.mp3', async (req, res, next) => {
+  router.get('/sessions/:sessionId/scenes/:sceneId/audio.:extension', async (req, res, next) => {
+    if (req.params.extension !== audioExtension()) return missing(req, res);
     const scene = await ownedScene(req);
     if (!scene || scene.audio.status !== 'ready' || !scene.audio.voice ||
         scene.audio.contentHash !== textHash(scene.text)) return missing(req, res);
     const file = media.file(scene.id, scene.audio.contentHash, scene.audio.voice);
-    res.type('audio/mpeg').set('X-Content-Type-Options', 'nosniff');
-    // sendFile handles HEAD, byte ranges, and streaming without buffering the MP3.
+    res.type(req.params.extension === 'wav' ? 'audio/wav' : 'audio/mpeg')
+      .set('X-Content-Type-Options', 'nosniff');
+    // sendFile handles HEAD, byte ranges, and streaming without buffering the audio.
     res.sendFile(file, error => {
       if (!error || res.destroyed) return;
       if (res.headersSent) return next(error);

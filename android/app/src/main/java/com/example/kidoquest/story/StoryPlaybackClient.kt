@@ -51,7 +51,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.ExecutionException
@@ -65,6 +64,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
+
+internal object StoryPlaybackSpeed {
+    data class Option(val value: Float, val label: String)
+
+    val options = listOf(
+        Option(0.5f, "0.5×"), Option(0.75f, "0.75×"), Option(1f, "1×"),
+        Option(1.25f, "1.25×"), Option(1.5f, "1.5×"), Option(1.75f, "1.75×"), Option(2f, "2×"),
+    )
+    private const val PREFERENCES = "story_playback_settings"
+    private const val KEY_SPEED = "speed"
+
+    fun read(context: Context): Float {
+        val speed = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getFloat(KEY_SPEED, 1f)
+        return options.firstOrNull { it.value == speed }?.value ?: 1f
+    }
+
+    fun save(context: Context, speed: Float) {
+        if (options.none { it.value == speed }) return
+        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit().putFloat(KEY_SPEED, speed).apply()
+    }
+}
 
 internal data class StoryPlaybackSnapshot(
     val connected: Boolean = false,
@@ -81,6 +103,13 @@ internal data class StoryPlaybackSnapshot(
     val error: String? = null,
     val progressError: String? = null,
     val sessionExpired: Boolean = false,
+)
+
+internal data class StoryPlaybackQueueItem(
+    val url: String,
+    val mediaId: String,
+    val title: String,
+    val sceneLabel: String,
 )
 
 internal class StoryPlaybackClient(context: Context) {
@@ -184,6 +213,27 @@ internal class StoryPlaybackClient(context: Context) {
         updateSnapshot(mediaController)
     }
 
+    fun setStoryQueue(items: List<StoryPlaybackQueueItem>) {
+        val mediaController = controller ?: return
+        if (items.isEmpty()) return
+        val playlist = items.map { item ->
+            MediaItem.Builder()
+                .setMediaId(item.mediaId)
+                .setUri(item.url)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(item.title)
+                        .setArtist(item.sceneLabel)
+                        .build(),
+                )
+                .build()
+        }
+        mediaController.setMediaItems(playlist, 0, 0L)
+        mediaController.prepare()
+        mediaController.play()
+        updateSnapshot(mediaController)
+    }
+
     fun playPause() {
         val mediaController = controller ?: return
         if (mediaController.playWhenReady && mediaController.playerError == null &&
@@ -191,10 +241,15 @@ internal class StoryPlaybackClient(context: Context) {
         ) {
             mediaController.pause()
         } else {
-            if (mediaController.playbackState == Player.STATE_ENDED) mediaController.seekTo(0L)
-            if (mediaController.playbackState == Player.STATE_IDLE) mediaController.prepare()
-            mediaController.play()
+            play()
         }
+    }
+
+    fun play() {
+        val mediaController = controller ?: return
+        if (mediaController.playbackState == Player.STATE_ENDED) mediaController.seekTo(0L)
+        if (mediaController.playbackState == Player.STATE_IDLE) mediaController.prepare()
+        mediaController.play()
     }
 
     fun clearOtherStory(mediaId: String) {
@@ -219,11 +274,11 @@ internal class StoryPlaybackClient(context: Context) {
         seekTo(mediaController.currentPosition - 10_000L)
     }
 
-    fun cycleSpeed() {
+    fun setSpeed(speed: Float) {
         val mediaController = controller ?: return
-        val speeds = listOf(0.8f, 1f, 1.2f)
-        val currentIndex = speeds.indexOfFirst { it == mediaController.playbackParameters.speed }
-        mediaController.setPlaybackParameters(PlaybackParameters(speeds[(currentIndex + 1) % speeds.size]))
+        if (StoryPlaybackSpeed.options.none { it.value == speed }) return
+        mediaController.setPlaybackParameters(PlaybackParameters(speed))
+        StoryPlaybackSpeed.save(appContext, speed)
         updateSnapshot(mediaController)
     }
 
@@ -324,7 +379,7 @@ internal fun StoryPlaybackMiniPlayerContent(
                 Text(
                     text = playback.title,
                     modifier = Modifier.weight(1f),
-                    color = KidoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,

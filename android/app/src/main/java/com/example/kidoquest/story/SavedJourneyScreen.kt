@@ -1,11 +1,18 @@
 package com.example.kidoquest.story
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoQuestTheme
+import kotlinx.coroutines.delay
 
 /** Screen boundary: caller owns session loading, navigation and audio. */
 @Composable
@@ -15,12 +22,28 @@ internal fun SavedJourneyScreen(
     rootSceneId: String,
     currentSceneId: String,
     scenes: List<JourneyScene>,
+    accountId: String? = null,
+    sessionId: String? = null,
+    progressRevision: Int = 0,
+    usesAccount: Boolean = true,
     onBack: () -> Unit,
     onOpenScene: (String) -> Unit,
     onTryChoice: (sceneId: String, choiceId: String) -> Unit,
     onBackHome: () -> Unit,
 ) {
     val tree = remember(rootSceneId, currentSceneId, scenes) { buildJourneyTree(rootSceneId, currentSceneId, scenes) }
+    val preview = LocalInspectionMode.current
+    val playbackClient = rememberStoryPlaybackClient(enabled = !preview)
+    val playback by playbackClient.snapshot.collectAsStateWithLifecycle()
+    LaunchedEffect(playback.isPlaying) {
+        while (playback.isPlaying) {
+            delay(500L)
+            playbackClient.refreshSnapshot()
+        }
+    }
+    val path = remember(tree.items) { tree.items.filter { it.isCurrentPath }.sortedBy { it.scene.depth } }
+    val pathHasAudio = path.isNotEmpty() && path.all { !it.scene.audioUrl.isNullOrBlank() }
+    var pathQueueStarted by remember(sessionId, currentSceneId) { mutableStateOf(false) }
     val nodes = tree.items.map { item ->
         JourneyBranchNode(
             sceneId = item.scene.id,
@@ -44,6 +67,30 @@ internal fun SavedJourneyScreen(
         onOpenScene = onOpenScene,
         onTryAlternative = { sceneId -> tree.alternativeFor(sceneId)?.let { onTryChoice(sceneId, it.id) } },
         onBackHome = onBackHome,
+        pathSceneCount = path.size,
+        pathIsComplete = path.lastOrNull()?.scene?.isEnding == true,
+        playbackConnected = playback.connected || preview,
+        playback = playback,
+        onPlaybackToggle = {
+            if (playback.playWhenReady) {
+                playbackClient.playPause()
+            } else if (!pathQueueStarted && pathHasAudio && !sessionId.isNullOrBlank()) {
+                playbackClient.setStoryQueue(path.map { item ->
+                    StoryPlaybackQueueItem(
+                        url = requireNotNull(item.scene.audioUrl),
+                        mediaId = storyMediaId(accountId, sessionId, item.scene.id, progressRevision, usesAccount),
+                        title = storyTitle,
+                        sceneLabel = "Cảnh ${item.scene.depth}",
+                    )
+                })
+                pathQueueStarted = true
+            } else {
+                playbackClient.playPause()
+            }
+        },
+        onPlaybackRewind = playbackClient::seekBackTenSeconds,
+        onPlaybackSeek = playbackClient::seekTo,
+        onPlaybackSpeed = playbackClient::setSpeed,
     )
 }
 

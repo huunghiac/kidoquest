@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,102 +14,130 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.kidoquest.R
 import com.example.kidoquest.theme.KidoBlue
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoQuestTheme
+import com.example.kidoquest.theme.KidoError
 import com.example.kidoquest.ui.StorySceneBanner
-import java.util.Locale
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun PilotStoryScreen(
     state: PilotStoryState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onChoose: (String) -> Unit = {},
+    onAutoPlayStarted: (String) -> Unit = {},
     onOpenParent: () -> Unit = {},
     onOpenJourney: () -> Unit = {},
     onOpenWhy: () -> Unit = {},
     onSessionExpired: () -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ) {
     val scroll = key(state.sceneId) { rememberScrollState() }
     val preview = LocalInspectionMode.current
     val playbackClient = rememberStoryPlaybackClient(enabled = !preview)
     val playback by playbackClient.snapshot.collectAsStateWithLifecycle()
+    var showChoicesSheet by rememberSaveable(state.sceneId) { mutableStateOf(false) }
     val mediaId = storyMediaId(state.accountId, state.sessionId, state.sceneId, state.progressRevision, state.usesAccount)
     LaunchedEffect(playback.connected, mediaId, state.sceneId, state.audioUrl) {
         if (playback.connected && state.sceneId != null && state.audioUrl == null) {
             playbackClient.clearOtherStory(mediaId)
         }
     }
-    Column(
-        Modifier.fillMaxSize()
-            .background(KidoCream)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
-        PilotStoryTopBar(onBack)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 20.dp),
-        ) {
-            PilotStoryIllustration(
-                title = state.title ?: "Chuyến phiêu lưu của ${state.name}",
-                themeId = state.themeId,
-                depth = state.depth,
-                maxDepth = state.maxDepth,
+    val sceneAudioEnded = state.audioUrl != null &&
+        playback.mediaId.matchesStoryMedia(mediaId) && playback.isEnded
+    val choicesUnlocked = sceneAudioEnded || (state.audioUrl == null && !state.audioPending)
+    LaunchedEffect(state.sceneId, sceneAudioEnded, state.choices) {
+        if (sceneAudioEnded && state.choices.isNotEmpty()) showChoicesSheet = true
+    }
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            PilotStoryTopBar(
+                onBack = onBack,
+                isFavorite = isFavorite,
+                favoriteEnabled = state.sessionId != null,
+                onToggleFavorite = onToggleFavorite,
             )
-            if (state.parentSceneId != null) {
-                TextButton(onClick = onOpenParent, enabled = !state.choicePending) {
-                    Text("Về cảnh trước")
-                }
+        },
+    ) { contentPadding ->
+      Column(
+        Modifier.fillMaxSize()
+            .padding(contentPadding)
+            .verticalScroll(scroll)
+            .padding(horizontal = 20.dp),
+      ) {
+        Spacer(Modifier.height(10.dp))
+        PilotStoryIllustration(
+            title = state.title ?: "Chuyến phiêu lưu của ${state.name}",
+            themeId = state.themeId,
+            goalId = state.goalId,
+            depth = state.depth,
+            maxDepth = state.maxDepth,
+        )
+        if (state.parentSceneId != null) {
+            TextButton(onClick = onOpenParent, enabled = !state.choicePending) {
+                Text("Về cảnh trước")
             }
-            if (state.usesAccount && state.sceneId != null) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(onClick = onOpenJourney, enabled = !state.choicePending) {
-                        Text("Xem hành trình")
-                    }
-                    TextButton(onClick = onOpenWhy, enabled = !state.choicePending) {
-                        Text("Vì sao?")
-                    }
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
                 if (state.text == null && state.error == null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -129,13 +158,13 @@ fun PilotStoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     ) {
                         Text(
                             text = story,
                             modifier = Modifier.padding(18.dp),
-                            color = KidoInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.25f),
                         )
                     }
@@ -146,6 +175,8 @@ fun PilotStoryScreen(
                         playback = playback,
                         url = state.audioUrl,
                         mediaId = mediaId,
+                        autoPlay = state.autoPlaySceneId == state.sceneId,
+                        onAutoPlayStarted = { state.sceneId?.let(onAutoPlayStarted) },
                         storyTitle = state.title ?: "Chuyến phiêu lưu của ${state.name}",
                         depth = state.depth,
                         restoredPositionMs = state.progressPositionMs,
@@ -158,22 +189,26 @@ fun PilotStoryScreen(
                 }
                 if (state.isEnding) {
                     Text("Hành trình đã kết thúc", style = MaterialTheme.typography.titleMedium, color = KidoGreen)
-                } else if (state.choices.isNotEmpty()) {
-                    Text("Hai lựa chọn cho cảnh này", style = MaterialTheme.typography.titleMedium, color = KidoInk)
-                    state.choices.forEachIndexed { index, choice ->
-                        if (state.usesAccount) {
-                            Button(
-                                onClick = { onChoose(choice.id) },
-                                enabled = !state.choicePending && !state.sessionExpired,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
-                            ) {
-                                Text("${index + 1}. ${choice.label}")
-                            }
-                        } else {
-                            Text("${index + 1}. ${choice.label}", color = KidoInk)
-                        }
+                } else if (state.choices.isNotEmpty() && choicesUnlocked) {
+                    Text("Hai lựa chọn đã sẵn sàng.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Button(
+                        onClick = { showChoicesSheet = true },
+                        enabled = !state.choicePending && !state.sessionExpired,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
+                    ) {
+                        Text("Xem hai lựa chọn")
                     }
+                } else if (state.choices.isNotEmpty() && !choicesUnlocked) {
+                    Text(
+                        if (state.audioPending) {
+                            "Hai lựa chọn sẽ hiện sau khi nghe xong cảnh."
+                        } else {
+                            "Nghe hết cảnh để mở hai lựa chọn."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = KidoBlue,
+                    )
                 }
                 if (state.choicePending && state.text != null) {
                     Row(
@@ -197,6 +232,51 @@ fun PilotStoryScreen(
                     }
                 }
             }
+        if (state.usesAccount && state.sceneId != null) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(onClick = onOpenJourney, enabled = !state.choicePending) {
+                    Text("Xem hành trình")
+                }
+                TextButton(onClick = onOpenWhy, enabled = !state.choicePending) {
+                    Text("Hỏi và đáp")
+                }
+            }
+        }
+      }
+    }
+    if (showChoicesSheet && choicesUnlocked && !state.isEnding && state.choices.isNotEmpty()) {
+        ModalBottomSheet(
+            onDismissRequest = { showChoicesSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Bé muốn câu chuyện tiếp tục thế nào?",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                state.choices.forEachIndexed { index, choice ->
+                    Button(
+                        onClick = {
+                            showChoicesSheet = false
+                            onChoose(choice.id)
+                        },
+                        enabled = !state.choicePending && !state.sessionExpired,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Text("${index + 1}. ${choice.label}")
+                    }
+                }
+            }
         }
     }
 }
@@ -206,7 +286,7 @@ private fun TextSavedAudioDeferredCard() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
         Text(
@@ -219,9 +299,15 @@ private fun TextSavedAudioDeferredCard() {
 }
 
 @Composable
-private fun PilotStoryTopBar(onBack: () -> Unit) {
+private fun PilotStoryTopBar(
+    onBack: () -> Unit,
+    isFavorite: Boolean,
+    favoriteEnabled: Boolean,
+    onToggleFavorite: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .statusBarsPadding()
             .background(
                 Brush.horizontalGradient(
                     listOf(Color(0xFF42BDEB), Color(0xFF9BE6EF), Color(0xFF62C56F)),
@@ -230,34 +316,46 @@ private fun PilotStoryTopBar(onBack: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(
+        IconButton(
             onClick = onBack,
-            contentPadding = ButtonDefaults.ContentPadding,
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.White.copy(alpha = 0.9f),
-                contentColor = KidoInk,
-            ),
+            modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0x33235F75)),
         ) {
-            Text(stringResource(R.string.back_button))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back_button),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
         }
         Spacer(Modifier.weight(1f))
-        Text(
-            "KIDOQUEST",
-            color = KidoInk,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-        )
+        IconButton(
+            onClick = onToggleFavorite,
+            enabled = favoriteEnabled,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = if (isFavorite) "Bỏ khỏi yêu thích" else "Thêm vào yêu thích",
+                tint = if (isFavorite) KidoError else MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
 @Composable
-private fun PilotStoryIllustration(title: String, themeId: String?, depth: Int, maxDepth: Int) {
+private fun PilotStoryIllustration(title: String, themeId: String?, goalId: String?, depth: Int, maxDepth: Int) {
+    val goalLabel = when (goalId) {
+        "sharing" -> R.string.story_goal_sharing_short
+        "honesty" -> R.string.story_goal_honesty_short
+        "ask_help" -> R.string.story_goal_ask_help_short
+        "courage" -> R.string.story_goal_courage_short
+        else -> R.string.story_goal_help_short
+    }
     StorySceneBanner(
         title = title,
         themeId = themeId,
+        goalId = goalId,
         progressLabel = "Cảnh $depth / $maxDepth",
-        goalLabel = stringResource(R.string.story_goal_help_short),
+        goalLabel = stringResource(goalLabel),
         overrideCoverRes = if (themeId == null) R.drawable.cover_turtle_journey else null,
     )
 }
@@ -267,7 +365,7 @@ private fun AudioPendingCard() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         Row(
@@ -287,6 +385,8 @@ private fun PilotAudio(
     playback: StoryPlaybackSnapshot,
     url: String,
     mediaId: String,
+    autoPlay: Boolean,
+    onAutoPlayStarted: () -> Unit,
     storyTitle: String,
     depth: Int,
     restoredPositionMs: Long,
@@ -297,7 +397,7 @@ private fun PilotAudio(
             playing = false,
             positionMs = 32_000L,
             durationMs = 120_000L,
-            speedLabel = "1.0x",
+            speedLabel = "1×",
             playerAvailable = true,
             isBuffering = false,
             error = null,
@@ -311,7 +411,7 @@ private fun PilotAudio(
     }
     val sceneLabel = stringResource(R.string.story_playback_scene, depth)
 
-    LaunchedEffect(client, playback.connected, url, mediaId, storyTitle, sceneLabel, restoredPositionMs) {
+    LaunchedEffect(client, playback.connected, url, mediaId, storyTitle, sceneLabel, restoredPositionMs, autoPlay) {
         if (playback.connected) {
             client.setStory(
                 url = url,
@@ -320,6 +420,10 @@ private fun PilotAudio(
                 sceneLabel = sceneLabel,
                 startPositionMs = restoredPositionMs,
             )
+            if (autoPlay) {
+                client.play()
+                onAutoPlayStarted()
+            }
         }
     }
     LaunchedEffect(client, playback.isPlaying) {
@@ -335,7 +439,7 @@ private fun PilotAudio(
     }
     val positionMs = if (isCurrentItem) playback.positionMs else restoredPositionMs
     val durationMs = if (isCurrentItem) playback.durationMs else 0L
-    val speedLabel = String.format(Locale.ROOT, "%.1fx", playback.speed)
+    val speedLabel = StoryPlaybackSpeed.options.firstOrNull { it.value == playback.speed }?.label ?: "1×"
 
     PilotAudioCard(
         playing = isCurrentItem && playback.playWhenReady,
@@ -349,13 +453,13 @@ private fun PilotAudio(
         onPlayPause = client::playPause,
         onRewind = client::seekBackTenSeconds,
         onSeek = client::seekTo,
-        onSpeed = client::cycleSpeed,
+        onSpeed = client::setSpeed,
         mediaId = mediaId,
     )
 }
 
 @Composable
-private fun PilotAudioCard(
+internal fun PilotAudioCard(
     playing: Boolean,
     positionMs: Long,
     durationMs: Long,
@@ -367,13 +471,13 @@ private fun PilotAudioCard(
     onPlayPause: () -> Unit,
     onRewind: () -> Unit,
     onSeek: (Long) -> Unit,
-    onSpeed: () -> Unit,
+    onSpeed: (Float) -> Unit,
     mediaId: String? = null,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         Column(
@@ -420,15 +524,46 @@ private fun PilotAudioCard(
                 TextButton(onClick = onRewind, enabled = playerAvailable) {
                     Text("↶ 10 giây", color = KidoBlue)
                 }
+                val playPauseDescription = stringResource(
+                    if (playing) R.string.playback_pause else R.string.playback_play,
+                )
                 Button(
                     onClick = onPlayPause,
                     enabled = playerAvailable,
+                    modifier = Modifier.size(56.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
                 ) {
-                    Text(if (playing) "Tạm dừng" else "Phát")
+                    if (playing) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pause),
+                            contentDescription = playPauseDescription,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = playPauseDescription,
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
                 }
-                TextButton(onClick = onSpeed, enabled = playerAvailable) {
-                    Text(speedLabel, color = KidoBlue)
+                androidx.compose.foundation.layout.Box {
+                    var speedMenuExpanded by rememberSaveable { mutableStateOf(false) }
+                    TextButton(onClick = { speedMenuExpanded = true }, enabled = playerAvailable) {
+                        Text("Tốc độ · $speedLabel", color = KidoBlue)
+                    }
+                    DropdownMenu(speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
+                        StoryPlaybackSpeed.options.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(if (option.label == speedLabel) "✓  ${option.label}" else option.label) },
+                                onClick = { onSpeed(option.value); speedMenuExpanded = false },
+                            )
+                        }
+                    }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

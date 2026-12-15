@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -27,12 +26,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -55,33 +56,48 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kidoquest.R
-import com.example.kidoquest.theme.KidoCream
 import com.example.kidoquest.theme.KidoGreen
 import com.example.kidoquest.theme.KidoGreenLight
-import com.example.kidoquest.theme.KidoInk
 import com.example.kidoquest.theme.KidoOutlineMuted
 import com.example.kidoquest.theme.KidoQuestTheme
-import com.example.kidoquest.theme.KidoSkyBottom
-import com.example.kidoquest.theme.KidoSkyTop
+import com.example.kidoquest.theme.KidoPageBrush
 import com.example.kidoquest.ui.KidoBottomNavBar
 import com.example.kidoquest.ui.KidoNavTab
 import com.example.kidoquest.ui.storyThemeVisual
 
 private data class SetupOption(val title: Int, val image: Int, val enabled: Boolean = true)
+private val SetupChoiceLabelHeight = 64.dp
 
 @Composable
 fun CreateStoryScreen(
     onBack: () -> Unit,
-    onCreate: (String, Int, Int, Int) -> Unit,
+    onCreate: (String, Int, Int, Int, String?, String?, String?) -> Unit,
     onLibrary: () -> Unit,
-    onAchievements: () -> Unit,
     onProfile: () -> Unit,
+    initialIdeaId: String? = null,
     modifier: Modifier = Modifier
 ) {
     var childNickname by rememberSaveable { mutableStateOf("") }
-    var selectedTopic by rememberSaveable { mutableStateOf(R.string.topic_forest) }
-    var selectedGoal by rememberSaveable { mutableStateOf(R.string.story_goal_help_friends) }
+    val initialIdea = StoryIdeas.byId(initialIdeaId)
+    var selectedTopic by rememberSaveable(initialIdeaId) { mutableStateOf(when (initialIdea?.themeId) {
+        "fantasy" -> R.string.topic_fantasy
+        "galaxy" -> R.string.topic_galaxy
+        else -> R.string.topic_forest
+    }) }
+    var selectedGoal by rememberSaveable(initialIdeaId) { mutableStateOf(when (initialIdea?.goalId) {
+        "help" -> R.string.story_goal_help_friends
+        "sharing" -> R.string.story_goal_sharing
+        "honesty" -> R.string.story_goal_honesty
+        "ask_help" -> R.string.story_goal_ask_help
+        else -> R.string.story_goal_ask_help
+    }) }
     var selectedLength by rememberSaveable { mutableStateOf(3) }
+    var customTopic by rememberSaveable { mutableStateOf("") }
+    var customGoal by rememberSaveable { mutableStateOf("") }
+    var useCustomTopic by rememberSaveable { mutableStateOf(false) }
+    var useCustomGoal by rememberSaveable { mutableStateOf(false) }
+    var editingCustomField by rememberSaveable { mutableStateOf("") }
+    var customDraft by rememberSaveable { mutableStateOf("") }
 
     val topics = listOf(
         SetupOption(R.string.topic_forest, storyThemeVisual("forest").coverRes),
@@ -89,21 +105,44 @@ fun CreateStoryScreen(
         SetupOption(R.string.topic_galaxy, storyThemeVisual("galaxy").coverRes)
     )
     val goals = listOf(
-        SetupOption(R.string.story_goal_help_friends, R.drawable.goal_help_friends),
-        SetupOption(R.string.story_goal_courage, R.drawable.goal_courage_lion, enabled = false)
+        SetupOption(R.string.story_goal_help_friends, R.drawable.goal_ask_help),
+        SetupOption(R.string.story_goal_sharing, R.drawable.goal_sharing),
+        SetupOption(R.string.story_goal_honesty, R.drawable.goal_honesty),
+        SetupOption(R.string.story_goal_ask_help, R.drawable.goal_ask_help),
     )
     val activeGoal = goals.firstOrNull { it.enabled && it.title == selectedGoal }?.title
-        ?: R.string.story_goal_help_friends
+        ?: R.string.story_goal_ask_help
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = KidoCream,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            Column(modifier = Modifier.background(Color.White)) {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                 Button(
-                    onClick = { onCreate(childNickname.trim(), selectedTopic, activeGoal, selectedLength) },
-                    enabled = childNickname.isNotBlank() && childNickname.trim().length <= 40 && selectedTopic != 0,
+                    onClick = {
+                        onCreate(
+                            childNickname.trim(), selectedTopic, activeGoal, selectedLength,
+                            customTopic.takeIf { useCustomTopic },
+                            customGoal.takeIf { useCustomGoal },
+                            initialIdea?.takeIf { idea ->
+                                !useCustomTopic && !useCustomGoal &&
+                                    selectedTopic == when (idea.themeId) {
+                                        "fantasy" -> R.string.topic_fantasy
+                                        "galaxy" -> R.string.topic_galaxy
+                                        else -> R.string.topic_forest
+                                    } && activeGoal == when (idea.goalId) {
+                                        "help" -> R.string.story_goal_help_friends
+                                        "sharing" -> R.string.story_goal_sharing
+                                        "honesty" -> R.string.story_goal_honesty
+                                        "ask_help" -> R.string.story_goal_ask_help
+                                        else -> 0
+                                    }
+                            }?.id,
+                        )
+                    },
+                    enabled = childNickname.isNotBlank() && childNickname.trim().length <= 40 && selectedTopic != 0 &&
+                        (!useCustomTopic || customTopic.trim().length >= 2) && (!useCustomGoal || customGoal.trim().length >= 2),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -112,8 +151,8 @@ fun CreateStoryScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = KidoGreen,
                         contentColor = Color.White,
-                        disabledContainerColor = KidoGreenLight,
-                        disabledContentColor = KidoInk
+                        disabledContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Text(stringResource(R.string.create_journey))
@@ -122,7 +161,6 @@ fun CreateStoryScreen(
                     selected = KidoNavTab.HOME,
                     onHome = onBack,
                     onLibrary = onLibrary,
-                    onAchievements = onAchievements,
                     onProfile = onProfile
                 )
             }
@@ -149,7 +187,7 @@ fun CreateStoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(17.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         val trimmedLength = childNickname.trim().length
                         val nameTooLong = trimmedLength > 40
@@ -192,10 +230,16 @@ fun CreateStoryScreen(
                             SetupImageChoice(
                                 option = option,
                                 selected = selectedTopic == option.title,
-                                onSelect = { selectedTopic = option.title },
+                                onSelect = { selectedTopic = option.title; useCustomTopic = false },
                                 imageHeight = 68.dp,
                                 cardWidth = 108.dp
                             )
+                        }
+                        item {
+                            SetupCreateOption("Tạo chủ đề", useCustomTopic, 68.dp) {
+                                customDraft = customTopic
+                                editingCustomField = "topic"
+                            }
                         }
                     }
                 }
@@ -214,11 +258,30 @@ fun CreateStoryScreen(
                             SetupImageChoice(
                                 option = option,
                                 selected = activeGoal == option.title,
-                                onSelect = { if (option.enabled) selectedGoal = option.title },
+                                onSelect = { if (option.enabled) { selectedGoal = option.title; useCustomGoal = false } },
                                 imageHeight = 72.dp,
-                                cardWidth = 142.dp
+                                cardWidth = 108.dp
                             )
                         }
+                        item {
+                            SetupCreateOption("Tạo mục tiêu", useCustomGoal, 72.dp) {
+                                customDraft = customGoal
+                                editingCustomField = "goal"
+                            }
+                        }
+                    }
+                }
+            }
+            if (initialIdeaId != null || useCustomTopic || useCustomGoal) item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Bản nháp ý tưởng", style = MaterialTheme.typography.titleSmall)
+                        StoryIdeas.byId(initialIdeaId)?.let { Text("• ${it.title}: ${it.premise}", style = MaterialTheme.typography.bodySmall) }
+                        if (useCustomTopic) Text("• Chủ đề: $customTopic", style = MaterialTheme.typography.bodySmall)
+                        if (useCustomGoal) Text("• Mục tiêu: $customGoal", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -244,7 +307,7 @@ fun CreateStoryScreen(
                                     ),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) KidoGreenLight else Color.White
+                                    containerColor = if (isSelected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface
                                 ),
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -259,7 +322,7 @@ fun CreateStoryScreen(
                                 ) {
                                     Text(
                                         text = stringResource(labelRes),
-                                        color = KidoInk,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }
@@ -270,6 +333,59 @@ fun CreateStoryScreen(
             }
         }
     }
+    if (editingCustomField.isNotEmpty()) {
+        val isTopic = editingCustomField == "topic"
+        AlertDialog(
+            onDismissRequest = { editingCustomField = "" },
+            title = { Text(if (isTopic) "Tạo chủ đề truyện" else "Tạo mục tiêu truyện") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (isTopic) "Bé muốn câu chuyện diễn ra ở đâu hoặc có thế giới như thế nào?" else "Bé muốn nhân vật học hoặc làm được điều gì?")
+                    OutlinedTextField(
+                        value = customDraft,
+                        onValueChange = { customDraft = it.take(100) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (isTopic) "Ví dụ: thành phố dưới đại dương" else "Ví dụ: kiên nhẫn khi học điều mới") },
+                        supportingText = { Text("${customDraft.length}/100 ký tự") },
+                        minLines = 2,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = customDraft.isNotBlank(),
+                    onClick = {
+                        if (isTopic) { customTopic = customDraft.trim(); useCustomTopic = true }
+                        else { customGoal = customDraft.trim(); useCustomGoal = true }
+                        editingCustomField = ""
+                    },
+                ) { Text("Lưu bản nháp") }
+            },
+            dismissButton = { TextButton(onClick = { editingCustomField = "" }) { Text("Hủy") } },
+        )
+    }
+}
+
+@Composable
+private fun SetupCreateOption(label: String, selected: Boolean, imageHeight: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.width(108.dp).selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) KidoGreen else KidoOutlineMuted),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(imageHeight).background(MaterialTheme.colorScheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Text("+", color = KidoGreen, style = MaterialTheme.typography.headlineMedium) }
+            Box(
+                modifier = Modifier.fillMaxWidth().height(SetupChoiceLabelHeight)
+                    .background(if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface).padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 2) }
+        }
+    }
 }
 
 @Composable
@@ -278,33 +394,26 @@ private fun SetupHeader(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    listOf(KidoSkyTop, KidoSkyBottom)
-                )
+                KidoPageBrush()
             )
-            .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 13.dp),
+            .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Person, contentDescription = null, tint = KidoInk)
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back_button),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
         }
         Text(
             stringResource(R.string.create_story_title),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 8.dp),
-            color = KidoInk,
+                .padding(start = 4.dp),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium
         )
-        TextButton(onClick = onBack, contentPadding = PaddingValues(8.dp)) {
-            Text(stringResource(R.string.setup_close))
-        }
     }
 }
 
@@ -313,7 +422,7 @@ private fun SetupSectionTitle(title: Int, modifier: Modifier = Modifier) {
     Text(
         text = stringResource(title),
         modifier = modifier,
-        color = KidoInk,
+        color = MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.titleMedium
     )
 }
@@ -336,7 +445,7 @@ private fun SetupImageChoice(
                 role = Role.RadioButton
             ),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) KidoGreen else KidoOutlineMuted
@@ -373,14 +482,14 @@ private fun SetupImageChoice(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 38.dp)
-                    .background(if (selected) KidoGreenLight else Color.White)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .height(SetupChoiceLabelHeight)
+                    .background(if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(option.title),
-                    color = if (option.enabled) KidoInk else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (option.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 2
                 )
@@ -395,9 +504,8 @@ internal fun CreateStoryScreenPreview() {
     KidoQuestTheme {
         CreateStoryScreen(
             onBack = {},
-            onCreate = { _, _, _, _ -> },
+            onCreate = { _, _, _, _, _, _, _ -> },
             onLibrary = {},
-            onAchievements = {},
             onProfile = {}
         )
     }
@@ -409,9 +517,8 @@ private fun CreateStoryLargeFontPreview() {
     KidoQuestTheme {
         CreateStoryScreen(
             onBack = {},
-            onCreate = { _, _, _, _ -> },
+            onCreate = { _, _, _, _, _, _, _ -> },
             onLibrary = {},
-            onAchievements = {},
             onProfile = {}
         )
     }

@@ -781,8 +781,7 @@ private fun PrimaryActionButton(
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .shadow(5.dp, RoundedCornerShape(20.dp)),
+            .height(54.dp),
         shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = KidoGreen,

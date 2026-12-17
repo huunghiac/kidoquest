@@ -154,7 +154,7 @@ class PilotStoryViewModel internal constructor(
         }
     }
 
-    fun openSession(sessionId: String) {
+    fun openSession(sessionId: String, requestedSceneId: String? = null) {
         if (mutableState.value != null) return
         accountId = authRepository.currentSession()?.userId?.takeIf { authRepository.isConfigured() }
         this.sessionId = sessionId
@@ -174,7 +174,7 @@ class PilotStoryViewModel internal constructor(
             val payload = request("/api/v1/sessions/$sessionId")
             val session = payload.getJSONObject("session")
             val progress = session.optJSONObject("progress")
-            val sceneId = progress?.takeUnless { it.isNull("sceneId") }
+            val sceneId = requestedSceneId ?: progress?.takeUnless { it.isNull("sceneId") }
                 ?.optString("sceneId")?.takeIf { it.isNotBlank() }
                 ?: session.optString("rootSceneId").takeIf { !session.isNull("rootSceneId") && it.isNotBlank() }
                 ?: throw StoryApiError("Phiên chưa có cảnh để mở.", retryable = false)

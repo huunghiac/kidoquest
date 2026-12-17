@@ -35,6 +35,7 @@ class CreateStoryActivity : ComponentActivity() {
     private var favoritesOwner = "guest"
     companion object {
         const val EXTRA_SESSION_ID = "extra_session_id"
+        const val EXTRA_SCENE_ID = "extra_scene_id"
         const val EXTRA_TEMPLATE_ID = "extra_template_id"
         const val EXTRA_STORY_IDEA_ID = "extra_story_idea_id"
     }
@@ -54,9 +55,10 @@ class CreateStoryActivity : ComponentActivity() {
         initialIdeaId = intent.getStringExtra(EXTRA_STORY_IDEA_ID)?.takeIf { it.isNotBlank() }
         if (savedInstanceState == null) {
             val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)?.takeIf { it.isNotBlank() }
+            val sceneId = intent.getStringExtra(EXTRA_SCENE_ID)?.takeIf { it.isNotBlank() }
             val templateId = intent.getStringExtra(EXTRA_TEMPLATE_ID)?.takeIf { it.isNotBlank() }
             when {
-                sessionId != null -> story.openSession(sessionId)
+                sessionId != null -> story.openSession(sessionId, sceneId)
                 templateId != null -> {
                     val template = StoryTemplates.byId(templateId)
                     when {

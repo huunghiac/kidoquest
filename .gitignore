@@ -1,6 +1,10 @@
 # Local reference materials and temporary files
 /tk/
 /tmp/
+/.codex/
+/.report-work/
+/deck-build/
+*.docx
 
 # Android Studio / Gradle
 .idea/

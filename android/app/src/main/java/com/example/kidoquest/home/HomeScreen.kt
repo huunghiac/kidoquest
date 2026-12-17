@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +64,8 @@ import com.example.kidoquest.profile.AvatarPresets
 import com.example.kidoquest.profile.AvatarSelection
 import com.example.kidoquest.profile.UserAvatarImage
 import com.example.kidoquest.theme.KidoGreen
-import com.example.kidoquest.theme.KidoOrange
+import com.example.kidoquest.theme.KidoJourneyPeach
+import com.example.kidoquest.theme.KidoJourneyPeachBorder
 import com.example.kidoquest.theme.KidoOutlineMuted
 import com.example.kidoquest.theme.KidoQuestTheme
 import com.example.kidoquest.theme.KidoPageBrush
@@ -271,23 +273,24 @@ private fun MyJourneysSection(
 
 @Composable
 private fun CreateJourneyCard(onCreateStory: () -> Unit) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Card(
         onClick = onCreateStory,
         modifier = Modifier.width(164.dp).height(218.dp),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = KidoOrange.copy(alpha = 0.12f)),
-        border = BorderStroke(1.5.dp, KidoOrange.copy(alpha = 0.6f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF59402F) else KidoJourneyPeach),
+        border = BorderStroke(1.dp, if (dark) Color(0xFF8A6145) else KidoJourneyPeachBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center,
-            ) { Text("+", color = KidoGreen, style = MaterialTheme.typography.displaySmall) }
+            RabbitJourneyIcon(
+                dark = dark,
+                modifier = Modifier.size(width = 92.dp, height = 102.dp),
+            )
             Text("Tạo hành trình", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("Bắt đầu truyện mới", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
         }

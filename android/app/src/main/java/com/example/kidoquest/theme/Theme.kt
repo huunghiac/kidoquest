@@ -2,6 +2,8 @@ package com.example.kidoquest.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -55,6 +57,7 @@ val KidoShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KidoQuestTheme(darkTheme: Boolean? = null, fontScale: Float? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -100,8 +103,9 @@ fun KidoQuestTheme(darkTheme: Boolean? = null, fontScale: Float? = null, content
             colorScheme = colorScheme,
             typography = KidoTypography,
             shapes = KidoShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
+        }
     }
 }
 

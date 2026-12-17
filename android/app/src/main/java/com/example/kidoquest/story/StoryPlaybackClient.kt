@@ -2,6 +2,8 @@ package com.example.kidoquest.story
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -332,6 +334,7 @@ internal fun rememberStoryPlaybackClient(enabled: Boolean = true): StoryPlayback
 @Composable
 internal fun StoryPlaybackMiniPlayer(modifier: Modifier = Modifier) {
     if (LocalInspectionMode.current) return
+    val context = LocalContext.current
     val client = rememberStoryPlaybackClient()
     val playback by client.snapshot.collectAsStateWithLifecycle()
     LaunchedEffect(client, playback.isPlaying) {
@@ -344,6 +347,15 @@ internal fun StoryPlaybackMiniPlayer(modifier: Modifier = Modifier) {
         playback = playback,
         onPlayPause = client::playPause,
         onSeek = client::seekTo,
+        onOpen = playback.mediaId?.toStoryPlaybackDestination()?.let { destination ->
+            {
+                context.startActivity(
+                    Intent(context, CreateStoryActivity::class.java)
+                        .putExtra(CreateStoryActivity.EXTRA_SESSION_ID, destination.sessionId)
+                        .putExtra(CreateStoryActivity.EXTRA_SCENE_ID, destination.sceneId),
+                )
+            }
+        },
         modifier = modifier,
     )
 }
@@ -353,6 +365,7 @@ internal fun StoryPlaybackMiniPlayerContent(
     playback: StoryPlaybackSnapshot,
     onPlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
+    onOpen: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (!playback.connected || playback.mediaId == null) return
@@ -360,9 +373,11 @@ internal fun StoryPlaybackMiniPlayerContent(
     val playButtonDescription = stringResource(
         if (playback.playWhenReady) R.string.playback_pause else R.string.playback_play,
     )
+    val openDescription = stringResource(R.string.playback_open_story)
 
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .then(if (onOpen != null) Modifier.clickable(onClickLabel = openDescription, onClick = onOpen) else Modifier),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -472,6 +487,16 @@ internal fun String?.matchesStoryMedia(other: String): Boolean =
     } else {
         this == other
     }
+
+internal data class StoryPlaybackDestination(val sessionId: String, val sceneId: String)
+
+internal fun String.toStoryPlaybackDestination(): StoryPlaybackDestination? {
+    val parts = split(':')
+    if (parts.size != 5 || parts[0] != "kidoquest" || parts[1].isBlank() ||
+        parts[2].isBlank() || parts[3].isBlank() || parts[4].toIntOrNull() == null
+    ) return null
+    return StoryPlaybackDestination(sessionId = parts[2], sceneId = parts[3])
+}
 
 internal fun storyMediaId(
     accountId: String?,

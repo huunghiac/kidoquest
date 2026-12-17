@@ -2,6 +2,14 @@
 
 Ứng dụng Android nghe truyện tương tác bằng AI: chọn hành động, khám phá các nhánh và hỏi đáp dựa trên nội dung câu chuyện.
 
+## Tải APK debug
+
+[Tải KidoQuest-debug.apk](https://github.com/huunghiac/kidoquest/raw/refs/heads/main/releases/KidoQuest-debug.apk) (~33 MB, Android 7.0 trở lên). Bản này dành cho **Android Emulator**, trỏ tới backend ở `http://10.0.2.2:3000`. Khởi động backend trên máy tính theo [hướng dẫn cài đặt](docs/SETUP.md), rồi kéo APK vào cửa sổ emulator để cài.
+
+- **Gemini và Azure Speech:** APK không chứa model hoặc khóa. Backend cần MongoDB và 9Router đã cấu hình Gemini để sinh truyện, hỏi đáp; cần Azure Speech để tạo giọng đọc Harper. Đăng ký tài khoản bằng email cần SMTP để nhận mã xác minh. Google/Facebook không được cấu hình trong APK này.
+- **Demo offline:** Vẫn cần backend cục bộ. Truyện và hỏi đáp dùng kịch bản mẫu, giọng đọc dùng Windows; không gọi Gemini hay Azure.
+- **Điện thoại thật:** APK này không kết nối được backend trên máy tính. Build bản USB theo [hướng dẫn bên dưới](#chạy-trên-điện-thoại-android-thật-qua-usb).
+
 ## Chạy trên máy mới
 
 Làm theo [hướng dẫn cài đặt và chạy trên máy khác](docs/SETUP.md). Hướng dẫn có cả demo cục bộ không dùng AI cloud và demo kết nối MongoDB/9Router/Azure thật, kèm cấu hình Android Emulator hoặc điện thoại USB. Mỗi máy cần tự tạo `backend/.env` và cấu hình credential riêng; không dùng/copy file `.env` hay `android/local.properties` từ máy khác.

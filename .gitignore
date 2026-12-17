@@ -12,6 +12,7 @@ build/
 .cxx/
 .externalNativeBuild/
 *.apk
+!/releases/KidoQuest-debug.apk
 *.aab
 *.jks
 *.keystore

@@ -170,6 +170,13 @@ Theo dõi `GET /api/v1/operations/{operationId}`. Khi `succeeded`, lấy `result
 
 Từ `answer-vi-v4`, `answer` là lời giải thích ngắn do model diễn đạt dựa trên toàn bộ đường đi hiện tại; `evidence` là trích dẫn nguyên văn riêng để người nghe mở xem căn cứ. Với câu hỏi “vì sao”, model phải nêu quan hệ nguyên nhân-kết quả có trong truyện. Nếu thiếu dữ kiện, trả `status: insufficient_context`, `answer: null`, `evidence: []`. App hiện “Truyện chưa nói điều này.” Đây là kết quả hợp lệ, không phải lỗi tác vụ. Lịch sử `GET .../questions?limit=20&cursor=…` trả `items,nextCursor`, mới nhất trước; cả hai GET không gọi AI hoặc ghi lại câu trả lời cũ. Kiểm tra trích dẫn bảo đảm câu căn cứ có trong truyện, không thay cho đánh giá chất lượng lập luận của model.
 
+### Giọng đọc câu trả lời
+
+`question.audio` là `null` với `insufficient_context` hoặc câu trả lời chưa từng tạo audio. Câu trả lời `answered` mới được lưu chữ trước, rồi xếp tác vụ `create_answer_audio` riêng. Audio không ảnh hưởng `succeeded` của tác vụ hỏi đáp. `audio` gồm `status` (`pending`, `ready`, `failed`), `url`, `voice`, `bytes`, `operationId`, `attempt`. `url` và `bytes` có giá trị khi `ready`. App đọc lại GET chi tiết câu hỏi trong lúc chờ; không gọi lại Gemini.
+
+- `POST .../questions/{questionId}/audio`: cần `Idempotency-Key`. Không gửi `attempt` cho câu trả lời chưa có tác vụ. Nếu lỗi, gửi JSON `{"attempt":1}` hoặc `{"attempt":2}` theo lần lỗi hiện tại. Key và attempt trùng dùng lại tác vụ; hai yêu cầu cùng attempt không tạo hai lần đọc. Tối đa 3 lần tính cả lượt đầu. Trả tóm tắt operation hoặc `200 {question}` khi audio đã sẵn sàng.
+- `GET .../questions/{questionId}/audio.mp3`: cần Bearer token của chủ sở hữu; hỗ trợ HEAD và `Range`. Dùng đường dẫn `question.audio.url` trên cùng origin. Chế độ demo cục bộ dùng `.wav`. Không thuộc chủ sở hữu, sai phiên/cảnh hoặc file chưa sẵn sàng trả `404`. Audio không được cache chia sẻ.
+
 ## Danh sách API và dữ liệu
 
 Bảng chỉ ghi endpoint đã triển khai. Danh mục `GET /story-options` chưa có; app dùng mục chủ đề, mục tiêu và độ dài đã chốt ở trên.
@@ -195,6 +202,8 @@ Bảng chỉ ghi endpoint đã triển khai. Danh mục `GET /story-options` ch�
 | POST `/sessions/:sessionId/scenes/:sceneId/questions` | `Idempotency-Key`; `question` | 202 đang chờ/chạy; 200 nếu gửi lặp khi tác vụ đã kết thúc |
 | GET `/sessions/:sessionId/scenes/:sceneId/questions` | `cursor?, limit?` | 200 `items, nextCursor`, đọc câu trả lời đã lưu |
 | GET `/sessions/:sessionId/scenes/:sceneId/questions/:questionId` | — | 200 `{question}` |
+| POST `/sessions/:sessionId/scenes/:sceneId/questions/:questionId/audio` | `Idempotency-Key`; `{attempt}` chỉ khi retry | 202/200 tóm tắt tác vụ; 200 `{question}` nếu audio sẵn sàng |
+| GET `/sessions/:sessionId/scenes/:sceneId/questions/:questionId/audio.mp3` | `Range` tùy chọn | 200 hoặc 206 `audio/mpeg` |
 | PATCH `/sessions/:sessionId/progress` | `sceneId, positionMs, revision` | 200 `progress` với revision mới, 409 nếu revision cũ |
 | PATCH `/sessions/:sessionId` | `archived` | 200 `{session}` |
 | GET `/operations/:operationId` | — | 200 `{operation}` |

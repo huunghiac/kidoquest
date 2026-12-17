@@ -6,6 +6,9 @@ export const textHash = text => createHash('sha256').update(text).digest('hex');
 export const audioExtension = () => process.env.KIDOQUEST_DEMO_MODE === '1' ? 'wav' : 'mp3';
 export const audioUrl = (sessionId, sceneId) => `/api/v1/sessions/${sessionId}/scenes/${sceneId}/audio.${audioExtension()}`;
 
+export const answerAudioUrl = (sessionId, sceneId, questionId) =>
+  `/api/v1/sessions/${sessionId}/scenes/${sceneId}/questions/${questionId}/audio.${audioExtension()}`;
+
 export function createSceneMedia(directory = process.env.STORY_MEDIA_DIR || 'build/story-audio') {
   const root = resolve(directory);
   function file(sceneId, hash, voice) {

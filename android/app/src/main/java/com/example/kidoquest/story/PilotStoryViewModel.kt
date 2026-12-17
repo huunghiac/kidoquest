@@ -9,6 +9,7 @@ import com.example.kidoquest.auth.AuthRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,19 @@ class PilotStoryViewModel internal constructor(
     val questions = mutableQuestions.asStateFlow()
     private val mutableQuestionSubmitting = MutableStateFlow(false)
     val questionSubmitting = mutableQuestionSubmitting.asStateFlow()
+    private val mutableAutoReadAnswer = MutableStateFlow<String?>(null)
+    val autoReadAnswer = mutableAutoReadAnswer.asStateFlow()
+    private var autoReadGeneration = 0
+    private var answerAudioRetry: Job? = null
+    private val sceneActionsShown = mutableSetOf<String>()
+
+    fun markSceneActionsShown(sceneId: String) { sceneActionsShown += sceneId }
+    fun hasShownSceneActions(sceneId: String): Boolean = sceneId in sceneActionsShown
+
+    fun clearAutoReadAnswer() {
+        autoReadGeneration++
+        mutableAutoReadAnswer.value = null
+    }
 
     fun create(
         name: String,
@@ -208,6 +222,7 @@ class PilotStoryViewModel internal constructor(
         if (!useAccountApi || mutableQuestionSubmitting.value || text.isBlank()) return
         val key = UUID.randomUUID().toString()
         val generation = questionGeneration
+        val readingGeneration = autoReadGeneration
         mutableQuestionSubmitting.value = true
         questionWork = viewModelScope.launch {
             try {
@@ -220,6 +235,9 @@ class PilotStoryViewModel internal constructor(
                 )
                 val answer = pollQuestion(session, scene, accepted.getString("operationId"), text)
                 ensureActive()
+                if (readingGeneration == autoReadGeneration &&
+                    answer.audioStatus in listOf(AnswerAudioStatus.PENDING, AnswerAudioStatus.READY)
+                ) mutableAutoReadAnswer.value = answer.questionId
                 finishQuestion(answer)
             } catch (error: StoryApiError) {
                 if (error.unauthorized) {
@@ -290,17 +308,103 @@ class PilotStoryViewModel internal constructor(
         }
     }
 
+    suspend fun watchAnswerAudio(questionId: String) {
+        val path = questionPath(questionId) ?: return
+        val generation = questionGeneration
+        val attempt = mutableQuestions.value.firstOrNull { it.questionId == questionId }?.audioAttempt ?: return
+        // Each observation belongs to the open sheet; reopening can resume polling.
+        repeat(80) {
+            delay(1500L)
+            if (generation != questionGeneration) return
+            try {
+                val result = request(path).getJSONObject("question").toQuestionItem()
+                currentCoroutineContext().ensureActive()
+                if (result.audioAttempt < attempt) return@repeat
+                updateQuestion(result)
+                if (result.audioStatus != AnswerAudioStatus.PENDING) return
+            } catch (error: StoryApiError) {
+                if (error.unauthorized) {
+                    showError(error.message.orEmpty(), retryable = false, unauthorized = true)
+                    return
+                }
+            } catch (_: IOException) {
+                // The persisted job can finish while Android is temporarily offline.
+            } catch (_: JSONException) {
+                breakAnswerAudioWait(questionId)
+                return
+            }
+        }
+        breakAnswerAudioWait(questionId)
+    }
+
+    private fun breakAnswerAudioWait(questionId: String) {
+        val item = mutableQuestions.value.firstOrNull { it.questionId == questionId } ?: return
+        updateQuestion(item.copy(audioStatus = AnswerAudioStatus.FAILED, audioCanRetry = true))
+    }
+
+    fun retryAnswerAudio(item: WhyQuestionItem) {
+        val id = item.questionId ?: return
+        val path = questionPath(id) ?: return
+        if (!item.audioCanRetry || answerAudioRetry?.isActive == true) return
+        val generation = questionGeneration
+        answerAudioRetry = viewModelScope.launch {
+            try {
+                val body = JSONObject().apply { if (item.audioAttempt > 0) put("attempt", item.audioAttempt) }
+                val result = request("$path/audio", body, UUID.randomUUID().toString())
+                ensureActive()
+                if (generation == questionGeneration) {
+                    val ready = result.optJSONObject("question")?.toQuestionItem()
+                    updateQuestion(ready ?: item.copy(audioStatus = AnswerAudioStatus.PENDING, audioAttempt = item.audioAttempt + 1, audioCanRetry = false))
+                }
+            } catch (error: StoryApiError) {
+                if (error.unauthorized) showError(error.message.orEmpty(), retryable = false, unauthorized = true)
+                else if (generation == questionGeneration) {
+                    // Refresh the attempt if another client queued it first.
+                    runCatching { request(path).getJSONObject("question").toQuestionItem() }
+                        .getOrNull()?.let { ensureActive(); updateQuestion(it) }
+                }
+            } catch (_: IOException) {
+                // Preserve the text and allow another explicit retry.
+            } catch (_: JSONException) {
+                // Preserve the current card if the server reply was malformed.
+            }
+        }
+    }
+
+    private fun questionPath(id: String): String? {
+        val session = sessionId ?: return null
+        val scene = mutableState.value?.sceneId ?: return null
+        return "/api/v1/sessions/$session/scenes/$scene/questions/$id"
+    }
+
+    private fun updateQuestion(item: WhyQuestionItem) {
+        mutableQuestions.value = mutableQuestions.value.map { if (it.questionId == item.questionId) item else it }
+    }
+
     private fun JSONObject.toQuestionItem(): WhyQuestionItem {
         val evidence = optJSONArray("evidence")?.optJSONObject(0)
         val evidenceSceneId = evidence?.optString("sceneId")
         val evidenceDepth = mutableState.value?.scenes?.firstOrNull { it.id == evidenceSceneId }?.depth
         val answered = optString("status") == "answered"
+        val audio = optJSONObject("audio")
+        val status = when (audio?.optString("status")) {
+            "pending" -> AnswerAudioStatus.PENDING
+            "ready" -> AnswerAudioStatus.READY
+            "failed" -> AnswerAudioStatus.FAILED
+            else -> AnswerAudioStatus.NONE
+        }
+        val attempt = audio?.optInt("attempt") ?: 0
         return WhyQuestionItem(
             question = getString("question"),
             status = if (answered) WhyAnswerStatus.ANSWERED else WhyAnswerStatus.INSUFFICIENT_CONTEXT,
             answer = if (answered) optString("answer").takeIf { !isNull("answer") && it.isNotBlank() } else null,
             evidenceSceneLabel = evidenceDepth?.let { "Cảnh $it" },
             evidenceQuote = evidence?.optString("quote"),
+            questionId = optString("id").takeIf(String::isNotBlank),
+            audioStatus = status,
+            audioUrl = audio?.takeUnless { it.isNull("url") }?.optString("url")?.takeIf(String::isNotBlank),
+            audioAttempt = attempt,
+            audioCanRetry = answered && (status == AnswerAudioStatus.NONE || status == AnswerAudioStatus.FAILED && attempt < 3),
         )
     }
 
@@ -465,6 +569,8 @@ class PilotStoryViewModel internal constructor(
         )
         if (current.sceneId != sceneId) {
             questionGeneration++
+            answerAudioRetry?.cancel()
+            clearAutoReadAnswer()
             questionWork?.cancel()
             questionHistoryWork?.cancel()
             questionHistoryWork = null

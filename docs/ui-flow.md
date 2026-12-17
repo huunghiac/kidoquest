@@ -63,6 +63,13 @@ flowchart TD
     S8 -->|Đăng xuất| S1
 ```
 
+### Popup cảnh và hỏi đáp bằng giọng nói (KQ-042)
+
+- **Tùy chọn của cảnh** luôn ở cuối màn hình, không cần cuộn. Popup tự mở một lần mỗi cảnh trong lượt xem phiên: khi nghe hết hoặc khi có chữ nhưng không có audio đang chờ. Nếu mở sớm, hai lựa chọn nhánh còn khóa cho đến khi đủ điều kiện. Đóng popup không làm mất cảnh; dùng nút cố định để mở lại.
+- Trong popup có **Hỏi và đáp**, **Xem hành trình**, **Nghe lại cảnh** nếu có audio, và **Về cảnh trước** nếu có cảnh cha. Cảnh kết không có lựa chọn nhánh, có **Về trang chủ**. Đóng popup trước khi mở sheet hỏi đáp hoặc hành trình.
+- Nút micro xin quyền khi bấm. `SpeechRecognizer` yêu cầu `vi-VN`; bản chép lời điền vào ô nhập, cho sửa trước khi bấm gửi. Không có dịch vụ, từ chối quyền hoặc nhận dạng lỗi vẫn gõ được. KidoQuest chỉ nhận chữ đã gửi; dịch vụ Android có thể xử lý âm thanh qua mạng.
+- Câu trả lời hiện chữ trước. Khi audio sẵn sàng, chỉ tự phát câu trả lời mới nhất nếu sheet vẫn mở. Có nút nghe, dừng và thử lại. App dừng giọng đáp và hủy nhận dạng khi đóng sheet hoặc Activity vào nền. Player đáp tách khỏi player truyện, không ghi tiến độ nghe. Câu trả lời thiếu căn cứ chỉ hiện thông báo bằng chữ.
+
 ### Quy tắc điều hướng & giữ trạng thái bắt buộc
 - **Back an toàn:** Từ `S4` bấm Back không hủy phiên hay gọi lại AI; nếu đang phát audio hoặc vừa nghe dở, app lưu progress kèm `revision` rồi quay về `S2`/`S7`.
 - **Không lặp lời gọi trả phí:** Chạm vào lựa chọn đã từng sinh nhánh hoặc bấm nghe lại từ `S6` chỉ đọc dữ liệu đã lưu.

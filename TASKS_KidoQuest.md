@@ -126,6 +126,7 @@ Giọng mặc định KQ-014 đã đổi sang Harper `audiobook` cho audio mới
 | [x] | KQ-027 | Kiểm tra accessibility, insets và state | KQ-020, KQ-023, KQ-024, KQ-025, KQ-026 | Chữ lớn, tiếng Việt dài, TalkBack, mục tiêu chạm, bàn phím, back và rotation dùng được |
 | [x] | KQ-028 | Hoàn thiện hình ảnh và chuyển trạng thái | KQ-021, KQ-027 | Minh họa/theme thống nhất, chuyển cảnh/press/loading rõ; quan sát ảnh các màn hình; không dùng hiệu ứng che độ trễ |
 | [ ] | KQ-041 | Tích hợp đăng nhập Google và Facebook | KQ-026 | Android lấy token từ SDK chính thức; backend xác minh token rồi cấp session KidoQuest; xử lý liên kết/xung đột email; cấu hình OAuth riêng và kiểm thử trên Pixel_8 |
+| [ ] | KQ-042 | Popup sau cảnh, hỏi bằng micro và đọc câu trả lời | KQ-014, KQ-020, KQ-025 | Đã nối Compose, `SpeechRecognizer` và tác vụ Harper riêng; kiểm thử nhận dạng `vi-VN` bằng giọng thật, từ chối quyền và mất mạng trước khi nghiệm thu |
 
 ### Ghi nhận phần E — bổ sung tích hợp Android
 

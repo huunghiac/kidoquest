@@ -252,6 +252,15 @@ internal class StoryPlaybackClient(context: Context) {
         mediaController.play()
     }
 
+    fun pause() {
+        controller?.pause()
+    }
+
+    fun replay() {
+        controller?.seekTo(0L)
+        play()
+    }
+
     fun clearOtherStory(mediaId: String) {
         val mediaController = controller ?: return
         val currentId = mediaController.currentMediaItem?.mediaId ?: return

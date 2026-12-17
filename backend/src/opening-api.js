@@ -7,7 +7,7 @@ import { branchKind, createStoryWorker, limitError, maxAttempts, openingKind, sc
 import { pageQuery, pageResult } from './pagination.js';
 import { speechVoice, synthesize } from './ai/speech.js';
 import { audioExtension, createSceneMedia, textHash } from './scene-media.js';
-import { audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
+import { answerAudioKind, audioKind, createSceneAudio, maxAudioAttempts } from './scene-audio.js';
 import { generateAnswer } from './ai/answer.js';
 import { createSceneQuestions, questionKind, questionResponse } from './scene-questions.js';
 import { generateBranch, generatePilotOpening } from './ai/story.js';
@@ -58,7 +58,9 @@ export function createOpeningApi(connection, requireAuth,
   const models = createStoryModels(connection);
   const { StorySession, StoryScene, GenerationOperation, SceneQuestion } = models;
   const sceneAudio = createSceneAudio(models, { speak, voice, media });
-  const sceneQuestions = createSceneQuestions(models, answerQuestion, maxAttempts);
+  const answerAudio = createSceneAudio(models, { speak, voice, media, answer: true });
+  const sceneQuestions = createSceneQuestions(models, answerQuestion, maxAttempts,
+    autoAudio ? question => answerAudio.enqueue(question, 1, '@auto') : null);
   const storyWorker = createStoryWorker(models, { generate, generateNext, sceneAudio, autoAudio });
   const router = express.Router();
   let timer;
@@ -90,6 +92,7 @@ export function createOpeningApi(connection, requireAuth,
   async function work() {
     const now = new Date();
     await sceneAudio.expire(now);
+    await answerAudio.expire(now);
     await sceneQuestions.expire(now);
     await storyWorker.expire(now);
     const leaseToken = randomUUID();
@@ -100,6 +103,7 @@ export function createOpeningApi(connection, requireAuth,
 
     const claim = { _id: job._id, leaseToken, status: 'running' };
     if (job.kind === audioKind) await sceneAudio.work(job, claim);
+    else if (job.kind === answerAudioKind) await answerAudio.work(job, claim);
     else if (job.kind === questionKind) await sceneQuestions.work(job, claim);
     else if (job.kind === branchKind) await storyWorker.workBranch(job, claim);
     else await storyWorker.workOpening(job, claim);
@@ -269,17 +273,19 @@ export function createOpeningApi(connection, requireAuth,
     res.json(pageResult(rows, page.limit, 'createdAt', questionResponse));
   });
 
+  async function ownedQuestion(req) {
+    const { questionId, sessionId, sceneId } = req.params;
+    if (![questionId, sessionId, sceneId].every(id => mongoose.isObjectIdOrHexString(id))) return null;
+    return SceneQuestion.findOne({ _id: questionId, ownerId: req.auth.ownerId, sessionId, sceneId });
+  }
+
   router.get(questionPath + '/:questionId', async (req, res) => {
-    if (!mongoose.isObjectIdOrHexString(req.params.questionId)) return missing(req, res);
-    const scene = await ownedScene(req);
-    if (!scene) return missing(req, res);
-    const saved = await SceneQuestion.findOne({ _id: req.params.questionId, ownerId: scene.ownerId,
-      sessionId: scene.sessionId, sceneId: scene._id });
+    const saved = await ownedQuestion(req);
     if (!saved) return missing(req, res);
     res.json({ question: questionResponse(saved) });
   });
 
-  router.post('/sessions/:sessionId/scenes/:sceneId/audio', async (req, res) => {
+  const enqueueAudio = (load, worker, readyResponse) => async (req, res) => {
     const key = req.get('Idempotency-Key');
     const attempt = req.body?.attempt ?? 0;
     if (!isIdempotencyKey(key) || (hasBody(req) && !req.is('application/json')) ||
@@ -287,40 +293,49 @@ export function createOpeningApi(connection, requireAuth,
         (req.body?.attempt !== undefined && (!Number.isInteger(req.body.attempt) || attempt < 1 || attempt >= maxAudioAttempts))) {
       return fail(req, res, 400, 'INVALID_INPUT', 'Cần key hợp lệ và attempt hiện tại khi thử lại audio.');
     }
-    const scene = await ownedScene(req);
+    const scene = await load(req);
     if (!scene) return missing(req, res);
 
-    const prior = await sceneAudio.replay(scene, key);
+    const prior = await worker.replay(scene, key);
     if (prior && prior.fingerprint !== String(attempt)) {
       return fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
     }
-    if (scene.audio.status === 'ready') return res.json({ scene: sceneResponse(scene) });
+    if (scene.audio?.status === 'ready') return res.json(readyResponse(scene));
     if (prior) return sendOperation(res, prior);
     // A request can only queue the next slot once, even with a different key.
-    const existing = await sceneAudio.atAttempt(scene, attempt + 1);
+    const existing = await worker.atAttempt(scene, attempt + 1);
     if (existing) return sendOperation(res, existing);
-    const previous = await sceneAudio.latest(scene);
+    const previous = await worker.latest(scene);
     if (previous?.audioAttempt === attempt + 1) return sendOperation(res, previous);
     if (attempt !== (previous?.audioAttempt ?? 0) ||
         (previous && (!['failed', 'interrupted'].includes(previous.status) || !previous.error?.retryable))) {
       return fail(req, res, 409, 'AUDIO_RETRY_UNAVAILABLE', 'Không thể tạo lại audio với số lần chạy này.');
     }
-    const job = await sceneAudio.enqueue(scene, attempt + 1, key, previous);
+    const job = await worker.enqueue(scene, attempt + 1, key, previous);
     if (job.fingerprint !== String(attempt)) {
       return fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
     }
     await sendOperation(res, job);
     wake();
-  });
+  };
 
-  router.get('/sessions/:sessionId/scenes/:sceneId/audio.:extension', async (req, res, next) => {
+  const sceneAudioPath = '/sessions/:sessionId/scenes/:sceneId/audio';
+  const answerAudioPath = questionPath + '/:questionId/audio';
+  async function ownedAnswer(req) {
+    const question = await ownedQuestion(req);
+    return question?.status === 'answered' ? question : null;
+  }
+  router.post(sceneAudioPath, enqueueAudio(ownedScene, sceneAudio, scene => ({ scene: sceneResponse(scene) })));
+  router.post(answerAudioPath, enqueueAudio(ownedAnswer, answerAudio, question => ({ question: questionResponse(question) })));
+
+  const streamAudio = (load, content, mediaId) => async (req, res, next) => {
     if (req.params.extension !== audioExtension()) return missing(req, res);
-    const scene = await ownedScene(req);
-    if (!scene || scene.audio.status !== 'ready' || !scene.audio.voice ||
-        scene.audio.contentHash !== textHash(scene.text)) return missing(req, res);
-    const file = media.file(scene.id, scene.audio.contentHash, scene.audio.voice);
+    const item = await load(req);
+    if (item?.audio?.status !== 'ready' || !item.audio.voice ||
+        item.audio.contentHash !== textHash(content(item))) return missing(req, res);
+    const file = media.file(mediaId(item), item.audio.contentHash, item.audio.voice);
     res.type(req.params.extension === 'wav' ? 'audio/wav' : 'audio/mpeg')
-      .set('X-Content-Type-Options', 'nosniff');
+      .set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
     // sendFile handles HEAD, byte ranges, and streaming without buffering the audio.
     res.sendFile(file, error => {
       if (!error || res.destroyed) return;
@@ -330,7 +345,9 @@ export function createOpeningApi(connection, requireAuth,
       if (error.status === 416) return res.status(416).end();
       next(error);
     });
-  });
+  };
+  router.get(sceneAudioPath + '.:extension', streamAudio(ownedScene, scene => scene.text, scene => scene.id));
+  router.get(answerAudioPath + '.:extension', streamAudio(ownedAnswer, question => question.answer, question => `answer-${question.id}`));
 
   router.post('/operations/:id/retry', async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(req.params.id)) return missing(req, res);
@@ -345,16 +362,20 @@ export function createOpeningApi(connection, requireAuth,
     const conflict = () => fail(req, res, 409, 'IDEMPOTENCY_CONFLICT', 'Key đã dùng cho dữ liệu khác.');
     const unavailable = () => fail(req, res, 409, 'OPERATION_RETRY_UNAVAILABLE', 'Không thể thử lại tác vụ với lần chạy này.');
 
-    if (job.kind === audioKind) {
-      const scene = await StoryScene.findOne({ _id: job.result.sceneId, ownerId: job.ownerId, sessionId: job.sessionId });
+    if (job.kind === audioKind || job.kind === answerAudioKind) {
+      const isAnswer = job.kind === answerAudioKind;
+      const worker = isAnswer ? answerAudio : sceneAudio;
+      const Model = isAnswer ? SceneQuestion : StoryScene;
+      const scene = await Model.findOne({ _id: isAnswer ? job.result.questionId : job.result.sceneId,
+        ownerId: job.ownerId, sessionId: job.sessionId });
       if (!scene) return missing(req, res);
       const audioKey = `@retry:${job.id}:${idempotencyKey}`;
-      const previous = await sceneAudio.replay(scene, audioKey);
+      const previous = await worker.replay(scene, audioKey);
       if (previous) return previous.fingerprint === String(attempt) ? sendOperation(res, previous) : conflict();
-      if (attempt !== job.attempt || attempt >= maxAudioAttempts || !canRetry(job) || scene.audio.status === 'ready') {
+      if (attempt !== job.attempt || attempt >= maxAudioAttempts || !canRetry(job) || scene.audio?.status === 'ready') {
         return unavailable();
       }
-      const next = await sceneAudio.enqueue(scene, attempt + 1, audioKey, job);
+      const next = await worker.enqueue(scene, attempt + 1, audioKey, job);
       if (next.idempotencyKey !== audioKey) return unavailable();
       if (next.fingerprint !== String(attempt)) return conflict();
       await sendOperation(res, next);

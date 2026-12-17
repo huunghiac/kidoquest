@@ -158,9 +158,9 @@ class StoryPlaybackServiceTest {
                 }
             assertTrue("Playback should publish its media-session notification", hasMediaNotification)
 
-            withContext(Dispatchers.Main.immediate) { firstClient.cycleSpeed() }
+            withContext(Dispatchers.Main.immediate) { firstClient.setSpeed(1.25f) }
             withTimeout(CONNECTION_TIMEOUT_MS) {
-                firstClient.snapshot.first { it.speed == 1.2f }
+                firstClient.snapshot.first { it.speed == 1.25f }
             }
             withContext(Dispatchers.Main.immediate) { firstClient.seekTo(1_200L) }
             withTimeout(CONNECTION_TIMEOUT_MS) {

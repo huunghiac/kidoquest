@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -72,7 +74,7 @@ import com.example.kidoquest.ui.StorySceneBanner
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun PilotStoryScreen(
+internal fun PilotStoryScreen(
     state: PilotStoryState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -84,12 +86,18 @@ fun PilotStoryScreen(
     onSessionExpired: () -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
+    onBackHome: () -> Unit = onBack,
+    otherPanelVisible: Boolean = false,
+    onSceneActionsShown: (String) -> Unit = {},
+    autoShownSceneId: String? = null,
+    storyPlayback: StoryPlaybackClient? = null,
 ) {
     val scroll = key(state.sceneId) { rememberScrollState() }
     val preview = LocalInspectionMode.current
-    val playbackClient = rememberStoryPlaybackClient(enabled = !preview)
+    val playbackClient = storyPlayback ?: rememberStoryPlaybackClient(enabled = !preview)
     val playback by playbackClient.snapshot.collectAsStateWithLifecycle()
-    var showChoicesSheet by rememberSaveable(state.sceneId) { mutableStateOf(false) }
+    var showActions by rememberSaveable(state.sessionId, state.sceneId) { mutableStateOf(false) }
+    var locallyShown by rememberSaveable(state.sessionId, state.sceneId) { mutableStateOf(false) }
     val mediaId = storyMediaId(state.accountId, state.sessionId, state.sceneId, state.progressRevision, state.usesAccount)
     LaunchedEffect(playback.connected, mediaId, state.sceneId, state.audioUrl) {
         if (playback.connected && state.sceneId != null && state.audioUrl == null) {
@@ -98,14 +106,42 @@ fun PilotStoryScreen(
     }
     val sceneAudioEnded = state.audioUrl != null &&
         playback.mediaId.matchesStoryMedia(mediaId) && playback.isEnded
-    val choicesUnlocked = sceneAudioEnded || (state.audioUrl == null && !state.audioPending)
-    LaunchedEffect(state.sceneId, sceneAudioEnded, state.choices) {
-        if (sceneAudioEnded && state.choices.isNotEmpty()) showChoicesSheet = true
+    var heardScene by rememberSaveable(state.sessionId, state.sceneId) { mutableStateOf(false) }
+    val noSceneAudio = state.audioUrl == null && !state.audioPending
+    val choicesUnlocked = heardScene || sceneAudioEnded || noSceneAudio
+    LaunchedEffect(sceneAudioEnded) { if (sceneAudioEnded) heardScene = true }
+    val sceneId = state.sceneId
+    val actionsEnabled = sceneId != null && state.text != null && !state.choicePending && !state.sessionExpired
+    LaunchedEffect(sceneId, sceneAudioEnded, noSceneAudio, actionsEnabled, otherPanelVisible, autoShownSceneId) {
+        if (sceneId != null && (sceneAudioEnded || noSceneAudio) && actionsEnabled && !otherPanelVisible &&
+            !locallyShown && sceneId != autoShownSceneId
+        ) {
+            locallyShown = true
+            onSceneActionsShown(sceneId)
+            showActions = true
+        }
     }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            if (sceneId != null && state.text != null) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+                    Button(
+                        onClick = {
+                            if (sceneAudioEnded || noSceneAudio) {
+                                locallyShown = true
+                                onSceneActionsShown(sceneId)
+                            }
+                            showActions = true
+                        },
+                        enabled = actionsEnabled,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    ) { Text(stringResource(R.string.story_scene_actions)) }
+                }
+            }
+        },
         topBar = {
             PilotStoryTopBar(
                 onBack = onBack,
@@ -129,11 +165,6 @@ fun PilotStoryScreen(
             depth = state.depth,
             maxDepth = state.maxDepth,
         )
-        if (state.parentSceneId != null) {
-            TextButton(onClick = onOpenParent, enabled = !state.choicePending) {
-                Text("Về cảnh trước")
-            }
-        }
         Column(
             Modifier.fillMaxWidth().padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -175,7 +206,7 @@ fun PilotStoryScreen(
                         playback = playback,
                         url = state.audioUrl,
                         mediaId = mediaId,
-                        autoPlay = state.autoPlaySceneId == state.sceneId,
+                        autoPlay = !otherPanelVisible && state.autoPlaySceneId == state.sceneId,
                         onAutoPlayStarted = { state.sceneId?.let(onAutoPlayStarted) },
                         storyTitle = state.title ?: "Chuyến phiêu lưu của ${state.name}",
                         depth = state.depth,
@@ -191,14 +222,6 @@ fun PilotStoryScreen(
                     Text("Hành trình đã kết thúc", style = MaterialTheme.typography.titleMedium, color = KidoGreen)
                 } else if (state.choices.isNotEmpty() && choicesUnlocked) {
                     Text("Hai lựa chọn đã sẵn sàng.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Button(
-                        onClick = { showChoicesSheet = true },
-                        enabled = !state.choicePending && !state.sessionExpired,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
-                    ) {
-                        Text("Xem hai lựa chọn")
-                    }
                 } else if (state.choices.isNotEmpty() && !choicesUnlocked) {
                     Text(
                         if (state.audioPending) {
@@ -232,52 +255,78 @@ fun PilotStoryScreen(
                     }
                 }
             }
-        if (state.usesAccount && state.sceneId != null) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(onClick = onOpenJourney, enabled = !state.choicePending) {
-                    Text("Xem hành trình")
-                }
-                TextButton(onClick = onOpenWhy, enabled = !state.choicePending) {
-                    Text("Hỏi và đáp")
-                }
-            }
-        }
       }
     }
-    if (showChoicesSheet && choicesUnlocked && !state.isEnding && state.choices.isNotEmpty()) {
+    if (showActions && !otherPanelVisible) {
         ModalBottomSheet(
-            onDismissRequest = { showChoicesSheet = false },
+            onDismissRequest = { showActions = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface,
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    "Bé muốn câu chuyện tiếp tục thế nào?",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                state.choices.forEachIndexed { index, choice ->
-                    Button(
-                        onClick = {
-                            showChoicesSheet = false
-                            onChoose(choice.id)
-                        },
-                        enabled = !state.choicePending && !state.sessionExpired,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = KidoGreen),
-                        shape = RoundedCornerShape(18.dp),
-                    ) {
-                        Text("${index + 1}. ${choice.label}")
-                    }
-                }
+            SceneActionsContent(
+                state = state,
+                enabled = actionsEnabled,
+                choicesUnlocked = choicesUnlocked,
+                canReplay = state.audioUrl != null && playback.connected && playback.mediaId.matchesStoryMedia(mediaId),
+                onChoose = { showActions = false; onChoose(it) },
+                onWhy = { showActions = false; onOpenWhy() },
+                onJourney = { showActions = false; onOpenJourney() },
+                onReplay = { showActions = false; playbackClient.replay() },
+                onParent = { showActions = false; onOpenParent() },
+                onHome = { showActions = false; onBackHome() },
+                onClose = { showActions = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SceneActionsContent(
+    state: PilotStoryState,
+    enabled: Boolean,
+    choicesUnlocked: Boolean,
+    canReplay: Boolean,
+    onChoose: (String) -> Unit,
+    onWhy: () -> Unit,
+    onJourney: () -> Unit,
+    onReplay: () -> Unit,
+    onParent: () -> Unit,
+    onHome: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(if (state.isEnding) R.string.story_scene_ending_title else R.string.story_scene_actions_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (!state.isEnding) {
+            if (choicesUnlocked) state.choices.forEachIndexed { index, choice ->
+                Button(
+                    onClick = { onChoose(choice.id) }, enabled = enabled,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("${index + 1}. ${choice.label}") }
+            } else if (state.choices.isNotEmpty()) {
+                Text(stringResource(R.string.story_scene_listen_to_unlock), style = MaterialTheme.typography.bodySmall)
             }
         }
+        if (state.usesAccount) {
+            SceneActionButton(R.string.story_why_title, enabled, onWhy)
+            SceneActionButton(R.string.story_scene_journey, enabled, onJourney)
+        }
+        if (canReplay) SceneActionButton(R.string.story_scene_replay, enabled, onReplay)
+        if (state.parentSceneId != null) SceneActionButton(R.string.story_scene_previous, enabled, onParent)
+        if (state.isEnding) SceneActionButton(R.string.story_scene_home, enabled, onHome)
+        SceneActionButton(R.string.setup_close, true, onClose)
+    }
+}
+
+@Composable
+private fun SceneActionButton(label: Int, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(label))
     }
 }
 

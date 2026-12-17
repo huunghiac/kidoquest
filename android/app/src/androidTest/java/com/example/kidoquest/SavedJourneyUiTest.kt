@@ -53,7 +53,9 @@ class SavedJourneyUiTest {
             assertEquals(listOf(root.id), opened)
             assertEquals(emptyList<Pair<String, String>>(), tried)
         }
-        composeRule.onNodeWithText("Thử nhánh: Rẽ phải").performScrollTo().performClick()
+        composeRule.onNodeWithText("Thử lựa chọn khác").performScrollTo().performClick()
+        composeRule.onNodeWithText("Rẽ phải", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Thử nhách này").performClick()
         composeRule.runOnIdle {
             assertEquals(listOf(root.id), opened)
             assertEquals(listOf(root.id to "right"), tried)

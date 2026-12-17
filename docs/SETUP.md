@@ -154,8 +154,10 @@ Không đưa API key AI, Azure key, SMTP password, Facebook App Secret hoặc fi
 
 1. Đảm bảo backend `/ready` trả HTTP 200 và Android Studio đã cài app lên emulator/điện thoại.
 2. Đăng ký hoặc đăng nhập. Nếu bật SMTP, tài khoản email cần nhập mã kích hoạt trong email trước khi dùng.
-3. Tạo hành trình, chờ truyện và audio sẵn sàng, phát một cảnh, chọn nhánh và mở **Xem hành trình**.
-4. Mở **Thư viện** để tiếp tục phiên đã lưu.
+3. Tạo hành trình, nghe hết một cảnh và kiểm tra popup tự mở. Đóng rồi mở lại từ **Tùy chọn của cảnh**. Kiểm tra chọn nhánh, **Xem hành trình** và **Về trang chủ** ở cảnh kết.
+4. Mở **Hỏi và đáp**; gõ một câu bám theo truyện. Kiểm tra câu trả lời hiện trước, sau đó nghe Harper. Thử **Dừng đọc**, đóng sheet và phát lại từ lịch sử. Chế độ demo cục bộ dùng giọng Windows, không dùng Harper.
+5. Bấm micro, đọc thông báo, cấp quyền và nói một câu tiếng Việt. Sửa bản chép lời rồi bấm gửi. Thử lại với quyền micro bị từ chối và khi mất mạng; ô gõ vẫn dùng được. Trên emulator, bật **Virtual microphone uses host audio input** trong **Extended controls → Microphone** và cấp quyền microphone cho emulator trên máy tính. Có dịch vụ nhận dạng không bảo đảm `vi-VN` được hỗ trợ hoặc chạy offline. KidoQuest không lưu hoặc tải bản ghi micro lên backend; dịch vụ nhận dạng Android có thể gửi âm thanh đến nhà cung cấp.
+6. Mở **Thư viện** để tiếp tục phiên đã lưu. Kiểm tra phát câu trả lời không đổi cảnh/vị trí tiến độ truyện.
 
 Với cấu hình AI thật, lỗi model/quota thuộc dịch vụ router; `demo:check` chỉ xác nhận model được liệt kê và khóa có thể truy cập. Demo cục bộ không dùng dịch vụ cloud không thể dùng làm bằng chứng truyện do AI sinh.
 

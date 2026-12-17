@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,11 +87,16 @@ class CreateStoryActivity : ComponentActivity() {
         setContent {
             KidoQuestTheme {
                 val state by story.state.collectAsStateWithLifecycle()
-                val questions by story.questions.collectAsStateWithLifecycle()
-                val questionSubmitting by story.questionSubmitting.collectAsStateWithLifecycle()
                 var showWhy by rememberSaveable { mutableStateOf(false) }
                 var showJourney by rememberSaveable { mutableStateOf(false) }
                 val current = state
+                val storyAudioControls = rememberStoryPlaybackClient(enabled = current != null)
+                fun backHome() {
+                    startActivity(Intent(this@CreateStoryActivity, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    })
+                    finish()
+                }
                 val journeyVisible = showJourney && current?.sceneId != null && !current.choicePending
                 BackHandler(enabled = journeyVisible) { showJourney = false }
                 LaunchedEffect(showWhy, current?.sceneId) {
@@ -121,12 +127,7 @@ class CreateStoryActivity : ComponentActivity() {
                             story.tryAlternative(sceneId, choiceId)
                             showJourney = false
                         },
-                        onBackHome = {
-                            startActivity(Intent(this@CreateStoryActivity, MainActivity::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            })
-                            finish()
-                        },
+                        onBackHome = ::backHome,
                     )
                 } else if (current != null) {
                     PilotStoryScreen(
@@ -138,6 +139,11 @@ class CreateStoryActivity : ComponentActivity() {
                         onOpenParent = story::openParent,
                         onOpenJourney = { showJourney = true },
                         onOpenWhy = { showWhy = true },
+                        onBackHome = ::backHome,
+                        otherPanelVisible = showWhy,
+                        storyPlayback = storyAudioControls,
+                        onSceneActionsShown = story::markSceneActionsShown,
+                        autoShownSceneId = current.sceneId?.takeIf { story.hasShownSceneActions(it) },
                         onSessionExpired = {
                             AuthActions.openLogin(this@CreateStoryActivity, sessionExpired = true, expectedUserId = current.accountId)
                         },
@@ -200,17 +206,21 @@ class CreateStoryActivity : ComponentActivity() {
                         },
                     )
                 }
-                if (showWhy && current?.sceneId != null) {
+                if (showWhy && current?.sceneId != null && current.accountId != null && !current.sessionExpired) {
                     ModalBottomSheet(
                         onDismissRequest = { showWhy = false },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     ) {
-                        WhyQuestionSheetContent(
-                            items = questions,
-                            isSubmitting = questionSubmitting,
-                            onClose = { showWhy = false },
-                            onSubmitQuestion = story::askQuestion,
-                        )
+                        key(current.sessionId, current.sceneId) {
+                            ActiveQuestionSheet(
+                                activity = this@CreateStoryActivity,
+                                story = story,
+                                accountId = current.accountId,
+                                sceneId = current.sceneId,
+                                pauseStory = storyAudioControls::pause,
+                                onClose = { showWhy = false },
+                            )
+                        }
                     }
                 }
             }

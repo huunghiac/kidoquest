@@ -378,7 +378,7 @@ test('question API stores only validated evidence from viewed path and never reg
   assert.equal(done.result.questionId, done.id);
   const readPath = `${path}/${done.result.questionId}`;
   const expected = { id: done.id, sceneId: child.id, question: grounded.question, status: 'answered',
-    answer: groundedAnswer, evidence: [{ sceneId: root.id, quote: grounded.quote }] };
+    answer: groundedAnswer, evidence: [{ sceneId: root.id, quote: grounded.quote }], audio: null };
   assert.deepEqual(await (await request(readPath, { token })).json(), { question: expected });
   assert.equal((await request(readPath, { token: other })).status, 404);
   assert.equal((await request(readPath.replace(child.id, sibling.id), { token })).status, 404);
@@ -389,7 +389,7 @@ test('question API stores only validated evidence from viewed path and never reg
     assert.equal(operation.status, 'succeeded');
     const saved = await (await request(`${path}/${operation.result.questionId}`, { token })).json();
     assert.deepEqual(saved.question, { id: operation.result.questionId, sceneId: child.id, question,
-      status: 'insufficient_context', answer: null, evidence: [] });
+      status: 'insufficient_context', answer: null, evidence: [], audio: null });
   }
   const replay = await ask('grounded', grounded.question);
   assert.equal(replay.status, 200);

@@ -18,4 +18,6 @@ KQ-015: Retry text/hỏi đáp cập nhật nguyên tử ngay trên operation (t
 
 KQ-016–017: Operation `answer_question` giữ `questionInput` (cảnh, câu hỏi) và `result.questionId`. `SceneQuestion._id` dùng cùng ID với operation để tránh lưu lặp và đối soát sau gián đoạn. Câu trả lời lưu model, prompt version và trích dẫn nguyên văn đã kiểm qua đường đi. Index phân trang lịch sử theo owner/phiên/cảnh/`createdAt`/`_id`.
 
+KQ-042: `SceneQuestion.audio` tùy chọn lưu `status`, `url`, `voice`, `contentHash`, `bytes`, `operationId` và `attempt`. `create_answer_audio` dùng worker/lease của audio cảnh, nhưng tra `result.questionId` theo chủ sở hữu và phiên, đọc `answer`, lưu file ở namespace `answer-{questionId}`. Partial unique index (`result.questionId`, `audioAttempt`) ngăn trùng lượt chạy. Không cần backfill câu trả lời cũ; người dùng có thể yêu cầu đọc lại câu trả lời đã lưu. Không tạo audio cho `insufficient_context`.
+
 Chạy `npm test` trong `backend`. Để chạy test MongoDB thật, đặt `MONGODB_TEST_URI` trước khi chạy. Test tạo database tên ngẫu nhiên với tiền tố `kidoquest_test_` và dọn database đó sau khi chạy. Tài khoản MongoDB thử cần quyền tạo index và xóa database thử.

@@ -22,7 +22,7 @@ const voice = 'vi-VN-HoaiMyNeural';
 const bytesFor = text => Buffer.from(`fixture: ${text}`);
 const fixtureSpeak = (text, selectedVoice) => ({ audio: bytesFor(text), voice: selectedVoice });
 
-async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, generate, generateNext } = {}) {
+async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, generate, generateNext, answerQuestion } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'kidoquest-audio-'));
   const connection = mongoose.createConnection(process.env.MONGODB_TEST_URI, {
     dbName: 'kidoquest_test_audio_' + randomUUID().replaceAll('-', ''), serverSelectionTimeoutMS: 5000,
@@ -32,7 +32,7 @@ async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, 
   const auth = createAuth(connection, { sendEmailVerification: signupFixture.sendEmailVerification });
   const spoken = [];
   const calls = { opening: 0, branch: 0 };
-  const options = { voice: selectedVoice, autoAudio, media: save ? { ...media, save: (...args) => save(media, ...args) } : media,
+  const options = { voice: selectedVoice, autoAudio, answerQuestion, media: save ? { ...media, save: (...args) => save(media, ...args) } : media,
     async speak(text, desiredVoice) {
       spoken.push([text, desiredVoice]);
       return (speak ?? fixtureSpeak)(text, desiredVoice, spoken.length);
@@ -119,6 +119,63 @@ async function setup(t, { speak, save, selectedVoice = voice, autoAudio = true, 
   }
   return { connection, media, spoken, calls, request, signup, post, open, poll, scene, playback, restart };
 }
+
+test('answer text is independent of audio; retry only synthesizes and media stays owner-only', dbOptions, async t => {
+  const text = 'Bong giup Soc vi Soc chua tim duoc duong ve nha.';
+  let answers = 0;
+  let readings = 0;
+  const api = await setup(t, {
+    answerQuestion({ context }) {
+      answers++;
+      return { model: 'fixture', value: { status: 'answered', answer: text,
+        evidence: [{ sceneId: context[0].sceneId, quote: rootText }] } };
+    },
+    speak(content, selectedVoice) {
+      if (content === text && ++readings === 1) throw new Error('Fixture answer TTS failure');
+      return fixtureSpeak(content, selectedVoice);
+    },
+  });
+  const token = await api.signup('owner');
+  const stranger = await api.signup('stranger');
+  const { sessionId, operationId } = await api.open(token);
+  const { result: { sceneId } } = await api.poll(operationId, token);
+  const questions = `/sessions/${sessionId}/scenes/${sceneId}/questions`;
+  const job = await api.post(questions, token, 'ask', { question: 'Why did Bong help?' });
+  const answer = await api.poll(job.operationId, token);
+  assert.equal(answer.status, 'succeeded');
+  const path = `${questions}/${answer.result.questionId}`;
+  const get = async () => (await (await api.request(path, { token })).json()).question;
+  const saved = await get();
+  assert.equal(saved.answer, text);
+  assert.ok(saved.audio.operationId);
+  assert.equal((await api.poll(saved.audio.operationId, token)).status, 'failed');
+  assert.equal((await get()).audio.attempt, 1);
+  assert.equal((await api.request(`${path}/audio`, { token: stranger, key: 'foreign', method: 'POST' })).status, 404);
+  const retry = key => api.request(`${path}/audio`, { token, key, method: 'POST', data: { attempt: 1 } });
+  const [a, b] = await Promise.all([retry('retry-a'), retry('retry-b')]);
+  const jobs = await Promise.all([a.json(), b.json()]);
+  const id = jobs.find(x => x.operationId).operationId;
+  assert.ok(jobs.every(x => !x.operationId || x.operationId === id));
+  assert.equal((await api.poll(id, token)).status, 'succeeded');
+  for (const key of ['retry-a', 'retry-b']) {
+    const replay = await retry(key);
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).question.audio.operationId, id);
+  }
+  const ready = await get();
+  assert.equal(ready.audio.status, 'ready');
+  assert.equal(ready.audio.attempt, 2);
+  assert.equal(ready.answer, text);
+  const range = await api.playback(ready, token, { headers: { Range: 'bytes=0-7' } });
+  assert.equal(range.status, 206);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()), bytesFor(text).subarray(0, 8));
+  assert.equal((await api.playback(ready, stranger)).status, 404);
+  await api.restart();
+  assert.equal((await get()).audio.url, ready.audio.url);
+  assert.deepEqual(Buffer.from(await (await api.playback(ready, token)).arrayBuffer()), bytesFor(text));
+  assert.equal(answers, 1);
+  assert.equal(readings, 2);
+});
 
 test('product audio saves text first and serves stable owner-only MP3 after restart', dbOptions, async t => {
   let release;
@@ -312,6 +369,41 @@ test('live Azure Speech returns MP3 through the product API', {
   assert.ok(bytes.subarray(0, 3).toString() === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
   assert.equal(api.spoken.length, 1);
   t.diagnostic(`${scene.audio.voice}: ${bytes.length} bytes via product MP3 route.`);
+});
+
+test('live Azure Speech returns a Harper MP3 for a saved answer', {
+  skip: !process.env.MONGODB_TEST_URI || process.env.KIDOQUEST_TEST_AUDIO_LIVE !== '1', timeout: 50_000,
+}, async t => {
+  const answer = 'Thỏ Bông gặp Sóc khi Sóc đang tìm đường để trở về nhà.';
+  const api = await setup(t, {
+    autoAudio: false, speak: synthesize, selectedVoice: 'vi-VN-Harper:MAI-Voice-2.1',
+    answerQuestion({ context }) {
+      return { model: 'fixture', value: { status: 'answered', answer,
+        evidence: [{ sceneId: context[0].sceneId, quote: rootText }] } };
+    },
+  });
+  const token = await api.signup('harper');
+  const { sessionId, operationId } = await api.open(token);
+  const { result: { sceneId } } = await api.poll(operationId, token);
+  const questions = `/sessions/${sessionId}/scenes/${sceneId}/questions`;
+  const job = await api.post(questions, token, 'ask-harper', { question: 'Thỏ Bông gặp Sóc khi nào?' });
+  const { result: { questionId } } = await api.poll(job.operationId, token);
+  const path = `${questions}/${questionId}`;
+  const audio = await api.post(`${path}/audio`, token, 'harper-audio');
+  const done = await api.poll(audio.operationId, token);
+  assert.equal(done.status, 'succeeded', JSON.stringify(done.error));
+  const { question } = await (await api.request(path, { token })).json();
+  assert.equal(question.answer, answer);
+  assert.equal(question.audio.voice, 'vi-VN-Harper:MAI-Voice-2.1');
+  const response = await api.playback(question, token);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Content-Type'), 'audio/mpeg');
+  assert.equal(bytes.length, question.audio.bytes);
+  assert.ok(bytes.length > 1024);
+  assert.ok(bytes.subarray(0, 3).toString() === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
+  assert.equal(api.spoken.length, 1);
+  t.diagnostic(`${question.audio.voice}: ${bytes.length} bytes via answer MP3 route.`);
 });
 
 for (const maxDepth of [3, 5]) {

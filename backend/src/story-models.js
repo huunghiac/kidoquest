@@ -6,6 +6,12 @@ const optionalId = { type: Schema.Types.ObjectId, default: null };
 const string = { type: String, required: true, trim: true };
 const choice = new Schema({ id: string, label: string }, { _id: false });
 const reference = { ownerId: id, sessionId: id };
+const audio = new Schema({
+  status: { type: String, enum: ['pending', 'ready', 'failed'], default: 'pending' },
+  url: { type: String, default: null },
+  voice: { type: String, default: null },
+  contentHash: String, bytes: Number, attempt: Number, operationId: optionalId,
+}, { _id: false });
 
 export function createStoryModels(connection) {
   const session = new Schema({
@@ -37,15 +43,7 @@ export function createStoryModels(connection) {
           : value.length === 2 && value[0].id !== value[1].id && value[0].label !== value[1].label;
       },
     },
-    audio: {
-      status: { type: String, enum: ['pending', 'ready', 'failed'], default: 'pending' },
-      url: { type: String, default: null },
-      voice: { type: String, default: null },
-      contentHash: String,
-      bytes: Number,
-      attempt: Number,
-      operationId: optionalId,
-    },
+    audio: { type: audio, default: () => ({}) },
     promptVersion: String, model: String,
   }, { timestamps: true });
   scene.pre('validate', function () {
@@ -61,14 +59,14 @@ export function createStoryModels(connection) {
 
   const operation = new Schema({
     ...reference, scopeKey: string, idempotencyKey: string, fingerprint: string,
-    kind: { ...string, enum: ['create_session', 'choose_branch', 'create_audio', 'answer_question'] },
+    kind: { ...string, enum: ['create_session', 'choose_branch', 'create_audio', 'answer_question', 'create_answer_audio'] },
     parentSceneId: {
       type: Schema.Types.ObjectId, required() { return this.kind === 'choose_branch'; },
     },
     sourceChoiceId: {
       type: String, required() { return this.kind === 'choose_branch'; },
     },
-    audioVoice: { type: String, required() { return this.kind === 'create_audio'; } },
+    audioVoice: { type: String, required() { return ['create_audio', 'create_answer_audio'].includes(this.kind); } },
     audioAttempt: { type: Number, min: 1, max: 3, validate: Number.isInteger },
     audioOperationId: Schema.Types.ObjectId,
     status: { ...string, enum: ['queued', 'running', 'succeeded', 'failed', 'interrupted'], default: 'queued' },
@@ -99,6 +97,9 @@ export function createStoryModels(connection) {
   operation.index({ 'result.sceneId': 1, audioAttempt: -1 }, {
     unique: true, partialFilterExpression: { kind: 'create_audio' },
   });
+  operation.index({ 'result.questionId': 1, audioAttempt: -1 }, {
+    unique: true, partialFilterExpression: { kind: 'create_answer_audio' },
+  });
   operation.index({ status: 1, leaseUntil: 1 });
 
   const evidence = new Schema({ sceneId: id, quote: string }, { _id: false });
@@ -107,6 +108,7 @@ export function createStoryModels(connection) {
     model: String, promptVersion: String,
     status: { ...string, enum: ['answered', 'insufficient_context'] },
     evidence: { type: [evidence], default: [] },
+    audio: { type: audio, default: undefined },
   }, { timestamps: true });
   question.index({ ownerId: 1, sessionId: 1, sceneId: 1, createdAt: -1, _id: -1 });
 

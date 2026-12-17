@@ -2,9 +2,15 @@ package com.example.kidoquest
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import com.example.kidoquest.story.JourneyBranchNode
@@ -154,12 +160,30 @@ class StoryPrototypeUiTest {
     }
 
     @Test
-    fun unsupportedStoryGoalIsVisibleButDisabled() {
+    fun voiceTranscriptStaysEditableAndDoesNotSendItself() {
+        val sent = mutableListOf<String>()
+        composeRule.setContent {
+            KidoQuestTheme {
+                WhyQuestionSheetContent(
+                    items = emptyList(), isSubmitting = false, onClose = {}, onSubmitQuestion = { sent += it },
+                    voiceAvailable = true, voiceDraft = "Vì sao Sóc đi?",
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Hỏi bằng giọng nói").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(emptyList<String>(), sent) }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("Vì sao Sóc đi về nhà?")
+        composeRule.onNodeWithContentDescription("Gửi câu hỏi").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("Vì sao Sóc đi về nhà?"), sent) }
+    }
+
+    @Test
+    fun supportedStoryGoalIsVisibleAndEnabled() {
         composeRule.setContent {
             KidoQuestTheme {
                 CreateStoryScreen(
                     onBack = {},
-                    onCreate = { _, _, _, _ -> },
+                    onCreate = { _, _, _, _, _, _, _ -> },
                     onLibrary = {},
                     onProfile = {},
                     modifier = Modifier.fillMaxSize(),
@@ -167,8 +191,7 @@ class StoryPrototypeUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Dũng cảm nhận lỗi").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithText("Sắp có").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Trung thực").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -199,6 +222,6 @@ class StoryPrototypeUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Thử nhánh: Nhánh mới").assertIsNotEnabled()
+        composeRule.onNodeWithText("Thử lựa chọn khác").assertIsNotEnabled()
     }
 }

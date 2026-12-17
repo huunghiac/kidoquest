@@ -4,11 +4,14 @@ import { activeClaim, finishOperation } from './generation-operations.js';
 
 export const questionKind = 'answer_question';
 
-export function questionResponse({ id, sceneId, question, status, answer, evidence }) {
-  return { id, sceneId, question, status, answer, evidence };
+export function questionResponse({ id, sceneId, question, status, answer, evidence, audio }) {
+  return { id, sceneId, question, status, answer, evidence, audio: audio?.status ? {
+    status: audio.status, url: audio.url ?? null, voice: audio.voice ?? null, bytes: audio.bytes ?? null,
+    operationId: audio.operationId ?? null, attempt: audio.attempt ?? 0,
+  } : null };
 }
 
-export function createSceneQuestions({ StorySession, StoryScene, GenerationOperation, SceneQuestion, AiUsage }, answerQuestion, maxAttempts) {
+export function createSceneQuestions({ StorySession, StoryScene, GenerationOperation, SceneQuestion, AiUsage }, answerQuestion, maxAttempts, queueAudio) {
   async function contextFor(job) {
     const { ownerId, sessionId, questionInput } = job;
     const owned = { ownerId, sessionId };
@@ -46,7 +49,8 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
     const active = activeClaim(claim);
     const target = selector(job);
     try {
-      if (!(await SceneQuestion.exists(target))) {
+      let saved = await SceneQuestion.findOne(target);
+      if (!saved) {
         const context = await contextFor(job);
         if (!context) {
           await finishOperation(GenerationOperation, active, { status: 'failed', error: {
@@ -64,7 +68,18 @@ export function createSceneQuestions({ StorySession, StoryScene, GenerationOpera
             return { result, outcome: result.status === 'answered' || declined ? 'ok' : 'rejected' };
           });
         if (!(await GenerationOperation.exists(activeClaim(claim)))) return;
-        await SceneQuestion.create({ ...target, question, ...value, model: output.model, promptVersion: ANSWER_PROMPT_VERSION });
+        saved = await SceneQuestion.create({ ...target, question, ...value, model: output.model, promptVersion: ANSWER_PROMPT_VERSION });
+      }
+      if (queueAudio && saved.status === 'answered' && !saved.audio) {
+        try {
+          const audio = await queueAudio(saved);
+          await SceneQuestion.updateOne({ ...target, 'audio.status': { $exists: false } }, {
+            $set: { audio: { status: 'pending', voice: audio.audioVoice, operationId: audio._id, attempt: 1 } },
+          });
+        } catch (error) {
+          // Keep the validated text; the owner can request audio later.
+          console.error('Queue answer audio:', saved.id, error.name);
+        }
       }
       await finishOperation(GenerationOperation, claim, completed(job._id));
     } catch (error) {

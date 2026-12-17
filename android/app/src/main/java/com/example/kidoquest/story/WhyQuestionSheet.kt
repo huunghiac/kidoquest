@@ -16,6 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -50,6 +57,8 @@ import com.example.kidoquest.theme.KidoQuestTheme
 
 enum class WhyAnswerStatus { IDLE, LOADING, ANSWERED, INSUFFICIENT_CONTEXT, ERROR }
 
+enum class AnswerAudioStatus { NONE, PENDING, READY, FAILED }
+
 data class WhyQuestionItem(
     val question: String,
     val status: WhyAnswerStatus,
@@ -57,6 +66,11 @@ data class WhyQuestionItem(
     val evidenceSceneLabel: String? = null,
     val evidenceQuote: String? = null,
     val errorMessage: String? = null,
+    val questionId: String? = null,
+    val audioStatus: AnswerAudioStatus = AnswerAudioStatus.NONE,
+    val audioUrl: String? = null,
+    val audioAttempt: Int = 0,
+    val audioCanRetry: Boolean = false,
 )
 
 @Composable
@@ -66,8 +80,26 @@ fun WhyQuestionSheetContent(
     onClose: () -> Unit,
     onSubmitQuestion: (String) -> Unit,
     modifier: Modifier = Modifier,
+    voiceAvailable: Boolean = false,
+    voiceListening: Boolean = false,
+    voiceProcessing: Boolean = false,
+    voiceMessage: Int? = null,
+    voiceDraft: String? = null,
+    onVoiceDraftApplied: () -> Unit = {},
+    onVoiceClick: () -> Unit = {},
+    activeAnswerId: String? = null,
+    failedAnswerId: String? = null,
+    onAnswerAudio: (WhyQuestionItem) -> Unit = {},
+    onRetryAnswerAudio: (WhyQuestionItem) -> Unit = {},
 ) {
+    val voiceBusy = voiceListening || voiceProcessing
     var draft by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(voiceDraft, voiceBusy) {
+        if (!voiceDraft.isNullOrBlank()) {
+            draft = voiceDraft.take(300)
+            if (!voiceBusy) onVoiceDraftApplied()
+        }
+    }
     var expandedEvidence by rememberSaveable { mutableStateOf(setOf<String>()) }
     Surface(
         modifier = modifier.fillMaxWidth().imePadding(),
@@ -134,8 +166,9 @@ fun WhyQuestionSheetContent(
                                 }
                                 WhyAnswerStatus.ANSWERED -> {
                                     Text(item.answer.orEmpty(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                                    AnswerAudioControls(item, activeAnswerId, failedAnswerId, voiceBusy, onAnswerAudio, onRetryAnswerAudio)
                                     if (!item.evidenceQuote.isNullOrBlank()) {
-                                        val evidenceKey = item.question
+                                        val evidenceKey = item.questionId ?: item.question
                                         TextButton(
                                             onClick = {
                                                 expandedEvidence = if (evidenceKey in expandedEvidence) expandedEvidence - evidenceKey
@@ -204,6 +237,10 @@ fun WhyQuestionSheetContent(
                 }
             }
 
+            voiceMessage?.let {
+                Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -211,12 +248,19 @@ fun WhyQuestionSheetContent(
             ) {
                 OutlinedTextField(
                     value = draft,
+                    readOnly = voiceBusy,
                     onValueChange = { draft = it.take(300) },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.story_why_question_hint)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                 )
+                if (voiceAvailable) {
+                    IconButton(onClick = onVoiceClick, enabled = !isSubmitting && !voiceProcessing, modifier = Modifier.size(48.dp)) {
+                        Icon(if (voiceListening) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = stringResource(if (voiceListening) R.string.story_voice_stop else R.string.story_voice_start))
+                    }
+                }
                 Button(
                     onClick = {
                         val question = draft.trim()
@@ -225,7 +269,7 @@ fun WhyQuestionSheetContent(
                             onSubmitQuestion(question)
                         }
                     },
-                    enabled = !isSubmitting && draft.isNotBlank(),
+                    enabled = !isSubmitting && !voiceBusy && draft.isNotBlank(),
                     modifier = Modifier.size(52.dp),
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
@@ -236,6 +280,39 @@ fun WhyQuestionSheetContent(
                         contentDescription = stringResource(R.string.story_why_ask),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnswerAudioControls(
+    item: WhyQuestionItem,
+    activeAnswerId: String?,
+    failedAnswerId: String?,
+    voiceBusy: Boolean,
+    onAnswerAudio: (WhyQuestionItem) -> Unit,
+    onRetry: (WhyQuestionItem) -> Unit,
+) {
+    val id = item.questionId ?: return
+    when (item.audioStatus) {
+        AnswerAudioStatus.PENDING -> Text(stringResource(R.string.story_answer_audio_pending),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        AnswerAudioStatus.READY -> {
+            if (failedAnswerId == id) Text(stringResource(R.string.story_answer_audio_failed), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { onAnswerAudio(item) }, enabled = !voiceBusy) {
+                Text(stringResource(when (id) {
+                    activeAnswerId -> R.string.story_answer_stop
+                    failedAnswerId -> R.string.story_answer_audio_retry
+                    else -> R.string.story_answer_listen
+                }))
+            }
+        }
+        AnswerAudioStatus.FAILED, AnswerAudioStatus.NONE -> {
+            if (item.audioStatus == AnswerAudioStatus.FAILED) Text(stringResource(R.string.story_answer_audio_failed),
+                style = MaterialTheme.typography.bodySmall)
+            if (item.audioCanRetry) TextButton(onClick = { onRetry(item) }, enabled = !voiceBusy) {
+                Text(stringResource(if (item.audioStatus == AnswerAudioStatus.NONE) R.string.story_answer_listen else R.string.story_answer_audio_retry))
             }
         }
     }

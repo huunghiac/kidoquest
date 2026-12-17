@@ -61,7 +61,7 @@ class ProductStoryUiTest {
         }
 
         composeRule.onNodeWithText("1. Gọi bạn Sóc").performScrollTo().performClick()
-        composeRule.onNodeWithText("2. Tìm bác Cú").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Tùy chọn của cảnh").assertIsNotEnabled()
         composeRule.onNodeWithText("Đang mở cảnh…").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(listOf("call-squirrel"), chosen) }
     }
@@ -79,13 +79,40 @@ class ProductStoryUiTest {
             }
         }
 
+        composeRule.onNodeWithText("Đã nghe hết hành trình").assertIsDisplayed()
+        composeRule.onNodeWithText("Về trang chủ").assertIsDisplayed()
+        composeRule.onNodeWithText("Đóng").performClick()
         composeRule.onNodeWithText("Cảnh 3 / 3").assertIsDisplayed()
         composeRule.onNodeWithText("Bông đã giúp bạn về nhà.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Hành trình đã kết thúc").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Chưa tạo được giọng đọc.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("1. Gọi bạn Sóc").assertDoesNotExist()
+        composeRule.onNodeWithText("Tùy chọn của cảnh").performClick()
         composeRule.onNodeWithText("Về cảnh trước").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(1, openedParent) }
+    }
+
+    @Test
+    fun quickActionsCanOpenQuestionAndJourneyWithoutScrolling() {
+        var questions = 0
+        var journeys = 0
+        composeRule.setContent {
+            KidoQuestTheme {
+                PilotStoryScreen(scene(), onBack = {}, onRetry = {},
+                    onOpenWhy = { questions++ }, onOpenJourney = { journeys++ })
+            }
+        }
+        composeRule.onNodeWithText("Bé muốn làm gì tiếp theo?").assertIsDisplayed()
+        composeRule.onNodeWithText("Đóng").performClick()
+        composeRule.onNodeWithText("Bé muốn làm gì tiếp theo?").assertDoesNotExist()
+        composeRule.onNodeWithText("Tùy chọn của cảnh").performClick()
+        composeRule.onNodeWithText("Hỏi và đáp").performClick()
+        composeRule.onNodeWithText("Tùy chọn của cảnh").performClick()
+        composeRule.onNodeWithText("Xem hành trình").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, questions)
+            assertEquals(1, journeys)
+        }
     }
 
     private fun scene() = PilotStoryState(
